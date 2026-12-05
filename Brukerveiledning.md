@@ -1,0 +1,118 @@
+# Voltverk for Windows
+
+## Fra blankt ark til første beregning
+
+Pakk ut hele ZIP-filen, åpne mappen Voltverk og dobbeltklikk på Voltverk.exe. Programmet åpner et tomt enlinjeskjema. Behold program- og kjøremiljømappene sammen med programfilen hvis du flytter installasjonen.
+
+1. Plasser en fordeling fra symbolbiblioteket. Gi den navn eller tag. Dobbeltklikk for å angi spenningssystem, nominell spenning, merkestrøm og eksisterende belastning. Oppgi 0 A hvis hele belastningen skal tegnes. Ved trefase er spenningen mellom fasene.
+2. Plasser et vern og en last. Dra en forbindelse fra utgangen på fordelingen til inngangen på vernet, deretter fra vernet til lasten. Du kan også bruke Forbindelse og klikke på symbolene i materetningen. En intern forbindelse representerer null impedans. Bruk kabel for en fysisk kabelstrekning.
+3. Dobbeltklikk på et symbol eller en kabel, eller marker objektet og trykk Enter. Velg et tilkoblet objekt i miniatyrskjemaet for å fortsette i samme vindu. OK beholder alle endringene sammen, og Avbryt forkaster utkastet. Du kan tegne videre med ufullstendige data. Musehjulet zoomer, høyre eller midtre museknapp panorerer, og F tilpasser tegningen.
+4. Trykk F5 for å beregne. Velg en rad under Kontrollresultater for å se grunnlag, verdi, grense og vurdering. Tavlen viser strøm og ledig kapasitet når begge kan bestemmes. Kontroll → Tilbake til tegning skjuler beregningsvisningen.
+5. Lagre med Ctrl+S. Filen med endelsen .voltverk inneholder tegningen, prosjektdataene, driftsbildene og de valgte profildataene i lesbart JSON-format. Ctrl+O åpner den igjen.
+
+## Åpne og redigere en kurs
+
+Dobbeltklikk på en rad i objekttreet eller på et symbol eller en forbindelse i enlinjeskjemaet. Pilen ved en rad i treet folder grenen ut eller inn. Øverst i kursvinduet vises de tegnede forbindelsene rundt valgt objekt. Klikk på et symbol eller en kabel i utsnittet, eller velg fra «Objekt i kretsen». En UPS kan ha flere innkommende forbindelser. Tegn hver mating og velg de faktiske tilkoblingene i UPS-vinduet.
+
+Fyll ut de opplysningene du har. Velg «Kortslutningsdata» i kursvinduet for matingen, «Velg vern…» på vernet og kabelvelgeren på den aktuelle kabelen. I UPS-vinduet registreres blant annet inn- og utgangsdata, statisk omløpsbryter, tåleevne og feilstrøm med tilhørende varighet. Merkedata og dokumentreferanser er tilgjengelige selv om en beregningsmodell mangler. «Beregn utkast · F5» viser kontroller før du bekrefter. Ctrl+Z i hovedvinduet angrer hele redigeringen. Foretrekker du fortløpende redigering ved siden av tegningen, aktiver Vis → Vis egenskapspanelet. Valget huskes på PC-en.
+
+## Legg inn kursdata med felthjelp
+
+Når et tallfelt er tomt, viser det hvor opplysningen kan hentes eller hvilke enheter som gjelder. Sett markøren i feltet og trykk F1 for å lese hjelpen. Under Vis → Vis hjelpetekst ved musepekeren kan du slå av eller på hjelpen som vises når pekeren hviler over et felt. F1 er alltid tilgjengelig.
+
+«Arvet» viser en verdi fra beregningsgrunnlaget eller en oppstrøms mating. Felthjelpen viser hvor den kommer fra. Vil du beholde arven, lar du den lokale verdien stå åpen. «Forslag» er en verdi du kan velge. For en generator kan du for eksempel angi merkeytelse og effektfaktor og få forslag til aktiv merkeeffekt. Velg forslaget for å ta det inn i utkastet. Kortslutningsdata og tillatt utkoblingstid må fortsatt hentes fra gyldig beregnings- eller kravgrunnlag.
+
+Har en belysningsarmatur en oppgitt inngangseffekt på 18 W, kan du skrive **18 W** i effektfeltet. Voltverk lagrer 0,018 kW. Tall uten enhet i dette feltet tolkes som kW. For en stikkontakt angir merkestrømmen hva selve stikkontakten er dimensjonert for. Lasten som tas med i beregningen har et eget felt.
+
+## Endre lasttype
+
+Dobbeltklikk på lasten og velg **Lasttype**. Velg Last, Stikkontakt eller Belysningsarmatur (lampe). Samme objekt beholder tag, plassering, tilkoblinger og felles lastdata. Data som bare gjelder stikkontakten, slik som skjøteledning, hentes frem igjen hvis du bytter tilbake. **Avbryt** forkaster hele utkastet. Etter **OK** angrer Ctrl+Z endringen i hovedvinduet.
+
+## Prøv 22 kW på en eksisterende tavle
+
+Velg Fil → Åpne tegneeksempel. Hovedtavle T1 har 250 A kapasitet og 160 A eksisterende last. Avgang Q1 er 63 A. Koble Q1 til den frakoblede lasten M1 og trykk F5. Ved 400 V balansert trefase og cos φ = 0,90 blir 22 kW elektrisk inngangseffekt til 35,28 A. Vernet har 27,72 A igjen. Tavlen får 195,28 A samlet belastning og 54,72 A reserve. Prøv 190 A som tavlekapasitet for å se en overskridelse på 5,28 A.
+
+Før eksisterende last én gang. Dersom 160 A omfatter 12 A på en tegnet avgang, kan du registrere 12 A på avgangen og 148 A på tavlen. Motorens mekaniske akslingseffekt må omregnes til elektrisk inngangseffekt før den legges inn som last.
+
+## Flere fordelinger og driftsbilder
+
+Legg uavhengige forsyninger og fordelinger på samme ark. Fil → Sett inn nett fra fil legger en annen Voltverk-tegning inn i prosjektet. Prosjekttreet viser kurser, objekter og forbindelser. Velg i treet eller direkte i tegningen. Dra en ramme for flervalg. Ctrl+C, Ctrl+V og Ctrl+D kopierer, limer inn og dupliserer utvalget. Når du kopierer en forbindelse alene, følger endepunktene med. Dra et markert symbol for å flytte gruppen. Ctrl+Z angrer.
+
+Velg Kontroll → Driftsscenario for å prøve normal-, nød- eller vedlikeholdsdrift. Opprett et navngitt scenario, åpne eller lukk de aktuelle apparatene og velg Bruk scenario. Grunnstilling følger apparatenes normalstillinger. Kontroller resultatene for hvert driftsbilde. Flere kilder kan tegnes på samme skinne, og parallelle forbindelser kan tegnes mellom to symboler. Velg Generator i symbolgruppen Energiomforming. På kilder som er forbundet i samme nett, tar fanen Parallelle kilder imot dokumenterte kildeekvivalenter for et synkront, balansert trefasenett på ett spenningsnivå. Kontrollresultatene viser beregnede trefasede kortslutningsstrømmer ved konkrete knutepunkter når grunnlaget dekker nettområdet. Stasjonær sirkulasjonsstrøm ved tomgang har et eget sett med inndata. Lastdeling i drift, innkoblingsforløp og jordfeil krever andre modeller. For transformator, UPS, vekselretter og frekvensomformer trenger den forenklede modellen dokumentert utgangsspenning og system, utgangsekvivalent, virkningsgrad og inngangsgrunnlag. Lasten på utgangen bidrar til belastningen på inngangen.
+
+**UPS med separat statisk omløp.** Tegn begge mateforbindelsene frem til UPS-en. Åpne **Bypass og feildata** og velg de to direkte tilkoblede objektene under likeretterens mating og omløpsmating. Velg deretter UPS-en i **Driftsscenario** og angi **Normaldrift** eller **Via bypass**. Begge tilførsler kan være spenningssatt. Ved drift gjennom statisk omløp kan likeretteren samtidig ta ladeeffekt. Registrer dokumenterte verdier for ladeeffekt og effektfaktor, også ved bekreftet nullforbruk. Virkningsgrad og effektfaktor for omløpet gjelder det valgte driftspunktet. Vekselretterens kortslutningsgrunnlag gjelder normaldrift. Feil gjennom statisk bryter, intern spenningsreduksjon, overlast og selve omkoblingen må vurderes særskilt. En ekstern mekanisk servicebypass kan tegnes som egen strømvei med egne kabler og apparater.
+
+**Omformingsgrenser.** Sekundærsiden til en transformator følger primærfrekvensen. Velg fordelingssystem på utgangen etter koblingsskjemaet. Det gjelder også UPS, frekvensomformer og vekselretter. Velg felles omgivelsestemperatur for kabel i prosjektets beregningsgrunnlag og overstyr den i kursdata for traseer med andre forhold.
+
+
+## Foranliggende nett og regelgrunnlag
+
+Åpne **Kontroll → Foranliggende nett** fra et blankt ark eller med matingen valgt. På fanen **Mating** velger du nett med oppgitte verdier, generator eller DC-kilde. Velg et forhåndsvalg for nettsystem for å fylle inn spenning, jordingsprinsipp og lederføring. Verdiene kan redigeres enkeltvis. For en rottavle finnes disse opplysningene på **Nettsystem**. Fanen **Kortslutningsdata** i samme kursvindu følger den valgte strømart og lederføring. Bekreft endringene samlet med **OK**. Når mategrunnlaget endres, arkiveres tidligere beregningsgrunnlag i prosjektfilen. Angi bekreftede verdier på **Kortslutningsdata** for det nye driftsbildet.
+
+Eksempelvis gir en dokumentert 400 V symmetrisk stjernekilde med N fremført en nominell L–N-spenning på 400/√3 ≈ 231 V. IT-nett uten N har ingen utledet L–N-verdi. Første jordfeil i IT og jordretur i TT krever en egnet feilmodell. Koblingsgruppen Dyn11 betyr høyspenningsvikling i trekant, lavspenningsvikling i stjerne med tilgjengelig nøytralpunkt og klokketall 11. Fremføring av N og jording av nøytralpunktet registreres separat.
+
+Kontroller merkeplate og frekvens før valg av motorkobling. Ved 400 V har en motor merket Δ230/Y400 stjerne som nominell driftskobling, mens en motor merket Δ400/Y690 har trekant. En eventuell stjerne–trekantstarter krever egen vurdering. [Jordingssystemer](https://www.electrical-installation.org/enwiki/Definition_of_standardised_earthing_schemes) · [ABB, lavspenningsmotorer, avsnitt 3.8.1](https://library.e.abb.com/public/e20ddd6a89ed4815821e8163f569bf63/Standard_LV_Motors_Manual_EN_01_2009%20Rev%20D.pdf#page=9)
+
+På **Kortslutningsdata** velger du trefase, fase–fase, fase–N eller fase–PE. Angi maksimum og minimum hver for seg. Du kan bruke Ik i A eller kA RMS og feilens cos φ, eller oppgi R og X i ohm. Trefase krever verdier per fase. En tolederfeil krever hele feilsløyfen og spenningen mellom feilpunktene. Oppgi spenningsfaktor c fra det aktuelle driftsbildet og dokument, revisjon og side. En dokumentert Ik-verdi kan registreres før du kjenner alle data for videre beregning. Flere feilgrunnlag lagres på samme mating. For en tidligere registrert tolederfeil, velg feiltypen og **Bruk denne feilsløyfen i beregningen** for å endre aktiv sløyfe.
+
+For DC brukes kildens laveste spenning, største indre motstand og varm sløyfemotstand til å beregne en metallisk topolet feil. Modellen krever like frem- og returledere. En strømbegrenset vekselretter trenger eget strøm–tid-grunnlag. Fil → Åpne beregningseksempel gir tilgang til det syntetiske A/B-nettet.
+
+Under Kontroll → Prosjektets beregningsgrunnlag registrerer du standarder med utgaver, system, spenning, frekvens, jording og relevante grenser. I objektets Prosjekteringsgrunnlag og arv ser du hvilke verdier som er arvet fra prosjektet eller mateveien. En lokal verdi kan føres videre til underliggende kurser eller avgrenses til det valgte objektet. Under Kontrollvalg og referanser velger du kriteriene som skal prøves og oppgir normpunkt. Kontroll → Kontrollvalg for prosjektet styrer hvilke kontrolltyper som er aktive i hele prosjektet.
+
+En referansegrense og en begrunnet overstyrt tidsgrense vurderes hver for seg. Oppgi total brytetid for riktig vern, feiltype, strøm og driftsscenario. For eksempel kan 0,30 s oppfylle en prosjektgrense på 0,50 s samtidig som en referansegrense på 0,20 s overskrides. Tallene er illustrative.
+
+## Kabler, vernutstyr og kurver
+
+Velg en kabel på arket og Kontroll → Velg kabel fra tabell. Søk etter serie, ledertall, tverrsnitt eller spenning. Samlingen omfatter dokumenterte Draka BFOU/RFOU-varianter, ToughCat og utvalgte Nexans PN/RK/RK 90/RKK. Enkelte rader identifiserer produktet eller bruken som instrument-/datakabel uten å angi Iz for kraftlast. Dobbeltklikk på kabelforbindelsen. I fanen Kabel kan du angi énveis kabellengde, forlegningsmåte, temperatur og gruppering før eller etter produktvalget. «Velg kabel» viser registeret og strømføringsevnen under kursens forhold. Frekvens følger mateveien. Samlet korreksjonsfaktor beregnes fra tabellen, eller du kan oppgi egen faktor og grunnlag i kursdata. Der lederoppbygning og fasetilkobling gir grunnlag, følger N-lederens impedans automatisk faselederens. Skjerm og PE telles separat. Egendefinerte kabelrader kan angi egen N-utførelse, tverrsnitt og impedans. Kontroller beregningsgrunnlaget for feilsløyfe og brytetid på nytt ved kabelbytte.
+
+Kabelvelgeren har filtre for ledertall og tverrsnitt. Fanen «Kabeldata og impedans» viser R og X med temperatur og frekvens. Skriv faktisk omgivelsestemperatur i installasjonsgrunnlaget. For en kabel med tillatt ledertemperatur 90 °C gir 90 °C omgivelse ingen termisk margin for kontinuerlig last. Prosjektet beholder kabel, lengde og temperatur. Mangler en tabellfaktor, står strømføringsevnen uavklart. Ved bruk av en høytemperaturkabel kan du opprette en bedriftsrad med produsentens strømverdi ved aktuell omgivelsestemperatur, tillatt kontinuerlig ledertemperatur, installasjonsbetingelser og dokumentreferanse.
+
+Bibliotek → Kabelbibliotek lar deg opprette bedriftens kabelrader og importere/eksportere dem i semikolonseparert CSV. Eksport gir kolonneoverskriftene. Bibliotek → Produktbibliotek viser standardprofiler og egne profiler. Marker et apparat og velg Bibliotek → Velg vern eller utstyr for å knytte produktdata til tegningen. Utvalget omfatter blant annet ABB S200 og Schneider Acti9 samt eksempler på UPS, transformator, kontaktor, frekvensomformer og lastbryter. Sjekk modell, poltall, spenning og kildereferanse for hvert faktisk apparat.
+
+Vernkurven viser tilgjengelige strøm–tid-punkter og magnetisk terskel på logaritmiske akser. For de medfølgende ABB-profilene er det termiske båndet avlest fra en kaldstartkurve. For enkelte profiler finnes bare magnetisk utløseområde. Total brytetid, selektivitet og kaskadebeskyttelse krever dokumentasjon for den aktuelle verninnstillingen og vernparet.
+
+## Resultater og tiltak
+
+Beregnet viser en størrelse uten en egen godkjenningsgrense. Oppgitte kildestrømmer identifiseres som oppgitt i grunnlaget i PDF-rapporten. Innenfor og Avvik gjelder det navngitte kriteriet. Mangler grunnlag viser hvilke opplysninger som trengs. Utelatt kan følge av kontrollvalg eller driftsbilde.
+
+Kabelkontrollene omfatter IB ≤ In ≤ Iz, dokumentert konvensjonell utløsestrøm I₂, adiabatisk holdfasthet med I²t og spenningsfall langs mateveien. For stikkontakter kan programmet beregne lengdegrense for skjøtekabel ut fra tilgjengelig spenningsfall, minste feilstrøm eller begge kriteriene. Ved kombinasjon gjelder den laveste beregnede grensen. Feilstrømkontrollen krever dokumentert aktiv sløyfe og utløsebetingelse. Oppgi antall ledere for å vise hele dimensjonen på tegningen. Ved Ex e/eb-motor sammenlignes sertifisert tE med dokumentert brytetid ved samme IA/IN og aktivt motorvern. Jordfunksjonene PE, IS, IE og FE har egne dokumentreferanser. Varmebelastning av PE kan kontrolleres med oppgitte data.
+
+Marker en resultatrad og velg Kontroll → Vurder tiltak. Prøv en tilgjengelig kabel eller et vern, sammenlign konsekvensene og velg Bekreft endring hvis løsningen skal inn i prosjektet. Etter en endring må alle berørte resultater og driftsscenarioer vurderes.
+
+## Rapport og utveksling
+
+Fil → Rapport og utskrift (Ctrl+P) lager en lokal PDF direkte. Velg hele anlegget, en anleggsdel med aktive nedstrøms kurser, markerte objekter eller en ramme i tegningen. Ved rammevalg avbryter Esc og går tilbake til forrige omfang. Velg ønskede rapportdeler. Tabellen for foranliggende nett viser feiltype, minimum eller maksimum, dokumentert verdi og kilde. Kursfortegnelsen kobler hver kabel til fra- og til-objektet og viser lengde, dimensjonerende strøm, strømføringsevne og spenningsfall både på kabelen og fra matingen i volt og prosent. En tankestrek angir manglende verdi. Verifikasjon, enlinjeskjema og registrerte inndata kan velges hver for seg. Beregningen bruker hele det aktive nettet selv om rapporten viser et utsnitt. Grensesnitt mot utelatte komponenter vises med navn og type. Forhåndsvis / skriv ut åpner PDF-en i standardleseren.
+
+Fil → Eksporter tegning til SVG gir en vektortegning. Kontroll → Eksporter resultater til CSV eksporterer beregningene. Fil → Importer kursliste fra Excel eller CSV knytter kolonner fra .xlsx, CSV og TSV til tavle, vern, last og elektriske opplysninger. Velg regneark i en Excel-fil. Kjente kolonnenavn foreslås automatisk. Fil → Eksporter til Excel lager ark for komponenter, forbindelser og kontroller med navngitte endepunkter, kontrollgrunnlag og beregningsresultater. Kontroller enheter og forhåndsvisning. Voltverk-prosjekter med formatversjon 1 kan åpnes direkte. Bruk Hjelp → Importmerknader for detaljer om konverteringen.
+
+## Lokal agenttilkobling (MCP)
+
+Lagre prosjektet og velg Integrasjon → Oppsett for lokal MCP-server. Kopier oppsettet med program- og prosjektsti til en MCP-klient som støtter lokal stdio. Klienten starter serveren og kommuniserer via standard inn/ut. Serveren leser den lagrede prosjektrevisjonen ved oppstart. Start tilkoblingen på nytt etter at du har lagret et nyere grunnlag.
+
+Klienten kan lese modellen, liste navngitte revisjoner med bruker og tidspunkt, sammenligne en revisjon med arbeidsmodellen, hente feltbeskrivelser, søke i de medleverte katalogene, beregne alternativer og skrive et forslag til den angitte .voltforslag-filen. Prosjekt og forslag er separate filer. Velg Fil → Gjennomgå agentforslag og les forskjellene fra den åpne tegningen. Avvis lukker forslaget. Bruk i tegningen oppdaterer arbeidskopien og beregner den på nytt. Forslag må samsvare med den åpne prosjektrevisjonen. Lagre prosjektet etter aksept. Ved nytt forslag brukes en ny forslagsfil eller en ledig filsti.
+
+## Faggrunnlag og dekning
+
+Hjelp → Faggrunnlag inneholder kildehenvisninger, sammenligning med FEBDOKs brukerhåndbok. For offshoreprosjekter må regelgrunnlaget passe til innretning, driftsmodus og beskyttelsesformål. Modellen dekker utvalgte stasjonære beregninger og kontroller med dokumenterte inndata. Full normverifikasjon, dynamisk UPS-/generatoranalyse, detaljerte vernparstudier, lysbueenergi og full Ex-vurdering krever ytterligere metoder og dokumentasjon.
+
+## Velg vern i en kurs
+
+Åpne et vern og velg «Velg vern…». Begrens listen etter blant annet fabrikat, poltall og karakteristikk eller utløsere. For hver kandidat vises utkoblingstid, motorstart og dimensjonerende strøm IB. Marker en rad for å lese tallgrunnlaget og hvilke data som mangler. En manglende kurve, startvarighet, feilstrøm eller angitt tidsgrense kan gi uavklart vurdering. En beregning på et dokumentert vern gjelder den konkrete verninnstillingen.
+
+## Finn en kurs og kontroller fase og vern
+
+**Ctrl+F** åpner søk etter tag, kursnummer, navn eller fordeling. Velg et treff for å sentrere tegningen. I en stor modell kan du også velge en kontrollrad for å finne objektet det gjelder.
+
+Angi L1–N, L2–N eller L3–N når en enfasekurs forsynes fra en trefasetavle med fremført nøytral. Kontroller nominell referansespenning og nøytrallederens impedans. Ved justerbare vern registreres merkestrøm In og faktisk innstilt strøm Ir for langtidsutløseren separat. I strøm–tid-diagrammet vises laststrømmen ved siden av vernets dokumenterte kurve. Et magnetisk terskelområde angir strøm, og en dokumentert starttid gir et eget punkt for motoren.
+
+Forskjellige varslingsgrenser kan gjelde fram til siste fordeling og videre til lasten. På en tilførselskabel kan du angi lokalt spenningsfallskrav og velge **Grensen gjelder bare denne forbindelsen**. Kontroller at etterfølgende kurser fortsatt bruker prosjektgrensen.
+
+## Revisjoner og felles prosjektmappe
+
+Velg **Fil → Ny revisjon** og bekreft forslaget, eller oppgi prosjektets egen revisjonsbetegnelse. Voltverk lagrer tegningen og et øyeblikksbilde i samme .voltverk-fil. Fortsett å redigere og lagre som vanlig. I **Fil → Revisjoner og endringslogg** kan du sammenligne to revisjoner eller en revisjon med arbeidstegningen. Fanen **Hvem gjorde hva** viser lagrede endringer med tidspunkt, brukernavnet fra operativsystemet, berørte objekter og verdier før og etter lagring. Historikken følger med ved **Lagre som**. Den er en prosjektlogg som kan leses og redigeres med vanlige filverktøy.
+
+En bedrift kan bruke **Fil → Felles prosjektmappe** med en SMB-mappe på en filserver som støtter fillåsing og atomisk erstatning av filer. Gi redaktører rettigheter til å opprette, endre og erstatte filer i mappen. Alle må åpne prosjektet fra den samme fysiske mappen. Lokalt synkroniserte SharePoint-, OneDrive- og Dropbox-kopier har hver sin lås på hver PC og egner seg til utveksling av lukkede kopier.
+
+**Åpne og reserver** gir første bruker skriverett. Andre kan åpne prosjektet for lesing, navigere i tegningen og lage rapporter. Lesernes tegning oppdateres etter hver lagring. Et kursvindu viser dataene som gjaldt da vinduet åpnet. **Fil → Frigi reservasjon** lar en kollega overta og lar deg følge videre endringer. Kollegaen velger **Fil → Reserver for redigering** for å laste den nyeste utgaven. Vanlig åpning av en prosjektfil bruker samme reservasjon. Operativsystemet frigir låsen når prosessen avsluttes. Den lille .vlock-filen ved siden av prosjektet kan ligge på plass også etter lukking.
+
+Bruk samme Voltverk-versjon for samarbeid. Endrer et eksternt verktøy prosjektfilen mens du redigerer, stopper Voltverk lagringen og lar deg bevare arbeidet under et annet filnavn. Revisjoner ligger i prosjektfilen og følger den ordinære sikkerhetskopieringen av prosjektmappen.

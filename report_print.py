@@ -1,0 +1,804 @@
+"""Scope and paginate a calculation snapshot. The complete network is evaluated before filtering."""
+
+import json
+import os
+import tempfile
+import webbrowser
+from collections import Counter, defaultdict
+from functools import lru_cache
+from datetime import datetime
+from pathlib import Path
+from html import escape
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+from report import STATUS, drawing_routes, symbol_leads
+from equipment_types import NAMES, source_caption
+from diagram_symbols import SYMBOL_KINDS, draw_symbol_pdf, equipment_symbol
+
+SECTIONS = {
+    "drawing": "Enlinjeskjema",
+    "sources": "Foranliggende nett og oppgitte feilstrømmer",
+    "schedule": "Kursfortegnelse med kabeldata og spenningsfall",
+    "checks": "Verifikasjon og beregnede verdier",
+    "inputs": "Registrerte objekt- og kabeldata",
+}
+
+
+def scope_items(project, mode, selection, active=None):
+    nodes = {n["id"] for n in project["nodes"]}
+    edges = {e["id"]: e for e in project["edges"]}
+    all_items = {("node", i) for i in nodes} | {("edge", i) for i in edges}
+    if mode == "all":
+        return all_items
+    chosen = set(selection) & all_items
+    if mode == "branch":
+        adj = defaultdict(list)
+        oriented = {
+            e["id"]: e for e in (project["edges"] if active is None else active)
+        }
+        for e in oriented.values():
+            adj[e["source"]].append(e)
+        queue = [uid for kind, uid in chosen if kind == "node"]
+        queue.extend(
+            oriented[uid]["target"]
+            for kind, uid in chosen
+            if kind == "edge" and uid in oriented
+        )
+        seen = set()
+        while queue:
+            uid = queue.pop()
+            if uid in seen:
+                continue
+            seen.add(uid)
+            chosen.add(("node", uid))
+            for edge in adj[uid]:
+                chosen.add(("edge", edge["id"]))
+                queue.append(edge["target"])
+    return chosen
+
+
+def scope_snapshot(project, rows, items):
+    nodes = [n for n in project["nodes"] if ("node", n["id"]) in items]
+    edges = [e for e in project["edges"] if ("edge", e["id"]) in items]
+    ids = {n["id"] for n in nodes}
+    endpoints = {i for e in edges for i in (e["source"], e["target"])} - ids
+    context = [
+        {**n, "name": (n["name"] or n["id"]) + " (grensesnitt)", "data": {}}
+        for n in project["nodes"]
+        if n["id"] in endpoints
+    ]
+    current = [r for r in rows if (r["scope"], r["id"]) in items]
+    return nodes, edges, context, current
+
+
+def present(value):
+    if value is None or value == "":
+        return "—"
+    if isinstance(value, bool):
+        return "Ja" if value else "Nei"
+    if isinstance(value, float):
+        return format(value, ".9g").replace(".", ",")
+    if isinstance(value, list):
+        return ", ".join(map(present, value))
+    if isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False)
+    return str(value)
+
+
+RESULT_UNITS = {
+    "load": "A",
+    "capacity": "A",
+    "rating": "A",
+    "ampacity": "A",
+    "protection": "A",
+    "i2": "A",
+    "adiabatic": "A²s",
+    "pe_adiabatic": "A²s",
+    "drop": "%",
+    "time": "s",
+    "ex_te": "s",
+    "extension": "m",
+    "fault": "A",
+    "ac_fault": "kA",
+    "loop_fault": "A",
+    "source_data": "A",
+    "conversion": "kW",
+}
+SOURCE_LABELS = {
+    "loop_source_ref": "Feilsløyfens driftsbilde og referanse",
+    "loop_u": "Spenning over feilsløyfe (V)",
+    "loop_cmin": "Spenningsfaktor cmin",
+    "loop_cmax": "Spenningsfaktor cmax",
+    "loop_r_min": "R i sløyfen ved maksimal strøm (Ω)",
+    "loop_x_min": "X i sløyfen ved maksimal strøm (Ω)",
+    "loop_r_max": "R i sløyfen ved minimal strøm (Ω)",
+    "loop_x_max": "X i sløyfen ved minimal strøm (Ω)",
+    "ac_source_un": "Referansespenning for trefasekilden (V)",
+    "loop_source_un": "Nominell spenning ved registrering (V)",
+    "loop_source_system": "Registrert spenningssystem",
+    "report_notes": "Merknad til kildegrunnlaget",
+    "tag": "Tag",
+    "manufacturer": "Fabrikat",
+    "model": "Modell",
+    "equipment_ref": "Utstyrsreferanse",
+    "k_factor": "Materialfaktor k",
+    "i2t": "Gjennomsluppet I²t (A²s)",
+    "inherit_settings": "Arv grunnlag",
+}
+
+
+@lru_cache(maxsize=1)
+def field_specs():
+    import inspector
+
+    specs = {}
+    for name in (
+        "BASIS",
+        "META",
+        "SYSTEM",
+        "EDGE_KIND",
+        "VOLTAGE",
+        "CAPACITY",
+        "BASELINE",
+        "LOAD",
+        "PF",
+        "RATING",
+        "CABLE",
+        "AC_SOURCE",
+        "AC_CABLE",
+        "AC_BREAKER",
+        "DC_SOURCE",
+        "DC_TRIP",
+        "TIME",
+        "DROP",
+        "MOTOR",
+        "EARTH",
+        "EXTENSION",
+        "CONVERTER",
+        "FEEDTHROUGH",
+        "LOOP",
+        "PE",
+        "PROTECTION",
+        "STATE",
+    ):
+        group = getattr(inspector, name, ())
+        for field in group if isinstance(group, tuple) else (group,):
+            specs[field.key] = field
+    return specs
+
+
+def labelled(key, value):
+    field = field_specs().get(key)
+    if field:
+        value = dict(field.choices).get(value, value) if field.choices else value
+        return field.label, present(value)
+    return SOURCE_LABELS.get(key, key.replace("_", " ")), present(value)
+
+
+def object_inputs(obj, settings):
+    values = obj["data"]
+    for key, value in settings.items():
+        if key.startswith("_") or value in (None, ""):
+            continue
+        title, text = labelled(key, value)
+        origin = settings.get("_sources", {}).get(key)
+        yield title, text, origin or obj["id"]
+    for key, value in values.items():
+        if key in settings or key.startswith("_") or value in (None, ""):
+            continue
+        if key == "source_studies" and isinstance(value, dict):
+            for kind, study in value.items():
+                if not isinstance(study, dict):
+                    continue
+                ref = study.get("reference", "")
+                for bound, title in (("min", "Min."), ("max", "Maks.")):
+                    case = study.get(bound, {})
+                    if not isinstance(case, dict):
+                        continue
+                    parts = []
+                    for k, label, unit in (
+                        ("ik", "Ik", " kA RMS"),
+                        ("pf", "cos φ", ""),
+                        ("r", "R", " Ω"),
+                        ("x", "X", " Ω"),
+                        ("c", "c", ""),
+                    ):
+                        if case.get(k) is not None:
+                            parts.append(f"{label} = {present(case[k])}{unit}")
+                    if parts:
+                        yield (
+                            f"{kind} · {title} · {present(study.get('voltage'))} V",
+                            ", ".join(parts),
+                            ref,
+                        )
+        elif key == "cable_basis" and isinstance(value, dict):
+            from cable_table import FIELDS
+
+            for field, data in value.items():
+                if data not in (None, ""):
+                    yield (
+                        "Kabeltabell · " + FIELDS.get(field, field),
+                        present(data),
+                        value.get("reference", ""),
+                    )
+        elif isinstance(value, dict):
+            for sub, v in value.items():
+                yield key + " · " + sub, present(v), obj["id"]
+        else:
+            label, text = labelled(key, value)
+            yield label, text, obj["id"]
+
+
+def quantity(row, key):
+    value = row.get(key)
+    unit = row.get("unit", RESULT_UNITS.get(row["key"], ""))
+    return present(value) + (f" {unit}" if unit and type(value) in (int, float) else "")
+
+
+def source_schedule(nodes):
+    """One row per documented case. The maximum and minimum can have different fault types."""
+    types = {"3P": "Trefase", "LL": "L–L", "LN": "L–N", "LPE": "L–PE"}
+    for node in nodes:
+        data = node["data"]
+        if data.get("system") == "DC" and any(data.get(k) is not None for k in ("dc_umin", "dc_rmax")):
+            values = []
+            for key, title, unit in (("dc_umin", "Umin", "V"), ("dc_rmax", "Rmax", "Ω")):
+                if data.get(key) is not None:
+                    values.append(f"{title} {present(data[key])} {unit}")
+            yield node["id"], "DC", "Min.", "\n".join(values), data.get("dc_ref") or "Kilde mangler"
+        for kind, study in (node["data"].get("source_studies") or {}).items():
+            if not isinstance(study, dict):
+                continue
+            for bound, caption in (("max", "Maks."), ("min", "Min.")):
+                case = study.get(bound) or {}
+                if not isinstance(case, dict):
+                    continue
+                if case.get("mode") == "ik" and case.get("ik") is not None:
+                    data = present(case["ik"]) + " kA"
+                    if case.get("pf") is not None:
+                        data += "\ncos φ " + present(case["pf"])
+                elif case.get("mode") == "rx" and any(case.get(k) is not None for k in ("r", "x")):
+                    data = f"R {present(case.get('r'))} Ω\nX {present(case.get('x'))} Ω"
+                else:
+                    continue
+                yield (node["id"], types.get(kind, kind), caption, data,
+                       study.get("reference") or "Kilde mangler")
+
+
+def circuit_schedule(edges, checks, labels):
+    """Read already-calculated, scoped values without recomputing the selected subnetwork."""
+    results = defaultdict(dict)
+    for row in checks:
+        if row["scope"] == "edge" and row["status"] != "skipped":
+            results[row["id"]][row["key"]] = row
+
+    def drop(values, prefix):
+        volts, percent = (values.get(f"{prefix}_drop_{unit}") for unit in ("v", "pct"))
+        if volts is None and percent is None:
+            return "—"
+        def measured(value, unit):
+            return format(value, ".4g").replace(".", ",") + " " + unit
+        return " / ".join(measured(v, unit) for v, unit in ((volts, "V"), (percent, "%")) if v is not None)
+
+    for edge in edges:
+        data = edge["data"]
+        if data.get("kind", "cable") != "cable":
+            continue
+        result = results[edge["id"]]
+        capacity = result.get("ampacity", {})
+        voltage = result.get("drop", {})
+        basis = data.get("cable_basis") or {}
+        cable = basis.get("name") or data.get("cable_name")
+        if not cable and data.get("area") is not None:
+            cable = f"{present(data['area'])} mm²"
+        if data.get("length") is not None:
+            cable = (cable or "Kabeltype uoppgitt") + "\n" + present(data["length"]) + " m"
+        yield (
+            edge.get("name") or edge["id"], labels[edge["source"]] + " → " + labels[edge["target"]],
+            cable or "—", present(capacity.get("actual")), present(capacity.get("limit")),
+            drop(voltage, "segment"), drop(voltage, "total"),
+        )
+
+
+def pdf_report(path, project, rows, items, sections, scope_title):
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.platypus import (
+        SimpleDocTemplate,
+        CondPageBreak,
+        Paragraph,
+        Spacer,
+        Table,
+        TableStyle,
+    )
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.graphics.shapes import Drawing, PolyLine, String, Line, Rect, Circle
+    from engineering import _active, _basis, state_of, SWITCHES
+
+    base = Path(__file__).parent
+    for name, file in (
+        ("VoltSans", "DejaVuSans.ttf"),
+        ("VoltBold", "DejaVuSans-Bold.ttf"),
+    ):
+        if name not in pdfmetrics.getRegisteredFontNames():
+            pdfmetrics.registerFont(TTFont(name, str(base / "fonts" / file)))
+    styles = getSampleStyleSheet()
+    for key, size, font in (
+        ("body", 8.5, "VoltSans"),
+        ("small", 7.4, "VoltSans"),
+        ("label", 8, "VoltBold"),
+        ("heading", 10, "VoltBold"),
+        ("section", 14, "VoltBold"),
+        ("title", 21, "VoltBold"),
+    ):
+        styles.add(
+            ParagraphStyle(
+                "v" + key,
+                fontName=font,
+                fontSize=size,
+                leading=size * 1.45,
+                textColor=colors.HexColor("#1d3440"),
+                spaceAfter=4,
+                splitLongWords=True,
+                keepWithNext=key == "title",
+            )
+        )
+
+    def p(x, style="body"):
+        return Paragraph(escape(present(x)).replace("\n", "<br/>"), styles["v" + style])
+
+    ns, es, ctx, checks = scope_snapshot(project, rows, items)
+    active_nodes, active_links, _ = _active(project)
+    resolved = _basis(project, active_nodes, active_links)
+
+    def table(cells, widths):
+        result = Table(
+            cells, colWidths=widths, repeatRows=1, splitByRow=1, splitInRow=1
+        )
+        result.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e9eff1")),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LINEBELOW", (0, 0), (-1, -1), 0.3, colors.lightgrey),
+                ]
+            )
+        )
+        return result
+
+    labels = {
+        n["id"]: " · ".join(
+            dict.fromkeys(
+                str(v) for v in (n["data"].get("tag"), n["name"] or n["id"]) if v
+            )
+        )
+        for n in ns + ctx
+    }
+    label_edge = {e["id"]: e.get("name") or e["id"] for e in es}
+    dt = datetime.now().astimezone().strftime("%d.%m.%Y %H:%M %z")
+    doc = SimpleDocTemplate(
+        str(path),
+        pagesize=A4,
+        rightMargin=40,
+        leftMargin=40,
+        topMargin=48,
+        bottomMargin=46,
+        title=project["name"] + " · Verifikasjonsrapport",
+    )
+    story = [
+        p("VOLTVERK   /   VERIFIKASJONSRAPPORT", "label"),
+        p(project["name"], "title"),
+        p(f"{scope_title}   ·   {len(ns)} komponenter   ·   {len(es)} forbindelser"),
+        p(
+            "Driftsscenario: "
+            + str(project["settings"].get("scenario") or "Normal")
+            + "   ·   "
+            + dt
+        ),
+    ]
+    excluded = len(project["nodes"]) + len(project["edges"]) - len(ns) - len(es)
+    if excluded:
+        story.append(
+            p(
+                f"{excluded} objekter utenfor rapportutvalget. Grensesnitt viser tilstøtende komponenter kun med navn og type.",
+                "small",
+            )
+        )
+    off = [n for n in ns if n["kind"] in SWITCHES and state_of(project, n) != "closed"]
+    if off:
+        story.append(
+            p(
+                "Åpne eller uavklarte brytere i utvalget: "
+                + ", ".join(labels[n["id"]] for n in off),
+                "small",
+            )
+        )
+    from ups_operation import MODES as UPS_MODES, operating_mode
+    for node in ns:
+        if node["kind"] == "ups":
+            mode = operating_mode(project, node)
+            story.append(p(f"{labels[node['id']]} · {UPS_MODES.get(mode, 'Driftsform uavklart')}", "small"))
+    if not excluded:
+        for text in project.get("settings", {}).get("import_notes", []):
+            story.append(p(text, "small"))
+    cnt = Counter(
+        "supplied"
+        if r.get("basis") == "supplied" and r["status"] == "calculated"
+        else r["status"]
+        for r in checks
+    )
+    story.append(
+        p(
+            "   ·   ".join(
+                f"{cnt[k]} {v.lower()}"
+                for k, v in {**STATUS, "supplied": "Oppgitt"}.items()
+                if cnt[k]
+            )
+            or "Ingen kontroller i utvalget."
+        )
+    )
+    story.append(
+        p(
+            "Beregnet med hele det aktive nettet som grunnlag. Kravreferanser og prosjektgrenser gjelder de enkelte kontrollene. Åpne og utelatte kontroller fremgår av resultatlisten.",
+            "small",
+        )
+    )
+    if "drawing" in sections and (ns or ctx):
+        story.append(p("Enlinjeskjema", "section"))
+        xmin = min(n["x"] for n in ns + ctx) - 55
+        ymin = min(n["y"] for n in ns + ctx) - 45
+        xmax = max(n["x"] + max(155, 7 * len(labels[n["id"]])) for n in ns + ctx)
+        ymax = max(n["y"] for n in ns + ctx) + 40
+        routes, inputs = drawing_routes(project)
+        for edge in es:
+            for px, py in routes[edge["id"]]:
+                xmin, xmax = min(xmin, px - 5), max(xmax, px + 5)
+                ymin, ymax = min(ymin, py - 5), max(ymax, py + 5)
+        scale = min(1.5, 505 / max(1, xmax - xmin), 350 / max(1, ymax - ymin))
+        d = Drawing((xmax - xmin) * scale, (ymax - ymin) * scale)
+
+        def xy(x, y):
+            return ((x - xmin) * scale, (ymax - y) * scale)
+
+        all_nodes = {n["id"]: n for n in project["nodes"]}
+        ink = colors.HexColor("#244352")
+        for e in es:
+            coords = [u for pt in routes[e["id"]] for u in xy(*pt)]
+            d.add(PolyLine(coords, strokeColor=ink, strokeWidth=max(.3, scale)))
+        context_ids = {node["id"] for node in ctx}
+        outgoing = {e["source"] for e in es}
+        for n in ns + ctx:
+            x, y = xy(n["x"], n["y"])
+            k = n["kind"]
+            size = (13 if k == "source" else 12) * scale
+            for x1, y1, x2, y2 in symbol_leads(n, inputs):
+                d.add(Line(x + x1 * scale, y - y1 * scale, x + x2 * scale, y - y2 * scale,
+                           strokeColor=ink, strokeWidth=max(.3, scale)))
+            if k == "board":
+                d.add(
+                    Line(
+                        x - 21 * scale,
+                        y,
+                        x + 21 * scale,
+                        y,
+                        strokeWidth=3,
+                        strokeColor=ink,
+                    )
+                )
+            elif k in SYMBOL_KINDS:
+                state = None if n["id"] in context_ids else state_of(project, n)
+                symbol_data = all_nodes[n["id"]]["data"] if k == "source" else n["data"]
+                symbol = equipment_symbol(k, symbol_data, state=state, onward=n["id"] in outgoing,
+                                          horizontal=k == "bus_tie")
+                draw_symbol_pdf(d, symbol, x, y, scale, ink, colors.white)
+            elif k == "junction":
+                d.add(Circle(x, y, size, fillColor=colors.white, strokeColor=ink))
+                d.add(
+                    String(
+                        x,
+                        y - 3 * scale,
+                        "·",
+                        fontName="VoltSans",
+                        fontSize=8 * scale,
+                        textAnchor="middle",
+                    )
+                )
+            else:
+                d.add(
+                    Rect(
+                        x - size,
+                        y - size,
+                        2 * size,
+                        2 * size,
+                        fillColor=colors.white,
+                        strokeColor=ink,
+                    )
+                )
+                if k == "ups":
+                    d.add(String(x, y - 3 * scale, "UPS", fontName="VoltBold",
+                                 fontSize=8 * scale, fillColor=ink, textAnchor="middle"))
+                else:
+                    d.add(Line(x - size, y - size, x + size, y + size, strokeColor=ink))
+            d.add(
+                String(
+                    x + 25 * scale,
+                    y + 1,
+                    labels[n["id"]],
+                    fontName="VoltBold",
+                    fontSize=8.2 * scale,
+                    fillColor=ink,
+                )
+            )
+            caption = [source_caption(all_nodes[n["id"]]["data"]) if k == "source" else NAMES[k]]
+            if n["id"] not in context_ids:
+                for key, unit in (
+                    ("voltage", "V"),
+                    ("capacity", "A"),
+                    ("rating", "A"),
+                    ("kw", "kW"),
+                ):
+                    if n["data"].get(key) not in (None, ""):
+                        caption.append(f"{present(n['data'][key])} {unit}")
+                if k in SWITCHES:
+                    caption.append(
+                        {"open": "Åpen", "closed": "Lukket"}.get(
+                            state_of(project, n), "Uavklart"
+                        )
+                    )
+            d.add(
+                String(
+                    x + 25 * scale,
+                    y - 9 * scale,
+                    " · ".join(caption),
+                    fontName="VoltSans",
+                    fontSize=7.2 * scale,
+                )
+            )
+        story.extend([d, Spacer(1, 10)])
+    if "sources" in sections:
+        story.append(CondPageBreak(90))
+        story.append(p("Foranliggende nett og oppgitte feilstrømmer", "section"))
+        source_rows = list(source_schedule(ns))
+        if source_rows:
+            cells = [[p(t, "label") for t in
+                      ("Matested", "Feiltype", "Tilfelle", "Oppgitt verdi", "Kilde og driftsbilde")]]
+            cells.extend([[p(labels[uid], "small"), *(p(v, "small") for v in values)]
+                          for uid, *values in source_rows])
+            story.append(table(cells, [105, 48, 45, 82, 231]))
+        else:
+            story.append(p("Ingen oppgitte kortslutningsdata for matinger i dette utvalget.", "small"))
+    if "schedule" in sections:
+        story.append(CondPageBreak(98))
+        story.append(p("Kursfortegnelse", "section"))
+        circuits = list(circuit_schedule(es, checks, labels))
+        if circuits:
+            story.append(p("Hver rad følger én kabelstrekning i enlinjeskjemaet. "
+                           "Samlet spenningsfall gjelder fra matingen. Manglende verdier vises med tankestrek.", "small"))
+            cells = [[p(v, "label") for v in ("Kurs", "Fra → til", "Kabel / lengde", "IB (A)",
+                                                "Iz (A)", "ΔU på kabel", "ΔU samlet")]]
+            cells.extend([p(v, "small") for v in row] for row in circuits)
+            story.append(table(cells, [60, 113, 81, 43, 43, 85, 86]))
+        else:
+            story.append(p("Ingen kabelstrekninger i dette utvalget.", "small"))
+    if "checks" in sections:
+        story.append(p("Verifikasjon per objekt", "section"))
+        objrows = defaultdict(list)
+        for r in checks:
+            objrows[r["scope"], r["id"]].append(r)
+        order = [("node", n["id"]) for n in ns] + [("edge", e["id"]) for e in es]
+        for scope, uid in order:
+            group = objrows.get((scope, uid), ())
+            if not group:
+                continue
+            name = (labels if scope == "node" else label_edge).get(uid, uid)
+            story.extend([CondPageBreak(78), p(name, "heading")])
+            cells = [
+                [
+                    p(s, "label")
+                    for s in (
+                        name + " · Kontroll / kravgrunnlag",
+                        "Verdi / grense",
+                        "Resultat og vurdering",
+                    )
+                ]
+            ]
+            for r in group:
+                basis = "\n".join(
+                    str(x)
+                    for x in (
+                        "Standard: " + r["standard"]
+                        if r.get("standard") not in (None, "", "Ikke angitt")
+                        else None,
+                        r.get("criterion_reference")
+                        or r.get("requirement")
+                        or r.get("reference"),
+                        "Kilde: " + str(r["standard_source"])
+                        if r.get("standard_source")
+                        else "",
+                    )
+                    if x
+                )
+                status = (
+                    "Oppgitt i grunnlaget"
+                    if r.get("basis") == "supplied" and r["status"] == "calculated"
+                    else STATUS.get(r["status"], r["status"])
+                )
+                value = quantity(r, "actual")
+                if r.get("limit") is not None:
+                    value += "\nGrense: " + quantity(r, "limit")
+                cells.append(
+                    [
+                        p(r["title"] + "\n" + basis, "small"),
+                        p(value, "small"),
+                        p(status + "\n" + r["detail"], "small"),
+                    ]
+                )
+            story.extend([table(cells, [147, 90, 274]), Spacer(1, 7)])
+    if "inputs" in sections:
+        story.append(p("Registrert beregningsgrunnlag", "section"))
+        for scope, objects in (("node", ns), ("edge", es)):
+            for obj in objects:
+                title = (labels if scope == "node" else label_edge)[obj["id"]]
+                typ = NAMES[obj["kind"]] if scope == "node" else "Forbindelse"
+                story.extend([CondPageBreak(80), p(f"{title} · {typ} · ID {obj['id']}", "heading")])
+                if scope == "edge":
+                    story.append(
+                        p(
+                            labels[obj["source"]] + " → " + labels[obj["target"]],
+                            "small",
+                        )
+                    )
+                settings = resolved.get((scope, obj["id"]), {})
+                cells = [
+                    [
+                        p(v, "label")
+                        for v in (title + " · Felt", "Verdi", "Kilde / opphav")
+                    ]
+                ]
+                for k, v, source in object_inputs(obj, settings):
+                    cells.append([p(k, "small"), p(v, "small"), p(source, "small")])
+                if len(cells) > 1:
+                    story.extend([table(cells, [165, 177, 169]), Spacer(1, 7)])
+                else:
+                    story.append(p("Ingen elektriske data registrert.", "small"))
+
+    def footer(c, d):
+        c.setFont("VoltSans", 8)
+        c.setFillColor(ink if "drawing" in sections and (ns or ctx) else colors.black)
+        if d.page > 1:
+            c.drawString(40, A4[1] - 25, "Voltverk  ·  Verifikasjonsrapport")
+            from reportlab.lib.utils import simpleSplit
+            name = simpleSplit(project["name"], "VoltSans", 8, 275)[0] if project["name"] else ""
+            c.drawRightString(A4[0] - 40, A4[1] - 25, name)
+        c.drawString(40, 24, "Voltverk  ·  " + dt)
+        c.drawRightString(A4[0] - 40, 24, f"Side {d.page}")
+
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+
+
+def report_dialog(app):
+    if not app.inspector.flush():
+        return
+    win = tk.Toplevel(app.root)
+    win.title("Rapport og utskrift")
+    win.transient(app.root)
+    panel = ttk.Frame(win, padding=20)
+    panel.pack(fill="both", expand=True)
+    ttk.Label(panel, text="Rapport og utskrift", font=("Segoe UI", 15, "bold")).pack(
+        anchor="w"
+    )
+    ttk.Label(panel, text="Omfang").pack(anchor="w", pady=(12, 2))
+    mode = tk.StringVar(value="all")
+    saved_selection = list(app.selected_items)
+    region = []
+    info = tk.StringVar()
+    last_mode = "all"
+    from engineering import active_edges
+
+    def chosen():
+        return scope_items(
+            app.project,
+            mode.get(),
+            region if mode.get() == "rect" else saved_selection,
+            active_edges(app.project),
+        )
+
+    def refresh():
+        nonlocal last_mode
+        last_mode = mode.get()
+        selected = chosen()
+        info.set(
+            f"{sum(k == 'node' for k, _ in selected)} komponenter og {sum(k == 'edge' for k, _ in selected)} forbindelser"
+        )
+
+    def rectangle():
+        win.grab_release()
+        win.withdraw()
+        app.note("Dra en ramme rundt rapportutvalget. Esc avbryter.")
+
+        def done(bounds, items):
+            if bounds is not None:
+                region[:] = items
+                mode.set("rect")
+            else:
+                mode.set(last_mode)
+            win.deiconify()
+            win.grab_set()
+            refresh()
+
+        app.drawing.begin_report_region(done)
+
+    for value, title in (
+        ("all", "Hele anlegget"),
+        ("branch", "Valgt anleggsdel med aktive nedstrøms kurser"),
+        ("selected", "Markerte objekter"),
+        ("rect", "Innenfor ramme på tegningen"),
+    ):
+        ttk.Radiobutton(
+            panel,
+            text=title,
+            variable=mode,
+            value=value,
+            command=rectangle if value == "rect" else refresh,
+        ).pack(anchor="w")
+    ttk.Label(panel, textvariable=info).pack(anchor="w", pady=5)
+    ttk.Separator(panel).pack(fill="x", pady=8)
+    options = {}
+    for k, label in SECTIONS.items():
+        options[k] = tk.BooleanVar(value=True)
+        ttk.Checkbutton(panel, variable=options[k], text=label).pack(anchor="w")
+
+    def create(preview=False):
+        items = chosen()
+        sections = {k for k, v in options.items() if v.get()}
+        if not items or not sections:
+            messagebox.showinfo(
+                "Rapport", "Velg minst ett objekt og én rapportdel.", parent=win
+            )
+            return
+        if preview:
+            fd, temp = tempfile.mkstemp(suffix=".pdf", prefix="Voltverk-")
+            os.close(fd)
+            path = Path(temp)
+        else:
+            f = filedialog.asksaveasfilename(
+                parent=win, filetypes=[("PDF", "*.pdf")], defaultextension=".pdf"
+            )
+            if not f:
+                return
+            path = Path(f)
+        try:
+            title = {
+                "all": "Hele anlegget",
+                "branch": "Valgt anleggsdel",
+                "selected": "Markerte objekter",
+                "rect": "Rammeutvalg",
+            }[mode.get()]
+            fd, temp = tempfile.mkstemp(dir=path.parent, suffix=".pdf")
+            os.close(fd)
+            try:
+                pdf_report(temp, app.project, app.calculate(), items, sections, title)
+                os.replace(temp, path)
+            finally:
+                Path(temp).unlink(missing_ok=True)
+            if preview:
+                if os.name == "nt":
+                    os.startfile(str(path))
+                else:
+                    webbrowser.open(path.resolve().as_uri())
+            else:
+                app.note("Rapport lagret i " + str(path))
+        except Exception as exc:
+            messagebox.showerror("Rapport", str(exc), parent=win)
+
+    actions = ttk.Frame(panel)
+    actions.pack(fill="x", pady=(14, 0))
+    ttk.Button(actions, text="Lukk", command=win.destroy).pack(side="left")
+    ttk.Button(
+        actions, text="Forhåndsvis / skriv ut…", command=lambda: create(True)
+    ).pack(side="left", padx=6)
+    ttk.Button(actions, text="Lagre PDF…", command=create).pack(side="left")
+    win.grab_set()
+    refresh()

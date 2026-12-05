@@ -1,0 +1,1101 @@
+"""Native circuit-property tabs. Each field edits a single selected drawing object."""
+
+from __future__ import annotations
+
+import tkinter as tk
+from dataclasses import replace
+from math import isfinite
+from tkinter import ttk
+
+from native_layout import field_label_width, ui_font
+from cable_catalog import GENERAL, CUSTOM, WIRE_A1, WIRE_B1, GROUPS, WIRE_GROUPS, rating_issue
+from cable_table import cable_network, course_installation, rating_context, select_installed_cable
+from field_guidance import guided_input, inherited_context, reference_options
+from engineering import resolve_settings
+from inspector import (
+    AC_BREAKER,
+    AC_CABLE,
+    AC_SOURCE,
+    BASELINE,
+    BOUND,
+    CABLE,
+    CAPACITY,
+    CONVERTER,
+    DC_SOURCE,
+    DC_TRIP,
+    DROP,
+    EARTH,
+    EDGE_KIND,
+    EXTENSION,
+    FEEDTHROUGH,
+    LOAD,
+    META,
+    MOTOR,
+    MOTOR_START,
+    NEUTRAL,
+    PE,
+    PF,
+    PHASE,
+    PROTECTION,
+    RATING,
+    SOCKET_RATING,
+    STATE,
+    SYSTEM,
+    TIME,
+    TRIP_SETTING,
+    VOLTAGE,
+    Field,
+)
+
+F = Field
+
+
+def positive(key, label):
+    return F(key, label, positive=True)
+
+
+def nonnegative(key, label):
+    return F(key, label, minimum=0)
+
+
+def fraction(key, label):
+    return F(key, label, positive=True, maximum=1)
+
+
+def choice(key, label, options):
+    return F(key, label, choices=(("", "Ikke angitt"), *options))
+
+
+class SignedNumber(Field):
+    """Finite decimal input with either sign, for angle and temperature."""
+
+    def read(self, raw):
+        text = raw.strip()
+        if not text:
+            return None
+        try:
+            value = float(text.replace(",", "."))
+        except ValueError:
+            raise ValueError("Skriv inn et tall.") from None
+        if not isfinite(value):
+            raise ValueError("Skriv inn et endelig tall.")
+        return value
+
+
+FREQ = positive("frequency", "Frekvens (Hz)")
+EARTHING = F("earthing", "Fordelingssystem")
+STANDARD = F("standard", "Anvendt standard og utgave")
+DESIGN = F("design_basis", "Grunnlag for dimensjonering")
+REFS = (F("course_no", "Kursnummer"), F("terminal_ref", "Klemme / rekkeklemme"))
+POWER = positive("rated_kva", "Merkeytelse Sn (kVA)")
+INPUTS = (SYSTEM, VOLTAGE, FREQ, *CONVERTER[:4])
+OUTPUTS = (
+    *CONVERTER[4:],
+    F("output_earthing", "Fordelingssystem på utgangen"),
+    positive("output_ln_voltage", "Spenning fase–nøytral (V)"),
+    choice(
+        "output_network_neutral",
+        "Nøytralleder på utgang",
+        (("N", "N"), ("PEN", "PEN"), ("none", "Ingen")),
+    ),
+    choice(
+        "output_network_secondary",
+        "Viklingskobling på utgang",
+        (("Y", "Stjerne (Y)"), ("D", "Trekant (D)"), ("Z", "Sikksakk (Z)")),
+    ),
+)
+APPARATUS = (META[0], META[1], META[2], F("order_code", "Bestillingsnummer"), META[-1])
+MATERIAL = (
+    F("enclosure", "Kapslingsgrad (IP)"),
+    F("enclosure_material", "Kapslingsmateriale"),
+    F("busbar_material", "Samleskinnemateriale"),
+    F("terminals", "Klemmetype / utførelse"),
+)
+DISTRIBUTION = (
+    F("board_type", "Tavletype / funksjon"),
+    EARTHING,
+    CAPACITY,
+    BASELINE,
+    F("baseline_ref", "Grunnlag for eksisterende strøm"),
+)
+UPS_NAMEPLATE = (
+    POWER,
+    positive("ups_rated_kw", "Nominell aktiv utgangseffekt (kW)"),
+    positive("ups_dc_voltage", "Batteriets nominelle DC-spenning (V)"),
+    positive("ups_runtime_min", "Dokumentert autonomitid (min)"),
+    F("ups_mode_ref", "Last og driftsbilde ved oppgitt autonomi"),
+)
+UPS_SWITCH = (
+    F("ups_static_switch", "Statisk omløpsbryter · type / TAG"),
+    positive("ups_bypass_voltage", "Bypass · nominell spenning (V)"),
+    positive("ups_bypass_frequency", "Bypass · nominell frekvens (Hz)"),
+    choice(
+        "ups_bypass_mode",
+        "Dokumentert bypassstilling",
+        (
+            ("available", "Tilgjengelig"),
+            ("supplying", "Forsyner lasten"),
+            ("inhibited", "Sperret"),
+            ("absent", "Ikke installert"),
+        ),
+    ),
+    positive("ups_static_rated_a", "Statisk bryter · merkestrøm (A)"),
+    nonnegative("ups_transfer_ms", "Oppgitt omkoblingstid (ms)"),
+    F("ups_bypass_ref", "Dokument og driftsbilde for bypass"),
+)
+UPS_WITHSTAND = (
+    positive("ups_static_i2t", "Statisk bryter · tålt I²t (A²s)"),
+    positive("ups_static_withstand_a", "Statisk bryter · tålestrøm (A RMS)"),
+    positive("ups_static_withstand_s", "Varighet ved tålestrøm (s)"),
+    F("ups_withstand_ref", "Datablad og vilkår for tåleevne"),
+)
+UPS_FAULT = (
+    positive("ups_short_current_a", "Korttidsstrøm ved feil (A)"),
+    positive("ups_short_duration_s", "Varighet for korttidsstrøm (s)"),
+    positive("ups_long_current_a", "Langtidsstrøm ved feil (A)"),
+    positive("ups_long_duration_s", "Varighet for langtidsstrøm (s)"),
+    F("ups_fault_ref", "Kilde, feiltype og driftsbilde"),
+)
+UPS_OVERLOAD = (
+    positive("ups_overload_pct", "Overlast i prosent av merkeverdi (%)"),
+    positive("ups_overload_duration_s", "Tillatt varighet ved overlast (s)"),
+    F("ups_overload_ref", "Merkegrunnlag, betingelser og dokument"),
+)
+TRANSFORMER = (
+    POWER,
+    F("transformer_group", "Koblingsgruppe, f.eks. Dyn11"),
+    positive("transformer_uk_pct", "Relativ kortslutningsspenning uk (%)"),
+    nonnegative("transformer_ur_pct", "Resistiv komponent ur (%)"),
+    nonnegative("transformer_ux_pct", "Reaktiv komponent ux (%)"),
+    F("transformer_ref", "Prøverapport / merkeskilt"),
+)
+GENERATOR = (
+    POWER,
+    positive("generator_kw", "Merkeeffekt Pn (kW)"),
+    fraction("generator_pf", "Merkeeffektfaktor cos φ"),
+    positive("generator_xdpp", "Subtransient reaktans xd″ (%)"),
+    F("generator_ref", "Datablad / prøverapport"),
+)
+
+
+# A connected feeder is selectable by drawing ID. Persist the ID, never its display name.
+def feed_choices(project, own_id, current):
+    nodes = {n["id"]: n for n in project["nodes"]}
+    incoming = {e["source"] for e in project["edges"] if e["target"] == own_id}
+    kinds = {
+        "source",
+        "board",
+        "ups",
+        "transformer",
+        "inverter",
+        "breaker",
+        "switch",
+        "bus_tie",
+        "motor_protection",
+        "junction",
+        "junction_box",
+        "contactor",
+    }
+    permitted = [
+        n for n in project["nodes"] if n["id"] != own_id and n["kind"] in kinds
+        and (not incoming or n["id"] in incoming)
+    ]
+    rows = [
+        (n["id"], f"{n.get('data', {}).get('tag') or n['name']}  [{n['id']}]")
+        for n in permitted
+    ]
+    if isinstance(current, str) and current and current not in {key for key, _ in rows}:
+        label = "Utenfor valgbare matinger" if current in nodes else "Slettet referanse"
+        rows.append((current, f"{label}  [{current}]"))
+    return sorted(rows, key=lambda item: (item[0] not in incoming, item[1].casefold()))
+
+
+def source_network_groups(data, effective, *, include_type):
+    from upstream import (CUSTOM, GROUND, NETWORK_PRESETS, NEUTRALS, PAIRS, SCHEMES,
+                          SECONDARY, SOURCE_TYPES, source_kind)
+    model = {**effective, **data}
+    kind = source_kind(model)
+    system = model.get("system")
+    dc = kind == "dc"
+    profile = F("network_profile", "Nettsystem · forhåndsvalg", choices=(("", CUSTOM), *(
+        (name, name) for name, preset in NETWORK_PRESETS.items() if (preset["system"] == "DC") == dc
+    )))
+    schemes = [v for v in SCHEMES if v.startswith("DC") == dc]
+    inputs = []
+    if include_type:
+        inputs.append(F("source_type", "Type foranliggende nett", choices=tuple(SOURCE_TYPES.items())))
+    inputs.append(profile)
+    if not include_type:
+        inputs.append(SYSTEM)
+    elif not dc:
+        inputs.append(replace(SYSTEM, choices=tuple(v for v in SYSTEM.choices if v[0] != "DC")))
+    inputs.append(VOLTAGE)
+    if not dc:
+        inputs.append(FREQ)
+    inputs.extend((choice("earthing", "Fordelingssystem", tuple((v, v) for v in schemes)), STATE))
+    groups = [("Mating ved tilkoblingspunktet", tuple(inputs), "")]
+    ground_keys = ("", "isolated", "impedance", "pole", "mid") if dc else ("", "isolated", "impedance", "neutral")
+    conductors = [F("network_ground", "Systemjording ved kilden", choices=tuple((v, GROUND[v]) for v in ground_keys))]
+    if not dc:
+        conductors.append(F("network_neutral", "Fremført nøytral- eller PEN-leder", choices=tuple(NEUTRALS.items())))
+        if system == "AC1":
+            conductors.append(F("network_pair", "Lederpar", choices=tuple(PAIRS.items())))
+        elif kind == "generator":
+            conductors.append(F("network_secondary", "Generatorviklingens kobling", choices=tuple(SECONDARY.items())))
+        else:
+            conductors.extend((F("network_secondary", "Sekundærviklingens kobling", choices=tuple(SECONDARY.items())),
+                               F("network_vector_group", "Transformatorens koblingsgruppe")))
+        if model.get("network_neutral") not in ("none",) and model.get("network_pair") != "LL":
+            conductors.append(positive("ln_voltage", "Dokumentert spenning L–N (V)"))
+    groups.append(("Jording og lederføring", tuple(conductors), ""))
+    if kind == "generator":
+        groups.insert(1, ("Generatorens merkeplate", GENERATOR, ""))
+    return groups
+
+
+def groups_for(project, scope, obj):
+    """Return tabs of small, independently titled field groups for the chosen symbol."""
+    data = obj["data"]
+    kind = "edge" if scope == "edge" else obj["kind"]
+    documentation = (
+        "Dokumentasjon",
+        [
+            ("Utstyr og kildedata", APPARATUS, ""),
+            ("Sertifikat og Ex-merking", META[3:6], ""),
+            ("Jordingsfunksjoner", EARTH, ""),
+        ],
+    )
+    basis = ("Prosjekteringsgrunnlag", (STANDARD, DESIGN), "")
+    phase = ("Fasetilkobling", (PHASE,), "Tom verdi følger mateveien.")
+    course = ("Kurs og tilkobling", REFS, "")
+    if kind == "board":
+        return [
+            (
+                "Fordeling",
+                [
+                    (
+                        "Tavledata",
+                        DISTRIBUTION,
+                        "Eksisterende strøm gjelder last utenom tegnede kurser. Skriv 0 når all last er tegnet.",
+                    ),
+                    (
+                        "Spenning og tilkobling",
+                        (SYSTEM, VOLTAGE, FREQ, PHASE, *REFS),
+                        "",
+                    ),
+                    (
+                        "Dimensjonering",
+                        (
+                            STANDARD,
+                            DESIGN,
+                            fraction(
+                                "design_demand_factor",
+                                "Oppgitt samtidighetsfaktor (0–1)",
+                            ),
+                        ),
+                        "Samtidighetsfaktoren registreres som prosjekteringsdata. Beregnet strøm følger de modellerte lastene.",
+                    ),
+                    ("Utførelse og materiell", MATERIAL, ""),
+                ],
+            ),
+            documentation,
+        ]
+    if kind in ("ups", "transformer", "vfd", "inverter"):
+        title = {
+            "ups": "UPS",
+            "transformer": "Transformator",
+            "vfd": "Frekvensomformer",
+            "inverter": "Vekselretter",
+        }[kind]
+        tabs = [
+            (
+                title,
+                [
+                    (
+                        "Inngang / primærside",
+                        INPUTS,
+                        "Lokale nettverdier går foran arvede verdier. Inngangseffekten sammenholdes med utgangslast og tap.",
+                    ),
+                    (
+                        "Utgang / sekundærside",
+                        OUTPUTS,
+                        "Etterfølgende kurser bruker utgangens strømart, faseantall, spenning og dokumentreferanse.",
+                    ),
+                    (
+                        "Merkedata",
+                        UPS_NAMEPLATE
+                        if kind == "ups"
+                        else TRANSFORMER
+                        if kind == "transformer"
+                        else (
+                            POWER,
+                            positive("drive_rated_a", "Nominell utgangsstrøm (A)"),
+                        ),
+                        "Merkedata dokumenterer apparatet. Oppgi eget kortslutningsgrunnlag for utgangen.",
+                    ),
+                    course,
+                ],
+            )
+        ]
+        if kind == "ups":
+            links = [
+                choice(key, label, feed_choices(project, obj["id"], data.get(key)))
+                for key, label in (
+                    ("ups_rectifier_feed_id", "Likeretterens mating i tegningen"),
+                    ("ups_bypass_feed_id", "Omløpsmating i tegningen"),
+                )
+            ]
+            tabs.append(
+                (
+                    "Bypass og feildata",
+                    [
+                        (
+                            "Matinger og statisk bryter",
+                            (*links, *UPS_SWITCH),
+                            "Velg de to direkte tilkoblingene i tegningen. I Driftsscenario kan du velge hvilken inngang som forsyner lasten.",
+                        ),
+                        ("Belastning i bypassdrift", (
+                            fraction("ups_bypass_efficiency", "Virkningsgrad gjennom bypass η"),
+                            fraction("ups_bypass_pf", "Effektfaktor ved bypassmatingen"),
+                            nonnegative("ups_charger_kw", "Likeretter i bypass · inntatt effekt (kW)"),
+                            fraction("ups_charger_pf", "Likeretter i bypass · effektfaktor"),
+                            F("ups_charger_ref", "Dokumentgrunnlag for lading og hjelpekraft"),
+                        ), "Velg aktiv matevei i Driftsscenario. Ladeeffekt gjelder bare når likeretteren er spenningssatt."),
+                        ("Tåleevne", UPS_WITHSTAND, ""),
+                        (
+                            "Feilstrøm fra vekselretter",
+                            UPS_FAULT,
+                            "Registrerte apparatdata. Dynamisk strømbegrensning og overgang til bypass krever egen verifikasjon.",
+                        ),
+                        ("Overlast", UPS_OVERLOAD, ""),
+                    ],
+                )
+            )
+        return [*tabs, documentation]
+    if kind == "edge":
+        if data.get("kind", "cable") == "wire":
+            return [
+                (
+                    "Forbindelse",
+                    [("Intern forbindelse", (EDGE_KIND, PHASE, *REFS), ""), basis],
+                )
+            ]
+        method = (data.get("cable_basis") or {}).get("method")
+        methods = (WIRE_A1, WIRE_B1) if method == "PVC70" else (
+            (GENERAL, CUSTOM) if method == "B4" else (GENERAL, WIRE_A1, WIRE_B1, CUSTOM))
+        groups = tuple(WIRE_GROUPS) if method == "PVC70" else GROUPS if method == "B4" else (*GROUPS, *WIRE_GROUPS)
+        route = course_installation(data)
+        def route_choice(key, title, available):
+            existing = route.get(key)
+            items = list(available)
+            if existing and existing not in items:
+                items.append(existing)
+            return F(key, title, choices=(("", "Fra matevei eller kabeltabell"), *((v, v) for v in items)))
+        return [
+            (
+                "Kabel",
+                [
+                    ("Forlegning", (
+                        CABLE[0],
+                        route_choice("installation", "Forlegningsmåte", methods),
+                        SignedNumber("ambient_temp", "Omgivelsestemperatur (°C)"),
+                        route_choice("cable_grouping", "Gruppering", groups),
+                        positive("cable_factor", "Samlet korreksjonsfaktor (egen)"),
+                        F("cable_factor_ref", "Grunnlag for egen faktor"),
+                    ), ""),
+                    ("Tilkobling", (PHASE, *REFS), ""),
+                ],
+            ),
+            (
+                "Manuelle kabeldata",
+                [
+                    (
+                        "Faseledere",
+                        (
+                            EDGE_KIND,
+                            *CABLE[1:],
+                            F(
+                                "ampacity_ref",
+                                "Datablad og installasjonsgrunnlag for Iz",
+                            ),
+                        ),
+                        "Manuell endring av ledertverrsnitt eller Iz kan oppheve koblingen til kataloggrunnlaget.",
+                    ),
+                    ("Nøytralleder", NEUTRAL, ""),
+                    ("Beskyttelsesjordleder (PE)", PE, ""),
+                    basis,
+                ],
+            ),
+            (
+                "Kabelkontroll",
+                [
+                    ("Spenningsfall", DROP, ""),
+                    ("Utkobling", TIME[:6], ""),
+                    ("Kabelimpedans ved AC-feil", AC_CABLE, ""),
+                    (
+                        "Samkjøring ved tomgang",
+                        (
+                            nonnegative(
+                                "mesh_op_r_km",
+                                "Stasjonær lederresistans ved tomgang (Ω/km)",
+                            ),
+                        ),
+                        "Kabelens lengde, reaktans og dokumentasjon må også være angitt.",
+                    ),
+                ],
+            ),
+        ]
+    if kind in ("breaker", "motor_protection"):
+        return [
+            (
+                "Vern",
+                [
+                    (
+                        "Verninnstilling",
+                        (RATING, *TRIP_SETTING, *PROTECTION, STATE),
+                        "",
+                    ),
+                    ("Bryteevne", AC_BREAKER, ""),
+                    ("DC-utløsepunkt", DC_TRIP, ""),
+                    course,
+                ],
+            ),
+            (
+                "Utløsedata",
+                [
+                    (
+                        "Garantert AC-brytetid",
+                        BOUND,
+                        "Oppgi produsentens største totale brytetid for hele angitte strømområdet.",
+                    ),
+                    basis,
+                ],
+            ),
+            documentation,
+        ]
+    if kind in ("load", "lamp", "motor", "socket"):
+        groups = [
+            (
+                "Lastgrunnlag",
+                (LOAD, PF, PHASE, SOCKET_RATING) if kind == "socket" else (LOAD, PF, PHASE),
+                "Oppgi aktiv elektrisk inngangseffekt.",
+            ),
+            course,
+            basis,
+        ]
+        if kind == "motor":
+            groups.insert(
+                1,
+                (
+                    "Motorstart",
+                    (
+                        *MOTOR_START,
+                        F(
+                            "mesh_motor_ref",
+                            "Motorbidrag i samkjøring · vurderingsreferanse",
+                        ),
+                    ),
+                    "Ved samkjøring må grunnlaget for utelatt motorbidrag dekke begge feiltilfellene.",
+                ),
+            )
+            extra = [("Ex-motor", [("Termisk beskyttelse", MOTOR, "")])]
+        elif kind == "socket":
+            extra = [("Skjøteledning", [("Dimensjonering", EXTENSION, "")])]
+        else:
+            extra = []
+        return [("Last", groups), *extra, documentation]
+    if kind == "source":
+        from upstream import parallel_source
+        effective = resolve_settings(project, "node", obj["id"])
+        fields = source_network_groups(data, effective, include_type=True)
+        tabs = [("Mating", fields)]
+        if parallel_source(project, obj, effective):
+            tabs.append((
+                "Parallelle kilder",
+                [
+                    (
+                        "Subtransient kildeekvivalent",
+                        (
+                            F(
+                                "mesh_source_ref",
+                                "Uavhengig kildeekvivalent · dokument og driftsbilde",
+                            ),
+                            AC_SOURCE[1],
+                            AC_SOURCE[2],
+                            AC_SOURCE[3],
+                            AC_SOURCE[4],
+                            AC_SOURCE[5],
+                            positive("ac_cmax", "Høyeste spenningsfaktor E″/Un"),
+                            positive("ac_cmin", "Laveste spenningsfaktor E″/Un"),
+                        ),
+                        (
+                            "Angi positivfølgeimpedans for denne kilden alene, ved maks- og minfeil. "
+                            "Grunnlaget skal dekke synkront samkjørte kilder, felles fasesekvens og motorbidrag."
+                        ),
+                    ),
+                    (
+                        "Stasjonær tomgangsmodell",
+                        (
+                            nonnegative("mesh_op_r", "Stasjonær kilderesistans R (Ω)"),
+                            nonnegative("mesh_op_x", "Stasjonær kildereaktans X (Ω)"),
+                            positive("mesh_op_e", "Indre linjespenning E (V RMS)"),
+                            SignedNumber(
+                                "mesh_op_angle", "Fasevinkel mot felles referanse (°)"
+                            ),
+                            F(
+                                "mesh_op_ref",
+                                "Stasjonær tomgangsmodell · dokumentreferanse",
+                            ),
+                        ),
+                        "Verdiene gjelder sirkulasjonsstrøm uten forbrukslast ved angitt felles vinkelreferanse.",
+                    ),
+                ],
+            ))
+        documentation_groups = [basis, ("Nettgrunnlag", (F("network_reference", "Dokument og revisjon"),), "")]
+        if data.get("system", effective.get("system")) == "AC3":
+            from upstream import motor_connection_text
+            delta, star = data.get("network_motor_delta_v"), data.get("network_motor_star_v")
+            try:
+                connection = motor_connection_text(float(data.get("voltage", effective.get("voltage"))), float(delta), float(star))
+            except (TypeError, ValueError):
+                connection = ""
+            documentation_groups.append(("Kontroll av motorkobling", (
+                positive("network_motor_delta_v", "Motorens merkespenning Δ (V)"),
+                positive("network_motor_star_v", "Motorens merkespenning Y (V)"),
+            ), connection))
+        tabs.append(("Dokumentasjon", [*documentation_groups, *documentation[1]]))
+        return tabs
+    fields = [course, phase]
+    if kind in ("switch", "contactor", "bus_tie"):
+        fields.insert(
+            0,
+            (
+                "Bryterdata",
+                (positive("rating", "Merkestrøm In (A)"), STATE, *FEEDTHROUGH),
+                "",
+            ),
+        )
+    if kind in ("junction", "junction_box"):
+        fields.insert(
+            0,
+            (
+                "Koblingsdata",
+                (
+                    F("terminals", "Rekkeklemmer og tilkoblinger"),
+                    F("enclosure", "Kapslingsgrad (IP)"),
+                    F("glands", "Nipler og innføringer"),
+                    *FEEDTHROUGH,
+                ),
+                "",
+            ),
+        )
+    return [("Apparat", fields), documentation]
+
+
+def _number(value, unit=""):
+    if isinstance(value, str):
+        try:
+            value = float(value.replace(",", "."))
+        except ValueError:
+            return "Uavklart"
+    if (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and isfinite(value)
+    ):
+        return format(value, ".6g").replace(".", ",") + (" " + unit if unit else "")
+    return "Uavklart"
+
+
+def installed_cable_summary(data, effective):
+    """Read the frozen product against the active installation, including inherited ambient."""
+    basis = data.get("cable_basis") or {}
+    merged = dict(effective)
+    merged.update({k: v for k, v in data.items() if v not in (None, "")})
+    temp = merged.get("ambient_temp", basis.get("temperature"))
+    issue, message = rating_issue(merged)
+
+    def value(key):
+        return data.get(key) if data.get(key) is not None else basis.get(key)
+
+    rows = []
+    if basis.get("name"):
+        rows.append(("Kabeltype", basis["name"]))
+    else:
+        note = "Velg kabel… åpner kabeltabellen."
+        if any(data.get(k) not in (None, "") for k in ("area", "iz", "rho")):
+            note = "Manuelle kabeldata. Velg kabel… for å knytte til et produkt."
+        rows.append(("Kabeltype", note))
+    if value("area") is not None:
+        rows.append(("Faseleder", _number(value("area"), "mm²")))
+    if data.get("neutral_same") in (True, "true", "yes"):
+        rows.append(("Nøytralleder", "Samme impedans som faseleder" + (" · kabeltabell" if data.get("neutral_auto") else "")))
+    elif basis.get("neutral_model") == "separate" and data.get("neutral_area"):
+        rows.append(("Nøytralleder", "Egne impedansdata · " + _number(data["neutral_area"], "mm²")))
+    if basis.get("factor") is not None:
+        rows.append(("Samlet korreksjonsfaktor", _number(basis["factor"], "")))
+    if basis.get("cores"):
+        rows.append(("Antall ledere", str(basis["cores"])))
+    if basis.get("installation") or effective.get("installation"):
+        rows.append(
+            ("Forlegningsmåte", str(basis.get("installation") or effective["installation"]))
+        )
+    if basis.get("grouping"):
+        rows.append(("Gruppering", str(basis["grouping"])))
+    if temp is not None:
+        rows.append(("Omgivelsestemperatur", _number(temp, "°C")))
+    if basis or data.get("iz") is not None:
+        label = "Korrigert Iz" if basis else "Manuelt oppgitt Iz"
+        if basis and temp is not None:
+            label += " ved aktuell temperatur"
+        rows.append((label, "Uavklart" if issue else _number(data.get("iz"), "A")))
+    if message:
+        rows.append(("Temperaturgrunnlag", message))
+    return rows
+
+
+def board_summary(rows, effective):
+    """Only display known, correctly scoped electrical quantities for this board."""
+    row = next(
+        (r for r in rows if r["key"] == "capacity" and r.get("status") != "skipped"), {}
+    )
+    result = []
+    currents = row.get("phase_currents_a") or {}
+    partial = row.get("modeled_phase_currents_a") or {}
+    if currents or partial:
+        known = currents or partial
+        caption = "Sammenlagret strøm" if currents else "Tegnet last alene"
+        result.append(
+            (
+                caption,
+                "   ".join(
+                    f"{phase}  {_number(known.get(phase), 'A')}"
+                    for phase in ("L1", "L2", "L3", "N")
+                    if phase in known
+                ),
+            )
+        )
+    elif isinstance(row.get("current_a"), (int, float)):
+        label = (
+            "L1 = L2 = L3 (balansert modell)"
+            if effective.get("system") == "AC3"
+            else "Sammenlagret strøm"
+        )
+        result.append((label, _number(row.get("current_a"), "A")))
+    else:
+        result.append(("Sammenlagret strøm", "Uavklart"))
+    result.extend(
+        (
+            ("Aktiv effekt P", _number(row.get("active_kw"), "kW")),
+            ("Tilsynelatende effekt S", _number(row.get("apparent_kva"), "kVA")),
+            ("Strømreserve", _number(row.get("margin_a"), "A")),
+        )
+    )
+    if row.get("power_basis") and row.get("apparent_kva") is not None:
+        result.append(("Grunnlag for S", row["power_basis"]))
+    return result
+
+
+class _Page(ttk.Frame):
+    """A two-column dialog page which stacks its groups on smaller screens."""
+
+    def __init__(self, notebook):
+        super().__init__(notebook)
+        self.view = tk.Canvas(self, highlightthickness=0, borderwidth=0)
+        style_bg = ttk.Style(self).lookup("TFrame", "background")
+        if style_bg:
+            self.view.configure(background=style_bg)
+        scroll = ttk.Scrollbar(self, orient="vertical", command=self.view.yview)
+        self.view.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.view.pack(side="left", fill="both", expand=True)
+        self.content = ttk.Frame(self.view, padding=(5, 5))
+        self.window = self.view.create_window(0, 0, anchor="nw", window=self.content)
+        self.blocks = []
+        self.columns = 0
+        self.viewport_width = 0
+        self.minimum_pair_width = max(860, ui_font(self).measure("0" * 84))
+        self.content.bind(
+            "<Configure>",
+            lambda _: self.view.configure(scrollregion=self.view.bbox("all")),
+        )
+        self.view.bind("<Configure>", self._size)
+
+    def _size(self, event):
+        if event.width == self.viewport_width:
+            return
+        self.viewport_width = event.width
+        self.view.itemconfigure(self.window, width=max(1, event.width))
+        count = 2 if event.width >= self.minimum_pair_width else 1
+        if count != self.columns:
+            self.columns = count
+            self.content.columnconfigure(0, weight=1, uniform="panels")
+            self.content.columnconfigure(
+                1, weight=1 if count == 2 else 0, uniform="panels" if count == 2 else ""
+            )
+            for idx, frame in enumerate(self.blocks):
+                frame.grid(
+                    row=idx // count, column=idx % count, sticky="new", padx=4, pady=3
+                )
+
+    def block(self, title):
+        frame = ttk.LabelFrame(self.content, text=title, padding=(9, 6))
+        self.blocks.append(frame)
+        frame.grid(row=len(self.blocks) - 1, column=0, sticky="new", padx=4, pady=3)
+        frame.columnconfigure(1, weight=1)
+        return frame
+
+    def install_scroll(self):
+        def move(event):
+            if self.view.yview() != (0.0, 1.0):
+                delta = (
+                    (1 if event.num == 5 else -1)
+                    if event.num in (4, 5)
+                    else (-1 if event.delta > 0 else 1)
+                )
+                self.view.yview_scroll(3 * delta, "units")
+                return "break"
+
+        def attach(widget):
+            for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+                widget.bind(sequence, move, add=True)
+            for child in widget.winfo_children():
+                attach(child)
+
+        attach(self.content)
+
+
+class CircuitFields:
+    """Typed tabs for one object. values() returns edits, with None for explicit clearing."""
+
+    def __init__(self, parent, project, selection, *, results=None):
+        self.parent = parent
+        self.project = project
+        self.selection = tuple(selection)
+        scope, ident = selection
+        self.obj = next(
+            obj
+            for obj in project["nodes" if scope == "node" else "edges"]
+            if obj["id"] == ident
+        )
+        self.data = self.obj.get("data", {})
+        self.kind = self.obj["kind"] if scope == "node" else "edge"
+        self.effective = resolve_settings(project, scope, ident)
+        self.input_context = inherited_context(self.effective, project, ident)
+        self.fields = {}
+        self.variables = {}
+        self.widgets = {}
+        self.original = {}
+        self.pages = {}
+        self.page_of = {}
+        self.result_group = None
+        self.is_upstream = self.kind == "source" or (
+            self.kind == "board" and not any(e["target"] == ident for e in project["edges"])
+        )
+        self.fault_inputs = None
+        tabs = groups_for(project, scope, self.obj)
+        if self.is_upstream:
+            from upstream import FaultInputs, source_kind
+            if self.kind == "board":
+                # Keep the standard board tab for downstream boards. A root board also
+                # exposes the source profile and all network data in this same notebook.
+                source_groups = source_network_groups(self.data, self.effective, include_type=False)
+                duplicated = {field.key for _, fields, _ in source_groups for field in fields}
+                board_title, board_groups = tabs[0]
+                tabs[0] = board_title, [
+                    (name, tuple(f for f in fields if f.key not in duplicated), hint)
+                    for name, fields, hint in board_groups
+                ]
+                tabs.insert(1, ("Nettsystem", source_groups))
+            slot = 1 if self.kind == "source" else 2
+            if source_kind({**self.effective, **self.data}) == "dc":
+                tabs.insert(slot, ("Kortslutningsdata", [("DC-kildemodell", DC_SOURCE, "")]))
+            else:
+                tabs.insert(slot, ("Kortslutningsdata", []))
+        for title, groups in tabs:
+            page = _Page(parent)
+            page.help_text = tk.StringVar(page, "Velg et felt for veiledning. F1 viser felthjelpen.")
+            help_line = ttk.Label(page, textvariable=page.help_text, foreground="#48626d",
+                                  anchor="w", justify="left", padding=(8, 4), wraplength=620)
+            help_line.pack(side="bottom", fill="x", before=page.view)
+            page.bind("<Configure>", lambda e, w=help_line: w.configure(
+                wraplength=max(180, e.width - 44)), add=True)
+            self.pages[title] = page
+            parent.add(page, text=title)
+            if len(self.pages) == 1:
+                if self.kind == "edge" and self.data.get("kind", "cable") == "cable":
+                    self._add_installed_cable(page)
+                if self.kind != "source":
+                    self._add_context(page)
+                if self.kind in ("board", "ups", "transformer", "vfd", "inverter"):
+                    self.result_group = page.block(
+                        "Beregnede verdier i valgt driftsbilde"
+                    )
+                    self.refresh_results(results or [])
+            for group_title, fields, hint in groups:
+                block = page.block(group_title)
+                for row, field in enumerate(fields):
+                    self._add_field(page, block, row, field)
+                if hint:
+                    self._note(block, len(fields), hint)
+            if self.is_upstream and title == "Kortslutningsdata" and not groups:
+                self.fault_inputs = FaultInputs(page, self.data, self.effective)
+            if self.is_upstream and title == ("Mating" if self.kind == "source" else "Nettsystem"):
+                self._source_voltages(page)
+            page.install_scroll()
+        if "cable_factor_ref" in self.widgets:
+            proof = self.widgets["cable_factor_ref"]
+            row = int(proof.grid_info()["row"])
+            controls = proof.master.grid_slaves(row=row)
+            def show_factor_reference(*_):
+                needed = (self.variables["cable_factor"].get().strip()
+                          or self.variables["installation"].get() == CUSTOM
+                          or self.variables["cable_factor_ref"].get().strip())
+                for widget in controls:
+                    widget.grid() if needed else widget.grid_remove()
+            for key in ("cable_factor", "installation"):
+                self.variables[key].trace_add("write", show_factor_reference)
+            show_factor_reference()
+        rated_fields = [key for key in self._nameplate_keys if key in self.widgets]
+        if len(rated_fields) >= 3:
+            def refresh_proposals(*_):
+                for key in rated_fields:
+                    self.widgets[key].refresh_guidance()
+            for key in rated_fields:
+                self.variables[key].trace_add("write", refresh_proposals)
+
+    def _source_voltages(self, page):
+        from upstream import network_expectations
+        try:
+            expected = network_expectations({**self.effective, **self.data})
+        except (TypeError, ValueError):
+            return
+        values = [(caption, expected[key]) for key, caption in (
+            ("ll", "Linjespenning U L–L"), ("ln", "Fasespenning U L–N"),
+            ("phase_earth", "Nominell spenning fase–jord ved kilden"),
+        ) if expected[key] is not None]
+        if values:
+            group = page.block("Spenninger ved tilkoblingspunktet")
+            for row, (caption, value) in enumerate(values):
+                self._display_line(group, row, caption, _number(value, "V"))
+
+    @staticmethod
+    def _note(group, row, text):
+        # The note contributes to this grid column's requested width. Wrapping
+        # from the group allocation feeds that width back into Tk on Windows.
+        note = ttk.Label(group, text=text, wraplength=360, justify="left")
+        note.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(5, 2))
+        return note
+
+    def _add_installed_cable(self, page):
+        group = page.block("Valgt kabel og installasjon")
+        display = self.data
+        if self.data.get("cable_product"):
+            network = cable_network(self.project, self.obj)
+            if rating_context(network) != self.data.get("cable_context"):
+                try:
+                    display = select_installed_cable(self.data, self.data["cable_product"], network)
+                except (TypeError, ValueError):
+                    display = dict(self.data, iz=None)
+        rows = installed_cable_summary(display, self.effective)
+        for row, (title, value) in enumerate(rows):
+            if title == "Nøytralleder" and display.get("neutral_same") in (True, "yes", "true"):
+                check = ttk.Checkbutton(group, text=value)
+                check.state(["selected", "disabled"])
+                ttk.Label(group, text=title).grid(row=row, column=0, sticky="w")
+                check.grid(row=row, column=1, sticky="w")
+            else:
+                self._display_line(group, row, title, value)
+
+    def _add_context(self, page):
+        group = page.block("Tilkobling og gjeldende nett")
+        scope, ident = self.selection
+        nodes = {n["id"]: n for n in self.project["nodes"]}
+
+        def label(ident):
+            obj = nodes.get(ident, {})
+            tag = obj.get("data", {}).get("tag", "")
+            name = obj.get("name") or ident
+            return f"{tag} · {name}" if tag and tag != name else name
+
+        if scope == "edge":
+            captions = [
+                ("Fra", label(self.obj["source"])),
+                ("Til", label(self.obj["target"])),
+            ]
+        else:
+            feed = [e for e in self.project["edges"] if e["target"] == ident]
+            names = [label(e["source"]) for e in feed]
+            captions = [
+                (
+                    "Tegnet innmating",
+                    ", ".join(names) or "Ingen innkommende forbindelse",
+                )
+            ]
+        vals = self.effective
+        system = (
+            dict(SYSTEM.choices).get(str(vals.get("system", "")))
+            if vals.get("system")
+            else ""
+        )
+        electrical = [
+            v
+            for v in (
+                system,
+                _number(vals["voltage"], "V") if vals.get("voltage") else "",
+                _number(vals["frequency"], "Hz")
+                if vals.get("frequency") and vals.get("system") != "DC"
+                else "",
+                vals.get("earthing"),
+            )
+            if v
+        ]
+        captions.append(
+            (
+                "Gjeldende inngangsnett"
+                if self.kind in ("ups", "vfd", "transformer", "inverter")
+                else "Gjeldende nett",
+                " · ".join(map(str, electrical)) or "Uavklart",
+            )
+        )
+        for i, (title, value) in enumerate(captions):
+            self._display_line(group, i, title, value)
+
+    @staticmethod
+    def _display_line(group, row, title, value):
+        ttk.Label(group, text=title, wraplength=field_label_width(group, title), justify="left").grid(
+            row=row, column=0, sticky="nw", pady=2, padx=(0, 12)
+        )
+        val = ttk.Label(group, text=value, wraplength=265, justify="left")
+        val.grid(row=row, column=1, sticky="nw", pady=2)
+
+    def _add_field(self, page, group, row, field):
+        key = field.key
+        if key in self.fields:
+            raise ValueError(f"Dobbelt felt {key}")
+        ttk.Label(group, text=field.label, wraplength=field_label_width(group, field.label), justify="left").grid(
+            row=row, column=0, sticky="w", pady=3, padx=(0, 8)
+        )
+        current = self.data.get(key)
+        if key == "source_type" and not current:
+            from upstream import source_kind
+            current = source_kind({**self.effective, **self.data})
+        options = reference_options(key, self.project, self.obj, current)
+        if options is not None:
+            field = replace(field, choices=options)
+        if field.choices and isinstance(current, (dict, list)):
+            display = str(current)
+        else:
+            display = field.display(current)
+        var = tk.StringVar(group, value=display)
+        options = [name for _, name in field.choices] if field.choices else None
+        if options is not None and current not in (None, "") and not display:
+            display = str(current)
+            var.set(display)
+            options.insert(0, display)
+        entry = guided_input(
+            group, var, key, label=field.label, choices=options, numeric=field.numeric,
+            data=self._live_nameplate if key in (*self._nameplate_keys, *self._document_keys, "output_frequency") else self.data,
+            effective=self.input_context, kind=self.kind, on_help=page.help_text.set,
+        )
+        entry.grid(row=row, column=1, sticky="ew", pady=3)
+        self.fields[key] = field
+        self.variables[key] = var
+        self.widgets[key] = entry
+        self.original[key] = display
+        self.page_of[key] = page
+
+    _nameplate_keys = ("rated_kva", "generator_kw", "generator_pf", "transformer_uk_pct",
+                       "transformer_ur_pct", "transformer_ux_pct")
+
+    _document_keys = ("equipment_ref", "input_ref", "output_ref", "ups_bypass_ref", "ups_charger_ref",
+                      "transformer_ref", "generator_ref")
+
+    def _live_nameplate(self):
+        values = dict(self.data)
+        for key in (*self._nameplate_keys, *self._document_keys, "frequency"):
+            if key in self.variables:
+                values[key] = self.variables[key].get()
+        return values
+
+    def focus_field(self, key):
+        if key not in self.widgets:
+            return False
+        widget = self.widgets[key]
+        page = self.page_of[key]
+        self.parent.select(page)
+        self.parent.update_idletasks()
+        height = page.content.winfo_height()
+        if height:
+            y = (widget.winfo_rooty() - page.content.winfo_rooty()) / height
+            page.view.yview_moveto(max(0, y - 0.1))
+        widget.focus_set()
+        return True
+
+    def refresh_results(self, results):
+        if self.result_group is None:
+            return
+        rows = [r for r in results if (r.get("scope"), r.get("id")) == self.selection]
+        if any(
+            r.get("key") == "topology" and r.get("status") == "pending" for r in rows
+        ):
+            rows = []
+        if self.kind == "board":
+            summary = board_summary(rows, self.effective)
+        else:
+            p = next(
+                (
+                    r
+                    for r in rows
+                    if r["key"] == "conversion" and r.get("status") == "calculated"
+                ),
+                {},
+            )
+            load = next(
+                (
+                    r
+                    for r in rows
+                    if r["key"] == "load"
+                    and r.get("status") not in ("skipped", "pending")
+                ),
+                {},
+            )
+            summary = [
+                ("Dimensjonerende inngangseffekt", _number(p.get("actual"), "kW")),
+                (
+                    "Inngangsstrøm ved nominell spenning",
+                    _number(load.get("current_a"), "A"),
+                ),
+            ]
+        for child in self.result_group.winfo_children():
+            child.destroy()
+        for row, (title, value) in enumerate(summary):
+            self._display_line(self.result_group, row, title, value)
+
+    def values(self):
+        patch = {}
+        for key, var in self.variables.items():
+            raw = var.get()
+            if raw == self.original[key]:
+                continue
+            field = self.fields[key]
+            try:
+                value = field.read(raw)
+            except ValueError as exc:
+                self.focus_field(key)
+                raise ValueError(f"{field.label}: {exc}") from None
+            if value != self.data.get(key):
+                patch[key] = value
+        if self.is_upstream:
+            from upstream import edit_network_fields
+            updated = self.data
+            if self.fault_inputs:
+                try:
+                    updated = self.fault_inputs.apply(updated)
+                except ValueError:
+                    self.parent.select(self.pages["Kortslutningsdata"])
+                    raise
+            updated = edit_network_fields(updated, patch, is_source=self.kind == "source", effective=self.effective)
+            return {k: updated.get(k) for k in set(self.data) | set(updated)
+                    if self.data.get(k) != updated.get(k)}
+        return patch

@@ -1,0 +1,314 @@
+import os
+import tkinter as tk
+import unittest
+from copy import deepcopy
+from tkinter import ttk
+
+from circuit_fields import (
+    CircuitFields,
+    board_summary,
+    feed_choices,
+    groups_for,
+    installed_cable_summary,
+)
+from engineering import evaluate
+from equipment_types import NAMES
+from project import example_project, validate_project
+
+
+class CircuitFieldValues(unittest.TestCase):
+    def test_fields_are_unique_and_typed_for_each_symbol(self):
+        p = example_project()
+        obj = p["nodes"][0]
+        for kind in NAMES:
+            obj["kind"] = kind
+            tabs = groups_for(p, "node", obj)
+            fields = [
+                f.key for _, groups in tabs for _, fields, _ in groups for f in fields
+            ]
+            self.assertEqual(len(fields), len(set(fields)), kind)
+        tabs = dict(groups_for(p, "edge", dict(p["edges"][0], data={"kind": "cable"})))
+        self.assertIn("Kabelkontroll", tabs)
+
+    def test_board_shows_power_and_reserve_only_from_selected_engine_result(self):
+        p = example_project()
+        p["nodes"][0]["data"]["existing_a"] = 0
+        p["edges"].append(
+            {"id": "F2", "source": "Q1", "target": "M1", "data": {"kind": "wire"}}
+        )
+        rows = [r for r in evaluate(p) if (r["scope"], r["id"]) == ("node", "T1")]
+        view = dict(board_summary(rows, {"system": "AC3"}))
+        self.assertEqual(view["Aktiv effekt P"], "22 kW")
+        self.assertEqual(view["Tilsynelatende effekt S"], "24,4444 kVA")
+        self.assertIn("214,", view["Strømreserve"])
+        partial = {
+            "key": "capacity",
+            "status": "pending",
+            "modeled_phase_currents_a": {"L1": 25, "L2": 0, "L3": 0, "N": 25},
+        }
+        view = dict(board_summary([partial], {"system": "AC3"}))
+        self.assertIn("L1  25 A", view["Tegnet last alene"])
+        self.assertEqual(view["Aktiv effekt P"], "Uavklart")
+
+    def test_first_cable_tab_hides_manual_impedance_and_blocks_stale_iz(self):
+        p = example_project()
+        obj = p["edges"][0]
+        data = obj["data"] = {
+            "kind": "cable",
+            "area": 6,
+            "iz": 48,
+            "length": 22,
+            "cable_basis": {
+                "name": "BFOU 3×6",
+                "area": 6,
+                "ampacity": 48,
+                "temperature": 45,
+                "method": "B4",
+            },
+        }
+        groups = dict(groups_for(p, "edge", obj))
+        first_fields = {f.key for _, fields, _ in groups["Kabel"] for f in fields}
+        manual_fields = {
+            f.key for _, fields, _ in groups["Manuelle kabeldata"] for f in fields
+        }
+        self.assertNotIn("rho", first_fields)
+        self.assertIn("rho", manual_fields)
+        self.assertNotIn("length", manual_fields)
+        self.assertTrue({"length", "ambient_temp", "installation", "cable_grouping", "cable_factor"} <= first_fields)
+        summary = dict(installed_cable_summary(data, {"ambient_temp": "90,0"}))
+        self.assertEqual(summary["Omgivelsestemperatur"], "90 °C")
+        self.assertEqual(summary["Korrigert Iz ved aktuell temperatur"], "Uavklart")
+        good = dict(installed_cable_summary(data, {"ambient_temp": 45}))
+        self.assertEqual(good["Korrigert Iz ved aktuell temperatur"], "48 A")
+
+    def test_changing_manual_ambient_requires_new_phase_and_neutral_ampacities(self):
+        from inspector import review_input_change
+
+        original = {"kind": "cable", "ambient_temp": "45,0", "iz": 51, "neutral_iz": 42}
+        for edited, expected in [
+            ({"ambient_temp": 90}, {}),
+            ({"ambient_temp": 90, "iz": 24}, {"iz": 24}),
+            (
+                {"ambient_temp": 90, "iz": 24, "neutral_iz": 17},
+                {"iz": 24, "neutral_iz": 17},
+            ),
+            ({"ambient_temp": 45.0}, {"iz": 51, "neutral_iz": 42}),
+        ]:
+            values = dict(original, **edited)
+            review_input_change("edge", original, values, set(edited))
+            self.assertEqual(
+                {k: values[k] for k in ("iz", "neutral_iz") if k in values}, expected
+            )
+
+    def test_feed_references_survive_renaming_or_removal(self):
+        p = example_project()
+        self.assertIn("T1", dict(feed_choices(p, "Q1", None)))
+        self.assertNotIn("Q1", dict(feed_choices(p, "Q1", None)))
+        self.assertTrue(
+            dict(feed_choices(p, "Q1", "MISSING"))["MISSING"].startswith(
+                "Slettet referanse"
+            )
+        )
+
+
+@unittest.skipUnless(os.name == "nt" or os.environ.get("DISPLAY"), "Krever Tk-skjerm")
+class NativeCircuitTabTests(unittest.TestCase):
+    def setUp(self):
+        self.root = tk.Tk()
+        self.root.withdraw()
+        self.addCleanup(self.root.destroy)
+        self.p = example_project()
+        obj = self.p["nodes"][1]
+        obj.update(
+            kind="ups", data={"ups_static_i2t": 2e5, "unknown_field": {"kept": True}}
+        )
+        self.book = ttk.Notebook(self.root)
+        self.book.pack()
+        self.original = deepcopy(self.p)
+        self.form = CircuitFields(
+            self.book, self.p, ("node", obj["id"]), results=evaluate(self.p)
+        )
+
+    def test_ups_edit_null_decimal_reference_and_cancel(self):
+        form = self.form
+        self.assertEqual(form.values(), {})
+        self.assertIn("Bypass og feildata", form.pages)
+        form.variables["ups_static_i2t"].set("")
+        form.variables["ups_short_duration_s"].set("0,125")
+        options = dict(form.fields["ups_rectifier_feed_id"].choices)
+        form.variables["ups_rectifier_feed_id"].set(options["T1"])
+        self.assertEqual(
+            form.values(),
+            {
+                "ups_static_i2t": None,
+                "ups_short_duration_s": 0.125,
+                "ups_rectifier_feed_id": "T1",
+            },
+        )
+        self.assertEqual(self.p, self.original)
+
+    def test_ups_stops_reconfiguring_after_window_resize(self):
+        self.book.pack(fill="both", expand=True)
+        self.root.deiconify()
+        events = []
+        page = self.form.pages["UPS"]
+        for group in page.blocks:
+            group.bind("<Configure>", lambda _: events.append(1), add=True)
+        for width in (1180, 780, 1000):
+            self.root.geometry(f"{width}x650")
+            # Drive the event loop with timers: update_idletasks() itself can
+            # hang in the presence of a self-sustaining Windows grid event loop.
+            self.root.after(350, events.clear)
+            self.root.after(650, self.root.quit)
+            self.root.mainloop()
+            self.assertEqual(page.columns, 2 if page.view.winfo_width() >= page.minimum_pair_width else 1)
+            self.assertLess(
+                len(events), 3, f"Vedvarende geometriforhandling ved bredde {width}"
+            )
+
+    def test_numeric_validation_moves_to_the_correct_tab(self):
+        self.form.variables["ups_short_duration_s"].set("inf")
+        with self.assertRaisesRegex(ValueError, "endelig tall"):
+            self.form.values()
+        self.assertEqual(self.book.select(), str(self.form.pages["Bypass og feildata"]))
+        self.form.variables["ups_short_duration_s"].set("0,4")
+        self.form.refresh_results(evaluate(self.p))
+        self.root.update_idletasks()
+        self.assertEqual(self.form.values(), {"ups_short_duration_s": 0.4})
+        validate_project(self.p)
+
+
+class AdviceForInputTests(unittest.TestCase):
+    def test_active_power_accepts_watts_or_kilowatts_and_preserves_constraints(self):
+        from inspector import LOAD
+        for text, wanted in (("18 W", .018), ("0,018 kW", .018), ("0.018", .018),
+                             ("500W", .5), ("0 W", 0), ("", None)):
+            self.assertEqual(LOAD.read(text), wanted)
+        for invalid in ("18 kWh", "12 V", "-1 W", "nan kW", "W"):
+            with self.assertRaises(ValueError):
+                LOAD.read(invalid)
+
+    def test_numerical_proposals_require_matching_equipment_and_coherent_data(self):
+        from field_guidance import advice_for
+        data = {"source_type": "generator", "generator_kw": 80, "generator_pf": 0.8}
+        result = advice_for("rated_kva", kind="source", data=data)
+        self.assertEqual(result.suggestions, ("100",))
+        self.assertIn("Pn / cos φ", result.help)
+        self.assertFalse(advice_for("rated_kva", kind="ups", data=data).suggestions)
+        self.assertFalse(advice_for("rated_kva", kind="source", data={**data, "generator_pf": 1.5}).suggestions)
+        result = advice_for("transformer_ux_pct", kind="transformer",
+                            data={"transformer_uk_pct": "5", "transformer_ur_pct": 3})
+        self.assertEqual(result.suggestions, ("4",))
+        self.assertIn("%", result.prompt)
+        for uk, ur, wanted in ((6, 0, "6"), (6, 6, "0")):
+            self.assertEqual(advice_for("transformer_ux_pct", kind="transformer",
+                                        data={"transformer_uk_pct": uk,
+                                              "transformer_ur_pct": ur}).suggestions, (wanted,))
+        self.assertFalse(advice_for("transformer_ux_pct", kind="transformer",
+                                    data={"transformer_uk_pct": 2, "transformer_ur_pct": 3}).suggestions)
+
+
+@unittest.skipUnless(os.name == "nt" or os.environ.get("DISPLAY"), "Krever Tk-skjerm")
+class GuidedNativeInputTests(unittest.TestCase):
+    def setUp(self):
+        from project import new_project
+        self.root = tk.Tk()
+        self.addCleanup(self.root.destroy)
+        self.p = new_project()
+        self.p["settings"]["defaults"] = {"frequency": 60, "drop_limit": 0, "system": "AC3"}
+        self.p["nodes"] = [dict(id="T", kind="board", x=0, y=0, name="Hovedtavle",
+                                data={"voltage": 690, "state": "closed"}),
+                           dict(id="B", kind="board", x=10, y=100, name="Underfordeling", data={})]
+        self.p["edges"] = [dict(id="F", source="T", target="B", data={"kind": "wire"})]
+        self.book = ttk.Notebook(self.root)
+        self.book.pack(fill="both", expand=True)
+        self.root.geometry("850x600")
+
+    def test_ghost_is_read_only_until_chosen_and_custom_values_are_allowed(self):
+        form = CircuitFields(self.book, self.p, ("node", "B"))
+        self.root.update()
+        item = form.widgets["voltage"]
+        self.assertEqual(item.get(), "")
+        self.assertIn("690 V", item.prompt_widget.cget("text"))
+        self.assertIn("Hovedtavle", item.field_advice().help)
+        self.assertIn("Prosjekt", form.widgets["frequency"].field_advice().help)
+        self.assertIn("trefase", form.widgets["system"].prompt_widget.cget("text"))
+        self.assertEqual(form.values(), {})
+        item.set("487,5")
+        self.assertEqual(form.values(), {"voltage": 487.5})
+        item.set("")
+        self.assertEqual(form.values(), {})
+        frequency = form.widgets["frequency"]
+        frequency.current(frequency.cget("values").index("60"))
+        self.assertEqual(form.values(), {"frequency": 60})
+        self.assertEqual(self.p["nodes"][-1]["data"], {})
+        from field_guidance import advice_for
+        self.assertIn("0 %", advice_for("drop_limit", effective=form.input_context).prompt)
+
+    def test_socket_product_rating_is_a_separate_optional_field(self):
+        self.p["nodes"][-1]["kind"] = "socket"
+        form = CircuitFields(self.book, self.p, ("node", "B"))
+        field = form.widgets["rating"]
+        self.assertIn("16", field.cget("values"))
+        self.assertEqual(form.values(), {})
+        field.set("16")
+        self.assertEqual(form.values(), {"rating": 16})
+        self.assertEqual(form.variables["kw"].get(), "")
+        form.variables["kw"].set("18 W")
+        self.assertEqual(form.values(), {"rating": 16, "kw": .018})
+
+    def test_new_nameplate_values_offer_calculated_value_without_committing_it(self):
+        self.p["nodes"][-1].update(kind="source", data={"source_type": "generator"})
+        form = CircuitFields(self.book, self.p, ("node", "B"))
+        self.root.update()
+        form.variables["generator_kw"].set("72,0")
+        form.variables["generator_pf"].set("0,8")
+        proposal = form.widgets["rated_kva"]
+        self.assertEqual(proposal.prompt_widget.cget("text"), "Forslag · 90 kVA")
+        self.assertEqual(proposal.get(), "")
+        self.assertNotIn("rated_kva", form.values())
+        self.root.tk.call(proposal.cget("postcommand"))
+        proposal.current(0)
+        self.assertEqual(form.values()["rated_kva"], 90)
+        self.assertNotIn("rated_kva", self.p["nodes"][-1]["data"])
+
+    def test_all_inputs_show_help_and_preserve_unknown_imported_choices(self):
+        self.p["nodes"][-1]["data"] = {"system": "IMPORT_CUST", "manufacturer": "Tidligere fabrikat"}
+        form = CircuitFields(self.book, self.p, ("node", "B"))
+        self.root.update()
+        self.assertEqual(form.widgets["system"].get(), "IMPORT_CUST")
+        self.assertEqual(form.values(), {})
+        for key, widget in form.widgets.items():
+            self.assertTrue(widget.field_advice().help, key)
+            self.assertTrue(widget.bind("<F1>"), key)
+            if not widget.get():
+                self.assertTrue(widget.prompt_widget.cget("text"), key)
+        widget = form.widgets["capacity"]
+        form.focus_field("capacity")
+        widget.focus_force()
+        self.root.update()
+        widget.event_generate("<F1>")
+        self.root.update()
+        self.assertIn("tavlebyggeren", form.page_of["capacity"].help_text.get())
+        self.assertEqual(form.values(), {})
+
+    def test_narrow_prompt_fits_and_full_guidance_remains_available(self):
+        from field_guidance import guided_input
+        self.book.pack_forget()
+        var = tk.StringVar(self.root)
+        entry = guided_input(self.root, var, "certificate", width=7)
+        entry.pack()
+        self.root.update()
+        prompt = entry.prompt_widget
+        self.assertTrue(prompt.cget("text").endswith("…"))
+        self.assertLessEqual(
+            int(self.root.tk.call("font", "measure", prompt.cget("font"), prompt.cget("text"))),
+            prompt.winfo_width())
+        self.assertEqual(entry.field_advice().prompt, "Fra sertifikatet")
+        entry.focus_force()
+        self.root.update()
+        entry.event_generate("<F1>")
+        self.root.update()
+        bubble = next(w for w in entry.winfo_children() if isinstance(w, tk.Toplevel))
+        self.assertIn("Fra sertifikatet", bubble.winfo_children()[0].cget("text"))
+        self.assertEqual(var.get(), "")

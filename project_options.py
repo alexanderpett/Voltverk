@@ -1,0 +1,234 @@
+"""Design basis and operating-state editors."""
+
+from copy import deepcopy
+import tkinter as tk
+from tkinter import ttk, simpledialog, messagebox
+from engineering import SWITCHES, state_of
+from equipment_types import NAMES
+from ups_operation import MODES, operating_mode
+from field_guidance import guided_input
+
+
+def edit_basis(app):
+    if not app.inspector.flush():
+        return
+    data = app.project["settings"].get("defaults", {})
+    w = tk.Toplevel(app.root)
+    w.title("Prosjektets beregningsgrunnlag")
+    w.transient(app.root)
+    f = ttk.Frame(w, padding=16)
+    f.pack(fill="both", expand=True)
+    ttk.Label(f, text="Standarder og arvede verdier", font=("Segoe UI", 14, "bold")).grid(
+        row=0, column=0, columnspan=2, sticky="w", pady=6
+    )
+    fields = (
+        ("standard", "Standarder og utgaver"),
+        ("system", "Strømart og faseantall"),
+        ("voltage", "Nominell spenning Un (V)"),
+        ("frequency", "Frekvens (Hz)"),
+        ("earthing", "Fordelingssystem"),
+        ("ambient_temp", "Omgivelsestemperatur for kabler (°C)"),
+        ("drop_limit", "Grense for spenningsfall (%)"),
+        ("drop_ref", "Kravreferanse for spenningsfall"),
+        ("time_limit", "Krav til utkoblingstid (s)"),
+        ("time_rule_ref", "Kravreferanse for utkoblingstid"),
+    )
+    vs = {}
+    initial = {}
+    systems = {"": "Ikke angitt", "AC1": "Enfase vekselstrøm", "AC3": "Trefase vekselstrøm", "DC": "Likestrøm"}
+    if data.get("system") and data["system"] not in systems:
+        systems[data["system"]] = str(data["system"])
+    for i, (k, label) in enumerate(fields, 1):
+        val = data.get(k, "")
+        initial[k] = systems.get(val, "") if k == "system" else "; ".join(val) if isinstance(val, list) else str(val)
+        vs[k] = tk.StringVar(f, value=initial[k])
+        ttk.Label(f, text=label).grid(row=i, column=0, sticky="w", pady=3, padx=(0, 12))
+        if k == "system":
+            widget = ttk.Combobox(f, values=tuple(systems.values()), state="readonly", textvariable=vs[k])
+        else:
+            widget = guided_input(f, vs[k], k, label=label, project=app.project, data=data,
+                                  numeric=k in ("voltage", "frequency", "time_limit", "drop_limit", "ambient_temp"),
+                                  width=35)
+        widget.grid(row=i, column=1, sticky="ew")
+    choices = ttk.Frame(f)
+    choices.grid(row=len(fields) + 1, column=0, columnspan=2, sticky="w", pady=4)
+
+    def include_standard(name):
+        entered = vs["standard"].get().strip()
+        if name not in (term.strip() for term in entered.split(";")):
+            vs["standard"].set("; ".join(filter(None, (entered, name))))
+
+    for short in ("IEC 61892", "IEC 60364", "NEK 400:2026", "IEC 60079"):
+        ttk.Button(choices, text=short, command=lambda target=short: include_standard(target)).pack(
+            side="left", padx=2
+        )
+    ttk.Label(
+        f,
+        text="Velg standardene for anlegget og angi utgave. Skill flere med semikolon. En kurs kan ha eget grunnlag.",
+        wraplength=450,
+    ).grid(row=len(fields) + 2, columnspan=2, sticky="w", pady=7)
+
+    def save():
+        import math
+
+        out = dict(data)
+        try:
+            for k, var in vs.items():
+                if var.get() == initial[k]:
+                    continue
+                raw = var.get().strip()
+                if k == "system":
+                    raw = next(key for key, title in systems.items() if title == raw)
+                if not raw:
+                    out.pop(k, None)
+                    continue
+                if k == "ambient_temp":
+                    from cable_catalog import ambient_value
+                    out[k] = ambient_value(raw)
+                elif k in ("voltage", "frequency", "time_limit", "drop_limit"):
+                    val = float(raw.replace(",", "."))
+                    if not math.isfinite(val) or val < 0 or (k != "drop_limit" and val == 0):
+                        raise ValueError
+                    out[k] = val
+                else:
+                    out[k] = raw
+        except ValueError:
+            messagebox.showerror(
+                "Beregningsgrunnlag", "Kontroller tallverdien i feltet " + dict(fields)[k], parent=w
+            )
+            return
+        if out != data:
+            if app.record() is False:
+                return False
+            app.project["settings"]["defaults"] = out
+            app.update_all()
+        w.destroy()
+
+    bar = ttk.Frame(f)
+    bar.grid(row=len(fields) + 3, columnspan=2, sticky="e")
+    ttk.Button(bar, text="Avbryt", command=w.destroy).pack(side="left")
+    ttk.Button(bar, text="Bruk", command=save).pack(side="left", padx=5)
+    w.grab_set()
+
+
+def edit_scenarios(app):
+    if not app.inspector.flush():
+        return
+    project = app.project
+    cfg = project["settings"]
+    saved = deepcopy(cfg.get("scenarios", {}))
+    cases = deepcopy(saved)
+    fallback = "Grunnstilling"
+    selected = tk.StringVar(value=cfg.get("scenario") or fallback)
+    w = tk.Toplevel(app.root)
+    w.title("Driftsscenario og koblingstilstand")
+    w.transient(app.root)
+    f = ttk.Frame(w, padding=14)
+    f.pack(fill="both", expand=True)
+    ttk.Label(f, text="Driftsscenario", font=("Segoe UI", 14, "bold")).pack(anchor="w")
+    tools = ttk.Frame(f)
+    tools.pack(fill="x", pady=8)
+    cb = ttk.Combobox(tools, textvariable=selected, values=[fallback, *cases], state="readonly")
+    cb.pack(side="left")
+
+    def new():
+        name = simpledialog.askstring("Nytt driftsscenario", "Navn på driftsscenario", parent=w)
+        if not name or not name.strip():
+            return
+        name = name.strip()
+        if name == fallback or name in cases:
+            messagebox.showinfo("Driftsscenario", "Velg et unikt navn.", parent=w)
+            return
+        cases[name] = deepcopy(cases.get(selected.get(), {}))
+        selected.set(name)
+        draw()
+
+    def remove():
+        name = selected.get()
+        if name in cases and messagebox.askyesno("Slett scenario", f"Fjerne «{name}»?", parent=w):
+            del cases[name]
+            selected.set(fallback)
+            draw()
+
+    ttk.Button(tools, text="Nytt…", command=new).pack(side="left", padx=4)
+    ttk.Button(tools, text="Slett", command=remove).pack(side="left")
+    tree = ttk.Treeview(f, columns=("role", "state"), height=11, selectmode="browse")
+    tree.pack(fill="both", expand=True)
+    for key, l in (("#0", "Apparat"), ("role", "Type"), ("state", "Stilling")):
+        tree.heading(key, text=l)
+        tree.column(key, width=150)
+    selectable = [n for n in project["nodes"] if n["kind"] in SWITCHES or n["kind"] == "ups"]
+
+    def draw(*_):
+        cb.configure(values=[fallback, *cases])
+        tree.delete(*tree.get_children())
+        preview = dict(
+            project,
+            settings={
+                **cfg,
+                "scenarios": cases,
+                "scenario": selected.get() if selected.get() != fallback else "",
+            },
+        )
+        for n in selectable:
+            tree.insert(
+                "",
+                "end",
+                iid=n["id"],
+                text=n["data"].get("tag") or n["name"],
+                values=(
+                    NAMES[n["kind"]],
+                    MODES.get(operating_mode(preview, n), "Ikke valgt") if n["kind"] == "ups" else
+                    {"open": "Åpen / ute", "closed": "Lukket / inne"}.get(
+                        state_of(preview, n), "Uavklart"
+                    ),
+                ),
+            )
+
+    def setstate(s):
+        sel = tree.selection()
+        if not sel:
+            return
+        if selected.get() == fallback:
+            new()
+            if selected.get() == fallback:
+                return
+        ups = app.item(("node", sel[0]))["kind"] == "ups"
+        if ups and s not in MODES or not ups and s in MODES:
+            return
+        cases[selected.get()][sel[0]] = s
+        draw()
+        tree.selection_set(sel)
+
+    cb.bind("<<ComboboxSelected>>", draw)
+    draw()
+    bar = ttk.Frame(f)
+    bar.pack(fill="x", pady=7)
+    first, second = ttk.Button(bar), ttk.Button(bar)
+    first.pack(side="left")
+    second.pack(side="left")
+
+    def actions(*_):
+        sel = tree.selection()
+        ups = bool(sel and app.item(("node", sel[0]))["kind"] == "ups")
+        for button, text, state in (
+            (first, "Normaldrift" if ups else "Åpne / koble ut", "ups_normal" if ups else "open"),
+            (second, "Via bypass" if ups else "Lukk / koble inn", "ups_bypass" if ups else "closed"),
+        ):
+            button.configure(text=text, command=lambda s=state: setstate(s),
+                             state="normal" if sel else "disabled")
+    tree.bind("<<TreeviewSelect>>", actions)
+    actions()
+
+    def save():
+        if app.record() is False:
+            return False
+        cfg.update(scenarios=cases, scenario="" if selected.get() == fallback else selected.get())
+        app.checking = True
+        app.update_all()
+        w.destroy()
+        app.note("Beregnet driftsscenario: " + selected.get())
+
+    ttk.Button(bar, text="Bruk scenario", command=save).pack(side="right")
+    ttk.Button(bar, text="Avbryt", command=w.destroy).pack(side="right")
+    w.grab_set()

@@ -1,0 +1,222 @@
+{
+  "version": 2,
+  "name": "Eksempel · A/B-fordeling med seksjonsbryter",
+  "nodes": [
+    {
+      "id": "S1",
+      "kind": "source",
+      "name": "Innmating A",
+      "x": 200,
+      "y": 80,
+      "data": {
+        "tag": "S1",
+        "system": "AC3",
+        "voltage": 400
+      }
+    },
+    {
+      "id": "TA",
+      "kind": "board",
+      "name": "Tavleseksjon A",
+      "x": 200,
+      "y": 225,
+      "data": {
+        "tag": "TA",
+        "capacity": 250,
+        "existing_a": 50
+      }
+    },
+    {
+      "id": "QA",
+      "kind": "breaker",
+      "name": "Avgang A",
+      "x": 200,
+      "y": 355,
+      "data": {
+        "tag": "QA",
+        "rating": 63
+      }
+    },
+    {
+      "id": "LA",
+      "kind": "load",
+      "name": "Prosesslast",
+      "x": 200,
+      "y": 490,
+      "data": {
+        "tag": "LA",
+        "kw": 22,
+        "pf": 0.9
+      }
+    },
+    {
+      "id": "S2",
+      "kind": "source",
+      "name": "Innmating B",
+      "x": 680,
+      "y": 80,
+      "data": {
+        "tag": "S2",
+        "system": "AC3",
+        "voltage": 400
+      }
+    },
+    {
+      "id": "TB",
+      "kind": "board",
+      "name": "Tavleseksjon B",
+      "x": 680,
+      "y": 225,
+      "data": {
+        "tag": "TB",
+        "capacity": 250,
+        "existing_a": 50
+      }
+    },
+    {
+      "id": "QB",
+      "kind": "breaker",
+      "name": "Avgang B",
+      "x": 680,
+      "y": 355,
+      "data": {
+        "tag": "QB",
+        "rating": 63
+      }
+    },
+    {
+      "id": "LB",
+      "kind": "load",
+      "name": "Boligmodul",
+      "x": 680,
+      "y": 490,
+      "data": {
+        "tag": "LB",
+        "kw": 22,
+        "pf": 0.9,
+        "standard": "NEK 400 · eksempel på lokal prosjekttilknytning"
+      }
+    },
+    {
+      "id": "QS",
+      "kind": "bus_tie",
+      "name": "Seksjonsbryter",
+      "x": 445,
+      "y": 265,
+      "data": {
+        "tag": "QS",
+        "state": "open"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "FA",
+      "name": "FA",
+      "source": "S1",
+      "target": "TA",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "AA",
+      "name": "AA",
+      "source": "TA",
+      "target": "QA",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "WA",
+      "name": "WA",
+      "source": "QA",
+      "target": "LA",
+      "data": {
+        "kind": "cable",
+        "area": 25,
+        "iz": 85,
+        "length": 45,
+        "rho": 0.0225,
+        "x_ohm_km": 0.08,
+        "drop_limit": 3,
+        "drop_ref": "Prosjektkrav i regneeksempel; kontrollgrense 3 %"
+      }
+    },
+    {
+      "id": "FB",
+      "name": "FB",
+      "source": "S2",
+      "target": "TB",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "AB",
+      "name": "AB",
+      "source": "TB",
+      "target": "QB",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "WB",
+      "name": "WB",
+      "source": "QB",
+      "target": "LB",
+      "data": {
+        "kind": "cable",
+        "area": 25,
+        "iz": 85,
+        "length": 45,
+        "rho": 0.0225,
+        "x_ohm_km": 0.08,
+        "drop_limit": 3,
+        "drop_ref": "Prosjektkrav i regneeksempel; kontrollgrense 3 %"
+      }
+    },
+    {
+      "id": "FQS1",
+      "name": "FQS1",
+      "source": "TA",
+      "target": "QS",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "FQS2",
+      "name": "FQS2",
+      "source": "QS",
+      "target": "TB",
+      "data": {
+        "kind": "wire"
+      }
+    }
+  ],
+  "settings": {
+    "defaults": {
+      "standard": "IEC 61892-2 · eksempel på prosjekttilknytning",
+      "system": "AC3",
+      "voltage": 400,
+      "frequency": 50
+    },
+    "scenario": "Normaldrift",
+    "scenarios": {
+      "Normaldrift": {
+        "QS": "open"
+      },
+      "A forsyner B": {
+        "S2": "open",
+        "QS": "closed"
+      },
+      "B forsyner A": {
+        "S1": "open",
+        "QS": "closed"
+      }
+    }
+  }
+}

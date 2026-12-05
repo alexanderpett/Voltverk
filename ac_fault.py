@@ -1,0 +1,373 @@
+"""Steady network equivalent for a bolted balanced three-phase fault.
+
+Compute the initial prospective symmetrical RMS current from a documented
+single-source positive-sequence equivalent referred to the given line-line
+voltage. No motor, converter, parallel path or transformer correction is
+derived here. The designer supplies componentwise bounding impedances and
+voltage factors for the actual operating cases. Per-phase cable resistance
+already includes the selected conductor temperature and AC effects.
+"""
+
+from collections import deque
+from dataclasses import dataclass
+from math import hypot, isfinite, sqrt
+
+from engine import Checks, fmt, number, ref
+
+KEY = "ac_fault"
+BREAKER_TITLE = "Bryteevne ved forventet trefaset kortslutningsstrøm"
+CABLE_TITLE = "Minste forventede trefasede kortslutningsstrøm ved kabelenden"
+
+
+@dataclass(frozen=True)
+class Impedance:
+    r: float
+    x: float
+
+
+def _bad_bounds(data, low, high):
+    lo, hi = number(data, low, zero=True), number(data, high, zero=True)
+    return lo is not None and hi is not None and lo > hi
+
+
+def _source(data, greatest):
+    if data.get("ac_source_un") not in (None, "") and number(
+        data, "ac_source_un"
+    ) != number(data, "voltage"):
+        return (
+            None,
+            "Kildeekvivalentens referansespenning avviker fra oppgitt nominell spenning.",
+        )
+    if data.get("ac_fault_mode") != "single_source" or not ref(data, "ac_fault_ref"):
+        return (
+            None,
+            "Bekreft dokumentert énkildeekvivalent uten motorbidrag og parallelle mateveier.",
+        )
+    if any(
+        _bad_bounds(data, lo, hi)
+        for lo, hi in [
+            ("ac_cmin", "ac_cmax"),
+            ("ac_r_min", "ac_r_max"),
+            ("ac_x_min", "ac_x_max"),
+        ]
+    ):
+        return None, "Nedre grense overstiger øvre grense i kildedataene."
+    suffix = "min" if greatest else "max"
+    r = number(data, "ac_r_" + suffix, zero=True)
+    x = number(data, "ac_x_" + suffix, zero=True)
+    if r is None or x is None or r == x == 0:
+        return (
+            None,
+            f"Angi en endelig, positiv kildeimpedans med R{suffix} og X{suffix} per fase.",
+        )
+    return Impedance(r, x), ""
+
+
+def _add_cable(path, edge, greatest):
+    impedance, reason = path
+    if impedance is None or edge["data"].get("kind") == "wire":
+        return path
+    data = edge["data"]
+    if _bad_bounds(data, "ac_r_cold", "ac_r_hot"):
+        return None, f"Kald AC-motstand overstiger varm verdi på {edge['id']}."
+    length = number(data, "length")
+    r = number(data, "ac_r_cold" if greatest else "ac_r_hot")
+    x = number(data, "x_ohm_km", zero=True)
+    if length is None or r is None or x is None or not ref(data, "ac_cable_ref"):
+        temp = "kald" if greatest else "varm"
+        return (
+            None,
+            f"Mangler lengde, {temp} AC-motstand, reaktans eller kabelreferanse på {edge['id']}.",
+        )
+    km = length / 1000
+    return Impedance(impedance.r + r * km, impedance.x + x * km), reason
+
+
+def _current(path, voltage, supply, greatest):
+    z, reason = path
+    if z is None:
+        return None, reason
+    factor = number(supply, "ac_cmax" if greatest else "ac_cmin")
+    if factor is None:
+        field = "cmax" if greatest else "cmin"
+        return None, "Angi positiv spenningsfaktor " + field + "."
+    magnitude = hypot(z.r, z.x)
+    if not isfinite(magnitude) or magnitude == 0:
+        return None, "Impedansen ligger utenfor beregningsområdet."
+    ka = voltage * factor / magnitude / sqrt(3) / 1000
+    if not isfinite(ka) or ka <= 0:
+        return None, "Feilstrømmen ligger utenfor beregningsområdet."
+    text = (
+        f"I″k3 = {fmt(ka, 4)} kA rms. Ulinje = {fmt(voltage)} V, c = {fmt(factor, 5)}, "
+        f"RΣ = {fmt(z.r, 7)} Ω og XΣ = {fmt(z.x, 7)} Ω per fase. "
+        f"Kildegrunnlag: {ref(supply, 'ac_fault_ref')}."
+    )
+    return ka, text
+
+
+class ACChecks(Checks):
+    """Reuse graph collection and result controls from the core engine."""
+
+    def component(self, members):
+        nodes = [self.nodes[i] for i in members]
+        if not any(n["data"].get("system") == "AC3" for n in nodes):
+            return
+        roots = [n for n in nodes if not self.parents[n["id"]]]
+        reason = ""
+        if len(roots) != 1 or any(len(self.parents[i]) > 1 for i in members):
+            reason = "Trefasemodellen krever én radiell innmating uten sløyfer eller parallellveier."
+        elif roots[0]["kind"] not in ("source", "board"):
+            reason = "Matende trefasekilde eller rottavle mangler."
+        elif any(n != roots[0] and n["kind"] == "source" for n in nodes):
+            reason = "Flere kilder i samme nett krever separat feilstrømanalyse."
+        elif any(
+            n["kind"] == "load"
+            and self.children[n["id"]]
+            and not n["data"].get("_feedthrough")
+            for n in nodes
+        ):
+            reason = "Kontroller materetningen. Last har utgående forbindelse."
+        else:
+            root = roots[0]
+            supply = root["data"]
+            voltage = number(supply, "voltage")
+            if supply.get("system") != "AC3" or voltage is None:
+                reason = (
+                    "Bekreft AC-trefase og positiv nominell linjespenning på matingen."
+                )
+            elif any(
+                n["data"].get("system") not in (None, "", "AC3")
+                or (
+                    n["data"].get("voltage") not in (None, "")
+                    and number(n["data"], "voltage") != voltage
+                )
+                for n in nodes
+            ):
+                reason = "Forskjellige systemer eller spenningsnivåer kan ikke bruke samme ekvivalent."
+
+        if reason:
+            for node in nodes:
+                if node["kind"] == "breaker":
+                    self.put(node, KEY, BREAKER_TITLE, "pending", reason)
+                for edge in self.children[node["id"]]:
+                    if edge["data"].get("kind") != "wire":
+                        self.put(edge, KEY, CABLE_TITLE, "pending", reason)
+            return
+
+        queue = deque([(root["id"], _source(supply, True), _source(supply, False))])
+        while queue:
+            here, high_current_path, low_current_path = queue.popleft()
+            node = self.nodes[here]
+            if node["kind"] == "breaker":
+                current, detail = _current(high_current_path, voltage, supply, True)
+                rating = number(node["data"], "ac_breaking_ka")
+                doc = ref(node["data"], "ac_breaking_ref")
+                if current is None:
+                    self.put(node, KEY, BREAKER_TITLE, "pending", detail)
+                elif rating is None or not doc:
+                    self.put(
+                        node,
+                        KEY,
+                        BREAKER_TITLE,
+                        "pending",
+                        detail
+                        + " Angi dokumentert AC-bryteevne ved aktuell spenning og driftsbetingelser.",
+                    )
+                else:
+                    detail += (
+                        f" Oppgitt bryteevne {fmt(rating, 4)} kA rms ({doc}). "
+                        "Kontrollen gjelder symmetrisk strøm ved vernet. Støtstrøm og bryteforløp vurderes separat."
+                    )
+                    self.put(
+                        node,
+                        KEY,
+                        BREAKER_TITLE,
+                        "pass" if current <= rating else "fail",
+                        detail,
+                        prospective_ka=current,
+                        breaking_ka=rating,
+                    )
+            for edge in self.children[here]:
+                maximum = _add_cable(high_current_path, edge, True)
+                minimum = _add_cable(low_current_path, edge, False)
+                if edge["data"].get("kind") != "wire":
+                    current, detail = _current(minimum, voltage, supply, False)
+                    near_max, _ = _current(high_current_path, voltage, supply, True)
+                    if current is None:
+                        self.put(edge, KEY, CABLE_TITLE, "pending", detail)
+                    else:
+                        detail += (
+                            f" Kabelgrunnlag: {ref(edge['data'], 'ac_cable_ref')}. "
+                            "Metallisk trefaset kortslutning ved kabelenden. Enpolet jordfeil og utkoblingstid må beregnes separat."
+                        )
+                        self.put(
+                            edge,
+                            KEY,
+                            CABLE_TITLE,
+                            "pass",
+                            detail,
+                            prospective_ka=current,
+                            near_max_a=near_max * 1000
+                            if near_max is not None
+                            else None,
+                        )
+                queue.append((edge["target"], maximum, minimum))
+
+
+def analyze_ac(project):
+    """Return optional 3-phase results independently of cable load or DC data."""
+    return ACChecks(project).run()
+
+
+class LoopChecks(Checks):
+    """Scalar fault-loop study using full metallic outgoing/return impedances.
+
+    Bound values describe the actual upper/lower operating points for the
+    specified fault type. Positive/zero-sequence impedance is never guessed
+    from the three-phase equivalent. No earth electrode or IT first-fault
+    model is inferred.
+    """
+
+    def component(self, members):
+        roots = [i for i in members if not self.parents[i]]
+        if len(roots) != 1 or any(len(self.parents[i]) > 1 for i in members):
+            return
+        root = self.nodes[roots[0]]
+        d = root["data"]
+        fault_type = ref(d, "loop_kind")
+        if fault_type not in ("LL", "LN", "LPE"):
+            return
+        if root["kind"] != "source" and root["kind"] != "board":
+            return
+        u = number(d, "loop_u")
+        source_ref = ref(d, "loop_source_ref")
+        system = d.get("system")
+        voltage = number(d, "voltage")
+        ok = system in ("AC1", "AC3") and voltage and u and source_ref
+        reason = "Kontroller kildens AC-system, driftsspenning for feilen, kildegrunnlag og returvei."
+        high = _loop_source(d, False)
+        low = _loop_source(d, True)
+        cmin = number(d, "loop_cmin")
+        cmax = number(d, "loop_cmax")
+        if (
+            d.get("loop_source_un") not in (None, "")
+            and number(d, "loop_source_un") != voltage
+            or d.get("loop_source_system")
+            and d["loop_source_system"] != system
+        ):
+            ok = False
+            reason = "Spenning eller system avviker fra kildestudiens referansevilkår."
+        if cmin and cmax and cmin > cmax:
+            ok = False
+            reason = "Ugyldig intervall for spenningsfaktorene."
+        scheme = ref(d, "earthing").upper()
+        if (
+            fault_type == "LPE"
+            and (
+                scheme == "TT"
+                or scheme.startswith("IT")
+                or "IMPEDANS" in scheme
+                or "IMPEDANCE" in scheme
+            )
+            or fault_type == "LN"
+            and d.get("network_neutral") == "none"
+            or system == "AC1"
+            and fault_type in ("LL", "LN")
+            and d.get("network_pair") in ("LL", "LN")
+            and d["network_pair"] != fault_type
+        ):
+            ok = False
+            reason = "Feiltypen samsvarer ikke med dokumentert lederføring og returvei. IT-førstefeil og TT-jordretur krever egne beregningsmodeller."
+        if not ok:
+            high = low = None
+        queue = deque([(root["id"], high, low)])
+        while queue:
+            i, maximum, minimum = queue.popleft()
+            n = self.nodes[i]
+            if n["kind"] == "source" or n["kind"] == "breaker" or n["id"] == root["id"]:
+                self.report_loop(
+                    n, maximum, minimum, u, cmax, cmin, fault_type, source_ref, reason
+                )
+            for e in self.children[i]:
+                hi, lo = maximum, minimum
+                if e["data"].get("kind") != "wire":
+                    hi = _loop_add(hi, e, False, fault_type)
+                    lo = _loop_add(lo, e, True, fault_type)
+                    self.report_loop(
+                        e,
+                        hi,
+                        lo,
+                        u,
+                        cmax,
+                        cmin,
+                        fault_type,
+                        source_ref,
+                        reason,
+                        near_path=maximum,
+                    )
+                queue.append((e["target"], hi, lo))
+
+    def report_loop(
+        self, obj, hi, lo, u, cmax, cmin, kind, doc, reason, near_path=None
+    ):
+        z_near = hypot(*near_path) if near_path else None
+        near_max = (
+            u * cmax / z_near if u and cmax and z_near and isfinite(z_near) else None
+        )
+        for path, coef, label in [(hi, cmax, "maks."), (lo, cmin, "min.")]:
+            title = f"Feilsløyfe {kind} · {label}"
+            z = hypot(*path) if path else 0
+            current = u * coef / z if u and coef and z and isfinite(z) else None
+            if not current or not isfinite(current):
+                self.put(
+                    obj,
+                    "loop_fault",
+                    title,
+                    "pending",
+                    reason
+                    + " Krever dokumenterte R/X-verdier for hele sløyfen og spenningsfaktor.",
+                )
+                continue
+            self.put(
+                obj,
+                "loop_fault",
+                title,
+                "calculated",
+                f"{kind}: {fmt(coef, 4)} × {fmt(u)} V / |{fmt(path[0], 6)} + j{fmt(path[1], 6)}| Ω = {fmt(current)} A rms. {doc}",
+                actual=current,
+                fault_type=kind,
+                bound=label,
+                loop_r_ohm=path[0],
+                loop_x_ohm=path[1],
+                min_loop_voltage_v=u * coef if label == "min." else None,
+                unit="A",
+                source_reference=doc,
+                near_max_a=near_max if near_max and isfinite(near_max) else None,
+            )
+
+
+def _loop_source(d, minimum):
+    suffix = "max" if minimum else "min"
+    r = number(d, "loop_r_" + suffix, zero=True)
+    x = number(d, "loop_x_" + suffix, zero=True)
+    return (r, x) if None not in (r, x) and r + x > 0 else None
+
+
+def _loop_add(path, e, minimum, kind):
+    d = e["data"]
+    if path is None or ref(d, "loop_kind") != kind or not ref(d, "loop_ref"):
+        return None
+    cold = number(d, "loop_r_cold", zero=True)
+    hot = number(d, "loop_r_hot", zero=True)
+    if cold is not None and hot is not None and cold > hot:
+        return None
+    r = hot if minimum else cold
+    x = number(d, "loop_x", zero=True)
+    length = number(d, "length")
+    if None in (r, x, length) or r == x == 0:
+        return None
+    return (path[0] + r * length / 1000, path[1] + x * length / 1000)
+
+
+def analyze_loops(project):
+    return LoopChecks(project).run()

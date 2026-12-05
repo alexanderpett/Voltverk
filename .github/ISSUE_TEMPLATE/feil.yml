@@ -1,0 +1,24 @@
+name: Feilrapport
+description: Beskriv en feil slik at den kan gjenskapes
+title: "[Feil] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Voltverk-versjon og operativsystem
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Hvordan gjenskapes feilen?
+      description: Bruk et syntetisk eksempel. Oppgi menyvalg, verdier og enheter.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Forventet og observert resultat
+      description: Ved beregningsavvik, oppgi driftsform og referanse til beregningsgrunnlag.
+    validations:
+      required: true

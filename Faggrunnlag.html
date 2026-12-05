@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Faggrunnlag for elektriske beregninger</title>
+    <style>
+      :root {
+        font-family: Inter, "Segoe UI", sans-serif;
+        color: #1c303a;
+        background: #f4f6f7;
+        line-height: 1.65;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        width: min(840px, 100%);
+        padding: 40px clamp(20px, 5vw, 56px) 70px;
+        margin: auto;
+        background: white;
+        min-height: 100vh;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.22;
+        letter-spacing: -0.025em;
+      }
+      h1 {
+        font-size: clamp(2rem, 5vw, 3.35rem);
+        margin: 0.4em 0 0.25em;
+      }
+      h2 {
+        font-size: 1.55rem;
+        margin: 2em 0 0.6em;
+        padding-top: 1em;
+        border-top: 1px solid #d5dfe1;
+      }
+      h3 {
+        font-size: 1.1rem;
+        margin: 1.5em 0 0.3em;
+      }
+      p {
+        margin: 0.4em 0 1em;
+      }
+      a {
+        color: #14615c;
+        text-underline-offset: 3px;
+      }
+      small {
+        color: #54666b;
+      }
+      nav > a {
+        font-weight: 600;
+      }
+      li {
+        margin: 0.6em 0;
+      }
+      footer {
+        border-top: 1px solid #d5dfe1;
+        margin-top: 2em;
+        padding-top: 1em;
+      }
+      @media print {
+        main {
+          width: 100%;
+          padding: 0;
+        }
+        nav,
+        footer {
+          display: none;
+        }
+        h2,
+        h3 {
+          break-after: avoid;
+        }
+      }
+      table {width:100%;border-collapse:collapse;font-size:.95rem} th,td{border-bottom:1px solid #d5dfe1;padding:.55em;text-align:left;vertical-align:top}thead{background:#eef3f3}th:first-child{min-width:8em}tr{break-inside:avoid}
+    </style>
+  </head>
+  <body>
+    <main>
+      
+      <header>
+        <h1>Faggrunnlag</h1>
+        <small>Kilder gjennomgått 28. november 2026</small>
+      </header>
+      <h2>Hva de to programmene kontrollerer</h2>
+      <p>Sähköinfos finske FEBDOK-håndbok for versjon 6.x beskriver arbeidsflyten fra nettdata til vern og dokumentasjon. Kapittelhenvisningene nedenfor følger håndbokens trykte sidetall. Nyere norske veiledninger dekker blant annet prosjektkriterier, UPS og produsentspesifikke vern. Tabellen gjelder beregningsfunksjonene som er beskrevet i disse kildene. <a href="https://severi-new.sahkoinfo.fi/DocumentRoot/febdok/K%C3%A4ytt%C3%B6ohje%2C%20Febdok%206.x.pdf">FEBDOK 6.x, brukerhåndbok</a> · <a href="https://www.nhoelektro.no/produkter-og-tjenester/febdok/veiledninger/">NHO Elektros veiledninger</a>.</p>
+      <table><thead><tr><th>Emne i FEBDOK</th><th>Dekning i Voltverk</th></tr></thead><tbody>
+      <tr><th>Forsyning og nettdata<br/>Kap. 3, s. 17–27</th><td>Hvert selvstendig nett kan få egne nettdata. Registrer største og minste RMS-feilstrøm med feilens cos φ, eller resistans og reaktans. Driftsbilde, referanse og spenningsfaktor følger feiltypen. Modellen beregner én aktiv radiell matevei om gangen.</td></tr>
+      <tr><th>Fordeling og belastning<br/>Kap. 4–5, s. 29–52</th><td>Enlinjeskjema, uavhengige fordelinger, summering av aktiv og reaktiv last samt ledig tavlekapasitet. Valgt driftsbilde bestemmer hvilke brytere og mateveier som er aktive. Tavlens eksisterende strøm skal utelate tegnede laster. Fasevis lastfordeling, harmoniske strømmer, strøm i nøytrallederen og startforløp trenger egne analyser.</td></tr>
+      <tr><th>Kabel og skinne<br/>Kap. 5–6, s. 38–56</th><td>Velg kabeldata og dokumentert strømføringsevne for aktuell forlegning. Iz kan korrigeres med oppgitt installasjonsfaktor. Spenningsfall vises i volt og prosent for delstrekningen og samlet fra matingen. For stikkontakter kan gjenværende spenningsfall gi en lengdegrense for skjøtekabel ved dokumentert last. Strømskinner med flere uttak og produsentspesifikk skinnedimensjonering krever eget underlag.</td></tr>
+      <tr><th>Vern og utkobling<br/>Kap. 7, s. 57–66</th><td>Kontroll av belastning, I<sub>B</sub> ≤ I<sub>n</sub> ≤ I<sub>z</sub>, I₂ ut fra oppgitt vernunderlag og adiabatisk lederholdfasthet mot dokumentert I²t. Ved trefasefeil sammenlignes største symmetriske feilstrøm ved vernet med dokumentert bryteevne. For en aktiv tolederfeil beregnes maks- og minstrøm fra dokumentert sløyfeimpedans. Tidsgrensen kan overstyres med begrunnelse. Referansekrav og prosjektkrav gir egne resultater. Innstillinger, utstyrsdata og gyldighetsbetingelser må dokumenteres.</td></tr>
+      <tr><th>Transformator og UPS<br/>Kap. 8–9, s. 67–73</th><td>Omforming kan representeres med dokumentert utgangsekvivalent, utgangslast, virkningsgrad og inngangseffektfaktor. Dokumenterte verdier ved et bestemt leveringspunkt kan brukes som foranliggende nett for en nedstrøms kurs. I et synkront, balansert trefasenett med ett spenningsnivå kan Voltverk summere de komplekse feilstrømsbidragene fra dokumenterte, uavhengige kilder. Nettet må ha dokumentert impedans for hver kabel. Lastdeling i drift, synkronisering, UPS-veksling, ulike spenningsnivåer og tidsavhengig strømbegrensning krever særskilt modellering.</td></tr>
+      <tr><th>Selektivitet og backup<br/>Kap. 11, fra s. 77</th><td>Full vurdering av vernpar krever produsentens strøm–tid-kurver, toleransebånd, begrensningsdata og gyldige koordinasjonstabeller. En godkjent tids- eller bryteevnekontroll på enkeltvernet dokumenterer bare dette kriteriet.</td></tr>
+      <tr><th>Motor og jordingsfunksjon<br/>Kap. 5.7, s. 46</th><td>For Ex e/eb sammenlignes dokumentert total brytetid med sertifisert tE ved samme IA/IN og aktivt motorvern. PE, IE, IS og FE har egne dokumentreferanser. For PE-lederen kan (kS)² sammenlignes med største gjennomslupne I²t. Full Ex- og jordingsverifikasjon krever flere kontroller av installasjonen.</td></tr>
+      <tr><th>Rapporter og kontroll</th><td>Tegning i SVG, beregningsrapport og CSV-resultater kan eksporteres. Den lokale prosjektfilen beholder en redigerbar modell. Full NEK 400- eller offshoreverifikasjon, samsvarserklæring, lysbueenergi, Ex-vurdering, støtstrøm og dynamisk nettanalyse gjenstår som egne vurderinger.</td></tr>
+      </tbody></table>
+      <p>FEBDOK beskriver egne kriterier for blant annet kabellast, vernlast, redusert Ikmin og valg av bryteevne. UPS-veiledningens kapittel 5 forklarer hvordan vekselretterens feilmodus, lastimpedans og den statiske bryterens tåleevne påvirker kontrollen. <a href="https://www.nhoelektro.no/produkter-og-tjenester/febdok-nyheter/hovednyheter-artikler/febdok-egnedimkrit/">NHO Elektro om dimensjoneringskriterier</a> · <a href="https://files.febdok.no/febdok/veiledning/faglig/Febdok_UPS_2021-10.pdf">FEBDOKs fagveiledning om UPS</a>.</p>
+      <h2>Fagtermer i kursdata og resultater</h2>
+      <p>Henvisningene gjelder terminologien i NEK 400-2:2026, avsnitt 2.3, side 15–70. Beregningskrav og utgave velges for prosjektet eller den enkelte kursen. <a href="https://www.nek.no/produkter/nek-400/">NEK 400</a>.</p>
+      <table>
+        <thead><tr><th>Størrelse eller utstyr</th><th>Bruk i Voltverk</th><th>Termnummer</th></tr></thead>
+        <tbody>
+          <tr><td>Dimensjonerende strøm I<sub>B</sub></td><td>Vernlisten viser hvilken strøm prosjektets lastgrunnlag gir ved vernets plassering. Den sammenlignes med merkestrøm I<sub>n</sub> eller innstilt strøm I<sub>r</sub>.</td><td>2.3.55</td></tr>
+          <tr><td>Strømføringsevne I<sub>z</sub></td><td>Kabelvalget viser tabellverdien, korreksjonsfaktorene og strømføringsevnen for de valgte forlegningsforholdene.</td><td>2.3.364</td></tr>
+          <tr><td>Forventet kortslutningsstrøm og bryteevne</td><td>Feilstrømmen beregnes ved det aktuelle punktet. Vernets bryteevne hentes fra produsentens data for riktig spenning og strømart.</td><td>2.3.120 og 2.3.44</td></tr>
+          <tr><td>Beskyttelsesjordleder (PE) og funksjonsjordleder (FE)</td><td>Velg jordingsfunksjon og dokumenter den aktuelle forbindelsen. Et offshoreprosjekt kan også angi instrumentjord (IE) og jording for egensikre kretser (IS).</td><td>2.3.27 og 2.3.129</td></tr>
+          <tr><td>Fordeling, belysningsarmatur, vekselretter og UPS</td><td>Utstyrsbiblioteket bruker disse navnene på fordelingstavlen, belysningsutstyret, DC/AC-omformeren og den avbruddsfrie strømforsyningen.</td><td>2.3.113, 2.3.20, 2.3.417 og 2.3.14</td></tr>
+        </tbody>
+      </table>
+      <h2>Symboler for forbruksutstyr</h2>
+      <p>Symbolene i tegningen og i eksportert SVG og PDF bygger på NEK 144:2017. For en stikkontakt bruker Voltverk det generelle symbolet S00457 (side 121). Belysningsarmatur bruker S00484 (side 125). Motorer vises med det generelle maskinsymbolet S00819 (side 66) og motorbetegnelsen M, jf. A00125 (side 136). De generelle symbolene kan brukes mens produktet fortsatt er uavklart.</p>
+      <h2>Hvordan nettdata brukes</h2>
+      <p>For trefase beregnes størrelsen av positivsystemimpedansen per fase som c × U<sub>LL</sub> / (√3 × I″k3). For en oppgitt fase–fase-, fase–N- eller fase–PE-feil brukes hele sløyfens impedans c × U<sub>feil</sub> / I<sub>feil</sub>. Feilens cos φ fordeler impedansen mellom R og X for en induktiv kilde. Feltet for spenningsfaktor skal gjengi faktoren i datagrunnlaget. Mangler spenningsfaktoren eller cos φ, kan strømverdien registreres mens impedansen står uavklart. <a href="https://www.nhoelektro.no/produkter-og-tjenester/febdok/support/febdok-faq/fagteknisk/">FEBDOKs faglige spørsmål om nettdata</a> · <a href="https://tek-energy.dk/wp-content/uploads/2025/08/FEBDOK-startvaerdier-net-og-traffo-sekundaer.pdf">FEBDOKs veiledning for startverdier</a>.</p>
+      
+      <h3>Datautveksling og DC</h3>
+      <p>
+        FEBDOK tilbyr CSV-rapporter for blant annet kurser,
+        dimensjoneringskriterier og feilstrømmer. Versjon 8.2 dokumenterer både
+        import av FRG-filer og spenningsfall frem til lasten i DC-anlegg.
+        Prosjektbehovet her er å kunne utveksle en redigerbar modell og behandle
+        elektrisk uavhengige nett i samme prosjekt. Begrensningen for slike nett
+        bygger på brukerens erfaring.
+        <a
+          href="https://www.nhoelektro.no/produkter-og-tjenester/febdok-nyheter/hovednyheter-artikler/febdok-csv/"
+          >CSV-eksport</a
+        >
+        ·
+        <a
+          href="https://www.nhoelektro.no/produkter-og-tjenester/febdok/versjonsloggdb/versjon-82.1"
+          >Versjonslogg for FEBDOK 8.2</a
+        >.
+      </p>
+      <h2>Valg av regelgrunnlag offshore</h2>
+      <p>
+        <strong>Norsk petroleumsvirksomhet.</strong> Innretningsforskriften § 47
+        krever at effektbehovet kan dekkes i alle driftsmodi. Veiledningen viser
+        til IEC 61892-serien for utforming og til del 2 for dimensjonering og
+        konfigurering. Den omtaler også IEC 60092 der offshorestandarden trenger
+        supplement, og et avgrenset alternativ for enkelte flyttbare
+        innretninger. Valg av grunnlag avhenger derfor av innretning, funksjon
+        og driftsmodus.
+        <a
+          href="https://www.havtil.no/regelverk/alle-forskrifter/innretningsforskriften/VII/47/?expandGuideline=true&amp;hideParagraph=false"
+          >Havtils forskrift og veiledning</a
+        >.
+      </p>
+      <p>
+        <strong>IEC 61892-2:2019</strong> dekker systemdesign for både AC og DC
+        på faste og flyttbare petroleumsinnretninger til havs. NORSOK E-001:2016
+        omhandler elektriske systemer på norsk sokkel og kan inngå i prosjektets
+        spesifikasjon.
+        <a href="https://webstore.iec.ch/en/publication/33805"
+          >IEC om systemdesign offshore</a
+        >
+        ·
+        <a
+          href="https://standard.no/en/sectors/petroleum/norsok-standards/e-electrical/"
+          >Standard Norge om NORSOK E-001</a
+        >.
+      </p>
+      <p>
+        <strong>NEK 400:2026</strong> bygger på IEC 60364 og HD 60364 med norske
+        tilpasninger. Bruk ved offshoreprosjektering krever at den ansvarlige
+        identifiserer hvilke bestemmelser prosjektet viser til og hvordan de
+        forholder seg til offshoregrunnlaget.
+        <a href="https://www.nek.no/produkter/nek-400/">NEK om NEK 400</a> ·
+        <a
+          href="https://www.havtil.no/regelverk/alle-forskrifter/innretningsforskriften/VII/47/"
+          >Havtil om elektriske anlegg</a
+        >.
+      </p>
+      <h3>Kortslutning og utkoblingstid</h3>
+      <p>
+        IEC 60909-0:2026 beskriver kortslutningsberegninger for trefase AC ved
+        50 eller 60 Hz. IEC 61660-1:1997 har et annet gyldighetsområde og
+        beskriver DC-hjelpesystemer i kraftverk og transformatorstasjoner med
+        bestemte typer likerettere, batterier, kondensatorer og motorer. For
+        strømbegrensede DC-forsyninger må strøm–tid-forløpet ved feil
+        dokumenteres for den aktuelle kilden. En stasjonær beregning med indre
+        motstand alene dokumenterer verken strømspissen eller tiden før vernet
+        kobler ut.
+        <a href="https://webstore.iec.ch/en/publication/68454"
+          >IEC om AC-kortslutning</a
+        >
+        ·
+        <a href="https://webstore.iec.ch/en/publication/5700"
+          >IEC om DC-hjelpesystemer</a
+        >.
+      </p>
+      <p>
+        Et prosjekt kan sette en egen tidsgrense. Dokumenter hvilken feiltype og
+        driftstilstand vurderingen gjelder, hvilket normpunkt som brukes, og
+        hvilken kilde som underbygger vernets totale utkoblingstid ved den
+        aktuelle feilstrømmen. En lempeligere prosjektgrense kan gi bestått
+        prosjektkontroll selv om normkravet fremdeles er uoppfylt. Havtil
+        skiller mellom beskyttelse mot elektrisk støt og beskyttelse mot
+        overstrøm i veiledningen til § 47.
+        <a
+          href="https://www.havtil.no/regelverk/alle-forskrifter/innretningsforskriften/VII/47/?expandGuideline=true&amp;hideParagraph=false"
+          >Havtil om beskyttelsesformålene</a
+        >.
+      </p>
+      <footer>
+        Gjennomgangen bygger på offentlige produktbeskrivelser, forskrift med
+        veiledning og standardutgivernes beskrivelser av virkeområde.
+        Verifikasjon mot en bestemt utgave krever gjennomgang av de aktuelle
+        kravene, relevante utstyrsdata og validerte beregningstilfeller.
+      </footer>
+    </main>
+  </body>
+</html>

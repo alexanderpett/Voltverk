@@ -1,0 +1,15 @@
+name: Funksjonsønske
+description: Beskriv oppgaven du vil løse
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Hvilken arbeidsoppgave gjelder det?
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Hvordan kan vi prøve at løsningen fungerer?
+    validations:
+      required: true

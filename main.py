@@ -1,0 +1,1487 @@
+"""Voltverk – lokal tegning og kontroll av elektriske fordelingsnett."""
+
+import copy
+import csv
+import json
+import os
+import tempfile
+import sys
+import tkinter as tk
+import webbrowser
+from pathlib import Path
+from tkinter import filedialog, messagebox, simpledialog, ttk
+from uuid import uuid4
+
+from native_layout import show_tree_labels, ui_font, wrap_at_width
+from drawing import Drawing
+from result_values import requirement, quantity
+from engineering import evaluate, active_edges
+from equipment_types import DRAW_TOOLS, NAMES, PREFIX, remap_node_references
+from editor_actions import EditorMixin, find_object
+from inspector import Inspector, CRITERIA
+from project import example_project, load_project, new_project
+from project_sessions import ProjectSession, ReservationError
+from project_history_ui import HistoryMixin, disable_inputs
+
+BASE = Path(__file__).resolve().parent
+PAPER, WHITE, INK, MUTED, LINE = "#f1f4f5", "#ffffff", "#1b303b", "#526975", "#d4dfe3"
+ACCENT, DARK, LIGHT = "#e6a65f", "#182b36", "#e6eef1"
+FONT = "Segoe UI" if sys.platform == "win32" else "DejaVu Sans"
+TOOLS = {"select": "Velg", "connect": "Forbindelse", "pan": "Panorer"}
+STATUS = {
+    "pass": "Innenfor",
+    "fail": "Avvik",
+    "pending": "Mangler grunnlag",
+    "skipped": "Utelatt",
+    "calculated": "Beregnet",
+}
+FILES = [("Voltverk-prosjekt", "*.voltverk"), ("JSON-prosjekt", "*.json"), ("Alle filer", "*")]
+
+
+def identity(prefix):
+    return prefix + "-" + uuid4().hex[:12]
+
+
+def light_label(parent, text, **kwargs):
+    return tk.Label(parent, text=text, bg=WHITE, fg=INK, font=(FONT, 10), **kwargs)
+
+
+def icon(canvas, kind, color):
+    """Small line symbols, with vector strokes for reliable Windows rendering."""
+
+    def ln(*points, **kwargs):
+        canvas.create_line(*points, fill=color, width=1.7, **kwargs)
+
+    def rect(*points):
+        canvas.create_rectangle(*points, outline=color, width=1.5)
+
+    from diagram_symbols import SYMBOL_KINDS, draw_symbol_tk, equipment_symbol
+
+    if kind in SYMBOL_KINDS or kind == "generator":
+        source_data = {"source_type": "generator"} if kind == "generator" else None
+        symbol = equipment_symbol("source" if kind == "generator" else kind, source_data, pin=18, state="closed" if kind in ("breaker", "motor_protection") else "open",
+                                  horizontal=kind == "bus_tie")
+        draw_symbol_tk(canvas, symbol, 11, 12, .6, color, canvas.cget("background"))
+    elif kind == "select":
+        ln(5, 2, 7, 19, 11, 14, 15, 20, 18, 18, 14, 12, 20, 11, 5, 2)
+    elif kind == "connect":
+        ln(4, 5, 4, 13, 17, 13, 17, 18)
+        rect(2, 2, 6, 6)
+        rect(15, 17, 19, 21)
+    elif kind == "pan":
+        ln(11, 2, 11, 20, arrow="both", arrowshape=(3, 4, 2))
+        ln(2, 11, 20, 11, arrow="both", arrowshape=(3, 4, 2))
+    elif kind == "board":
+        canvas.create_line(1, 10, 21, 10, fill=color, width=3)
+        ln(11, 3, 11, 9)
+        ln(5, 11, 5, 18)
+        ln(17, 11, 17, 18)
+    elif kind == "load":
+        ln(11, 1, 11, 6)
+        rect(4, 6, 18, 19)
+        ln(5, 18, 17, 7)
+    elif kind == "junction":
+        ln(11, 1, 11, 21)
+        ln(11, 11, 21, 11)
+        canvas.create_oval(8, 8, 14, 14, fill=color, outline=color)
+    elif kind in NAMES:
+        rect(2, 3, 20, 19)
+        canvas.create_text(11, 11, text=PREFIX[kind], fill=color, font=(FONT, 7, "bold"))
+    elif kind == "fit":
+        for x, y, sx, sy in ((3, 3, 1, 1), (19, 3, -1, 1), (3, 19, 1, -1), (19, 19, -1, -1)):
+            ln(x + 5 * sx, y, x, y, x, y + 5 * sy)
+    elif kind == "check":
+        ln(2, 11, 8, 17, 20, 4)
+    elif kind == "save":
+        rect(3, 2, 19, 19)
+        rect(6, 3, 15, 8)
+        rect(6, 12, 16, 19)
+    elif kind == "undo":
+        ln(8, 4, 2, 9, 8, 14)
+        ln(2, 9, 15, 9, 19, 12, 19, 18)
+    elif kind == "redo":
+        ln(14, 4, 20, 9, 14, 14)
+        ln(20, 9, 7, 9, 3, 12, 3, 18)
+
+
+class App(HistoryMixin, EditorMixin):
+    def __init__(self, root):
+        self.root = root
+        assets = Path(__file__).resolve().parent / "assets"
+        self.logo = tk.PhotoImage(master=root, file=str(assets / "voltverk-32.png"))
+        small_logo = tk.PhotoImage(master=root, file=str(assets / "voltverk-16.png"))
+        root.iconphoto(True, self.logo, small_logo)
+        root.title("Voltverk")
+        root.geometry(
+            f"{min(1420, root.winfo_screenwidth() - 26)}x{min(875, root.winfo_screenheight() - 80)}"
+        )
+        root.minsize(920, 600)
+        root.option_add("*Font", (FONT, 10))
+        root.option_add("*tearOff", False)
+        style = ttk.Style(root)
+        style.theme_use("clam")
+        style.configure(
+            ".",
+            font=(FONT, 10),
+            background=WHITE,
+            foreground=INK,
+            bordercolor=LINE,
+            lightcolor=WHITE,
+            darkcolor=LINE,
+            troughcolor=PAPER,
+        )
+        style.configure("TEntry", fieldbackground=WHITE, padding=4)
+        style.configure("TButton", background=PAPER, padding=(8, 4))
+        style.map("TButton", background=[("active", LIGHT)])
+        style.configure("TCombobox", fieldbackground=WHITE)
+        style.configure("Vertical.TScrollbar", background="#d0dbe0", arrowsize=11, borderwidth=0)
+        style.configure(
+            "Treeview",
+            background=WHITE,
+            fieldbackground=WHITE,
+            foreground=INK,
+            rowheight=max(26, ui_font(root).metrics("linespace") + 6),
+            borderwidth=0,
+        )
+        style.configure(
+            "Treeview.Heading", background=PAPER, foreground=MUTED, font=(FONT, 9, "bold"), relief="flat"
+        )
+        style.map("Treeview", background=[("selected", "#d9eaf0")], foreground=[("selected", INK)])
+        self.project = new_project()
+        self.path = None
+        self.clean = copy.deepcopy(self.project)
+        self.selection = ("node", self.project["nodes"][0]["id"]) if self.project["nodes"] else None
+        self.history, self.future = [], []
+        self.results = []
+        self.checking = False
+        self.tool = "select"
+        self.tool_buttons = {}
+        self.report_rows = {}
+        self.palette_drag = None
+        self.state_text = tk.StringVar(
+            value="Velg et symbol, eller dra en forbindelse mellom to tilkoblingspunkter."
+        )
+        self.status_filter = tk.StringVar(value="Alle resultater")
+        config = Path(os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+        self.preference_file = config / "Voltverk" / "visning.json"
+        try:
+            saved = json.loads(self.preference_file.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, ValueError):
+            saved = {}
+        if not isinstance(saved, dict):
+            saved = {}
+        self.start_sessions(saved)
+        self.show_properties = tk.BooleanVar(root, value=saved.get("egenskapspanel") is True)
+        self.help_bubbles = tk.BooleanVar(root, value=saved.get("felthjelp") is not False)
+        root.option_add("*fieldHelp", "true" if self.help_bubbles.get() else "false")
+        self._menus()
+        self._header()
+        self._workspace()
+        self._bindings()
+        self.init_editor()
+        self.update_all()
+        self._initial_fit = root.after_idle(self.drawing.fit)
+        root.protocol("WM_DELETE_WINDOW", self.close)
+        root.bind("<Destroy>", lambda event: self.end_session() if event.widget is root else None, add="+")
+
+    def _menus(self):
+        menubar = tk.Menu(self.root)
+
+        def menu(label, commands):
+            m = tk.Menu(menubar, tearoff=False)
+            for item in commands:
+                if item is None:
+                    m.add_separator()
+                else:
+                    name, fn, *shortcut = item
+                    m.add_command(label=name, command=fn, accelerator=shortcut[0] if shortcut else "")
+            menubar.add_cascade(label=label, menu=m)
+
+        menu(
+            "Fil",
+            [
+                ("Nytt prosjekt…", self.new, "Ctrl+N"),
+                ("Åpne prosjekt…", self.open, "Ctrl+O"),
+                ("Felles prosjektmappe…", self.shared_catalogue),
+                ("Sett inn nett fra fil…", self.insert_network),
+                ("Importer kursliste fra Excel eller CSV…", self.import_csv),
+                None,
+                ("Lagre", self.save, "Ctrl+S"),
+                ("Lagre som…", lambda: self.save(True)),
+                ("Ny revisjon…", self.revision_new),
+                ("Revisjoner og endringslogg…", self.revision_view),
+                ("Reserver for redigering", self.reserve_current),
+                ("Frigi reservasjon", self.release_current),
+                ("Prosjektnavn…", self.rename_project),
+                None,
+                ("Rapport og utskrift…", self.report, "Ctrl+P"),
+                ("Eksporter tegning til SVG…", self.export_svg),
+                ("Eksporter til Excel…", self.export_excel),
+                ("Gjennomgå agentforslag…", self.review_proposal),
+                None,
+                ("Åpne tegneeksempel", self.example),
+                ("Åpne beregningseksempel…", self.open_example),
+                ("Avslutt", self.close),
+            ],
+        )
+        menu(
+            "Rediger",
+            [
+                ("Åpne kurs…", self.open_circuit, "Enter"),
+                None,
+                ("Angre", self.undo, "Ctrl+Z"),
+                ("Gjør om", self.redo, "Ctrl+Y"),
+                ("Kopier", self.editor_copy, "Ctrl+C"),
+                ("Lim inn", self.editor_paste, "Ctrl+V"),
+                ("Merk alle", self.editor_select_all, "Ctrl+A"),
+                ("Dupliser symbol", self.duplicate, "Ctrl+D"),
+                ("Slett valgt objekt…", self.delete, "Del"),
+            ],
+        )
+        menu("Tegn", [(v, lambda k=k: self.set_tool(k)) for k, v in {**TOOLS, **DRAW_TOOLS}.items()])
+        menu(
+            "Vis",
+            [
+                ("Finn objekt eller kurs…", self.find, "Ctrl+F"),
+                ("Tilpass tegning", lambda: self.drawing.fit(), "F"),
+                ("Zoom inn", lambda: self.drawing.zoom_by(1.2)),
+                ("Zoom ut", lambda: self.drawing.zoom_by(1 / 1.2)),
+            ],
+        )
+        menu(
+            "Kontroll",
+            [
+                ("Beregn og kontroller", self.run_checks, "F5"),
+                ("Tilbake til tegning", self.drawing_mode),
+                ("Kontrollvalg for prosjektet…", self.project_checks),
+                ("Prosjektets beregningsgrunnlag…", self.basis),
+                ("Driftsscenario…", self.scenarios),
+                ("Foranliggende nett…", self.upstream),
+                ("Strøm–tid-diagram…", self.current_chart),
+                ("Vurder tiltak…", self.fix),
+                ("Velg kabel fra tabell…", self.cable_table),
+                ("Eksporter rapport…", self.report),
+                ("Eksporter resultater til CSV…", self.export_csv),
+            ],
+        )
+        menu(
+            "Hjelp",
+            [
+                ("Brukerveiledning", self.guide),
+                ("Faggrunnlag", lambda: webbrowser.open((BASE / "Faggrunnlag.html").as_uri())),
+                ("Importmerknader", self.import_notes),
+                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.5 · PC-utgave\nProsjektformat 2", parent=self.root)),
+            ],
+        )
+        menu(
+            "Bibliotek",
+            [
+                ("Produktbibliotek…", self.library),
+                ("Kabelbibliotek…", self.cable_library),
+                ("Velg vern eller utstyr…", self.equipment),
+            ],
+        )
+        menu(
+            "Integrasjon",
+            [
+                ("Oppsett for lokal MCP-server…", self.agent_config),
+                ("Gjennomgå forslag…", self.review_proposal),
+            ],
+        )
+        view = menubar.nametowidget(menubar.entrycget("Vis", "menu"))
+        view.add_checkbutton(label="Vis egenskapspanelet", variable=self.show_properties, command=self.toggle_properties)
+        view.add_checkbutton(
+            label="Vis hjelpetekst ved musepekeren",
+            variable=self.help_bubbles,
+            command=self.toggle_help,
+        )
+        self.root.config(menu=menubar)
+
+    def _header(self):
+        header = tk.Frame(self.root, bg=DARK, height=49)
+        header.pack(fill="x")
+        header.pack_propagate(False)
+        tk.Label(header, image=self.logo, bg=DARK).pack(side="left", padx=(15, 6))
+        tk.Label(header, text="Voltverk", bg=DARK, fg=WHITE, font=(FONT, 16, "bold")).pack(side="left")
+        tk.Frame(header, bg="#41545d", width=1, height=19).pack(side="left", padx=18)
+        self.document_label = tk.Label(header, bg=DARK, fg="#e2eaee", font=(FONT, 11))
+        self.document_label.configure(anchor="w", justify="left")
+        self.case_button = tk.Button(
+            header,
+            command=self.scenarios,
+            text="Driftsscenario · Grunnstilling",
+            relief="flat",
+            bd=0,
+            fg="#e3edf2",
+            bg=DARK,
+            activebackground="#334a58",
+            activeforeground=WHITE,
+            cursor="hand2",
+            font=(FONT, 10),
+        )
+        self.case_button.pack(side="right", padx=14)
+        self.document_label.pack(side="left", expand=True, fill="x")
+        row = tk.Frame(self.root, bg=WHITE, padx=9, pady=6)
+        row.pack(fill="x")
+
+        def button(key, text, fn, side="left", fill=WHITE):
+            b = tk.Frame(row, bg=fill, cursor="hand2", padx=6, pady=4)
+            b.pack(side=side, padx=2)
+            c = tk.Canvas(b, width=22, height=22, bg=fill, highlightthickness=0)
+            c.pack(side="left")
+            icon(c, key, INK)
+            lab = tk.Label(b, text=text, bg=fill, fg=INK, font=(FONT, 10))
+            lab.pack(side="left", padx=(4, 1))
+            for w in (b, c, lab):
+                w.bind("<Button-1>", lambda e: fn())
+            if key in TOOLS:
+                self.tool_buttons[key] = (b, c, lab)
+
+        def sep():
+            tk.Frame(row, bg=LINE, width=1, height=21).pack(side="left", padx=6)
+
+        button("save", "Lagre", self.save)
+        sep()
+        button("undo", "", self.undo)
+        button("redo", "", self.redo)
+        sep()
+        for key, title in TOOLS.items():
+            button(key, title, lambda k=key: self.set_tool(k))
+        sep()
+        button("fit", "Tilpass", lambda: self.drawing.fit())
+        button("check", "Beregn og kontroller", self.run_checks, side="right", fill=ACCENT)
+        tk.Frame(self.root, height=1, bg=LINE).pack(fill="x")
+
+    def _workspace(self):
+        bottom = tk.Frame(self.root, bg=DARK, padx=12, pady=4)
+        bottom.pack(side="bottom", fill="x")
+        tk.Label(
+            bottom, textvariable=self.state_text, bg=DARK, fg="#e4eef2", anchor="w", font=(FONT, 9)
+        ).pack(side="left", fill="x", expand=True)
+        self.count = tk.Label(bottom, bg=DARK, fg="#c9d6dc", font=(FONT, 9))
+        self.count.pack(side="right")
+        shell = tk.PanedWindow(
+            self.root, orient="horizontal", opaqueresize=False, sashwidth=5, bg=LINE, borderwidth=0
+        )
+        shell.pack(fill="both", expand=True)
+        self.shell = shell
+        font = ui_font(self.root)
+        palette_width = max(185, min(self.root.winfo_screenwidth() // 3,
+                                     max(font.measure(name) for name in DRAW_TOOLS.values()) + 70))
+        left = tk.Frame(shell, bg=WHITE, width=palette_width)
+        shell.add(left, width=palette_width, minsize=145, stretch="never")
+        light_label(left, "Symbolbibliotek", anchor="w").pack(fill="x", padx=12, pady=(15, 5))
+        groups = {
+            "Vanlige": ["source", "board", "breaker", "load", "junction", "junction_box"],
+            "Vern og kobling": ["breaker", "motor_protection", "switch", "contactor", "bus_tie"],
+            "Energiomforming": ["generator", "ups", "inverter", "transformer", "vfd"],
+            "Forbrukere": ["load", "motor", "socket", "lamp"],
+        }
+        pick = tk.StringVar(value="Vanlige")
+        palette = ttk.Combobox(left, textvariable=pick, values=list(groups), state="readonly", width=16)
+        palette.pack(fill="x", padx=9, pady=4)
+        symbols = tk.Frame(left, bg=WHITE)
+        symbols.pack(fill="x")
+
+        def show_palette(e=None):
+            for k in DRAW_TOOLS:
+                self.tool_buttons.pop(k, None)
+            for ch in symbols.winfo_children():
+                ch.destroy()
+            for kind in groups[pick.get()]:
+                title = DRAW_TOOLS[kind]
+                b = tk.Frame(symbols, bg=WHITE, padx=11, pady=5, cursor="hand2")
+                b.pack(fill="x", padx=4)
+                c = tk.Canvas(b, width=24, height=22, bg=WHITE, highlightthickness=0)
+                c.pack(side="left")
+                icon(c, kind, INK)
+                l = light_label(b, title, anchor="w", justify="left", wraplength=palette_width - 68)
+                l.pack(side="left", fill="x", expand=True, padx=(8, 1))
+                wrap_at_width(l, b, allowance=60)
+                self.tool_buttons[kind] = (b, c, l)
+                for w in (b, c, l):
+                    w.bind("<ButtonPress-1>", lambda e, k=kind: self.palette_start(k))
+                    w.bind("<ButtonRelease-1>", lambda e, k=kind: self.palette_end(e, k))
+            self.set_tool_style()
+
+        show_palette()
+        palette.bind("<<ComboboxSelected>>", show_palette)
+        tk.Frame(left, bg=LINE, height=1).pack(fill="x", pady=12)
+        tree_header = tk.Frame(left, bg=WHITE)
+        tree_header.pack(fill="x", padx=9, pady=(0, 5))
+        light_label(tree_header, "Objekter", anchor="w").pack(side="left")
+        ttk.Button(tree_header, text="Finn…", width=6, command=self.find).pack(side="right")
+        self.objects = ttk.Treeview(left, show="tree", selectmode="browse", height=5)
+        self.objects.column("#0", width=140, stretch=True)
+        show_tree_labels(self.objects, self.help_bubbles.get)
+        object_x = ttk.Scrollbar(left, orient="horizontal", command=self.objects.xview)
+        object_x.pack(side="bottom", fill="x")
+        self.objects.configure(xscrollcommand=object_x.set)
+        scrollbar = ttk.Scrollbar(left, orient="vertical", command=self.objects.yview)
+        scrollbar.pack(side="right", fill="y")
+        self.objects.configure(yscrollcommand=scrollbar.set)
+        self.objects.pack(fill="both", expand=True, padx=3, pady=(0, 6))
+        self.objects.bind("<<TreeviewSelect>>", self.object_selected)
+
+        center = tk.PanedWindow(
+            shell, orient="vertical", opaqueresize=False, sashwidth=5, bg=LINE, borderwidth=0
+        )
+        shell.add(center, minsize=365, stretch="always")
+        work = tk.Frame(center, bg=WHITE)
+        center.add(work, minsize=180, stretch="always")
+        tab = tk.Frame(work, bg="#e7edf0", height=38)
+        tab.pack(fill="x")
+        tab.pack_propagate(False)
+        tk.Label(tab, text="   Enlinjeskjema   ", fg=INK, bg=WHITE, font=(FONT, 10, "bold")).pack(
+            side="left", fill="y", pady=(4, 0), padx=(6, 0)
+        )
+        self.open_button = ttk.Button(tab, text="Åpne kurs…", command=self.open_circuit)
+        self.open_button.pack(side="left", padx=8)
+        zoom = tk.Frame(tab, bg="#e7edf0")
+        zoom.pack(side="right", padx=5)
+        self.zoom_text = tk.Label(zoom, text="100 %", bg="#e7edf0", fg=MUTED, font=(FONT, 9))
+        self.zoom_text.pack(side="left", padx=4)
+        for title, factor in [("−", 1 / 1.2), ("+", 1.2)]:
+            tk.Button(
+                zoom,
+                text=title,
+                bg="#e7edf0",
+                fg=INK,
+                relief="flat",
+                width=2,
+                command=lambda f=factor: self.drawing.zoom_by(f),
+            ).pack(side="left")
+        self.drawing = Drawing(work, self.select, self.move, self.add, self.connect, self.note)
+        self.drawing.pack(fill="both", expand=True)
+        self.drawing.bind(
+            "<<DrawingZoom>>", lambda e: self.zoom_text.configure(text=f"{self.drawing.zoom:.0%}")
+        )
+        dock = tk.Frame(center, bg=WHITE)
+        center.add(dock, height=158, minsize=68, stretch="never")
+        bar = tk.Frame(dock, bg=WHITE)
+        bar.pack(fill="x", padx=9, pady=5)
+        light_label(bar, "Kontrollresultater").pack(side="left")
+        filt = ttk.Combobox(
+            bar,
+            state="readonly",
+            textvariable=self.status_filter,
+            values=["Alle resultater", "Avvik", "Mangler grunnlag", "Innenfor", "Beregnet", "Utelatt"],
+            width=16,
+        )
+        ttk.Button(bar, text="Vurder tiltak…", command=self.fix).pack(side="right", padx=(4, 0))
+        filt.pack(side="right")
+        filt.bind("<<ComboboxSelected>>", lambda e: self.fill_results())
+        self.result_list = ttk.Treeview(
+            dock,
+            columns=("status", "obj", "check", "basis", "actual", "limit"),
+            show="headings",
+            selectmode="browse",
+            height=3,
+        )
+        for key, title, width in [
+            ("status", "Status", 122),
+            ("obj", "Objekt", 105),
+            ("check", "Kontroll", 165),
+            ("basis", "Kravgrunnlag", 150),
+            ("actual", "Verdi", 104),
+            ("limit", "Grense", 90),
+        ]:
+            self.result_list.heading(key, text=title, anchor="w")
+            self.result_list.column(key, width=width, minwidth=55, stretch=True)
+        self.result_list.tag_configure("fail", foreground="#aa3225")
+        self.result_list.tag_configure("pending", foreground="#70511d")
+        self.result_list.tag_configure("pass", foreground="#276252")
+        hbar = ttk.Scrollbar(dock, orient="horizontal", command=self.result_list.xview)
+        hbar.pack(side="bottom", fill="x")
+        self.result_list.configure(xscrollcommand=hbar.set)
+        sb = ttk.Scrollbar(dock, orient="vertical", command=self.result_list.yview)
+        sb.pack(side="right", fill="y")
+        self.result_list.configure(yscrollcommand=sb.set)
+        self.result_list.pack(fill="both", expand=True)
+        self.result_list.bind("<<TreeviewSelect>>", self.result_selected)
+        self.result_list.bind("<Double-Button-1>", lambda e: self.fix())
+        self.inspector = Inspector(shell, self.apply, self.note)
+        self.inspector.set_tooltips(self.help_bubbles.get())
+        self.inspector.on_cable_table = self.cable_table
+        self.inspector.on_equipment = self.equipment
+        self.inspector.on_upstream = self.upstream
+        self.property_width = 305
+        if self.show_properties.get():
+            shell.add(self.inspector, width=self.property_width, minsize=255, stretch="never")
+
+    def toggle_properties(self):
+        if self.show_properties.get():
+            self.shell.add(self.inspector, width=self.property_width, minsize=255, stretch="never")
+            self.refresh_inspector()
+        else:
+            if not self.inspector.flush():
+                self.show_properties.set(True)
+                return
+            self.property_width = max(255, self.inspector.winfo_width())
+            self.shell.forget(self.inspector)
+            self.inspector.show(self.project, None, [])
+        self.save_view_preferences()
+
+    def toggle_help(self):
+        enabled = self.help_bubbles.get()
+        self.root.option_add("*fieldHelp", "true" if enabled else "false")
+        self.inspector.set_tooltips(enabled)
+        self.save_view_preferences()
+
+    def save_view_preferences(self):
+        temporary = None
+        try:
+            self.preference_file.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(mode="w", dir=self.preference_file.parent, delete=False, encoding="utf-8") as stream:
+                temporary = Path(stream.name)
+                json.dump({"egenskapspanel": self.show_properties.get(), "felthjelp": self.help_bubbles.get(),
+                           "prosjektmappe": self.catalogue_folder}, stream)
+            temporary.replace(self.preference_file)
+        except OSError:
+            self.note("Visningen er endret for denne økten. Innstillingen kunne ikke lagres.")
+        finally:
+            if temporary is not None and temporary.exists():
+                try:
+                    temporary.unlink()
+                except OSError:
+                    pass
+
+    def refresh_inspector(self):
+        self.open_button.state(["!disabled"] if len(self.selected_items) == 1 else ["disabled"])
+        if self.show_properties.get():
+            self.inspector.show(self.project, self.selection, self.results)
+            if self.is_reader():
+                disable_inputs(self.inspector.body)
+
+    def _bindings(self):
+        for seq, fn in [
+            ("<Control-s>", self.save),
+            ("<Control-o>", self.open),
+            ("<Control-n>", self.new),
+            ("<Control-f>", self.find),
+            ("<F5>", self.run_checks),
+            ("<Control-p>", self.report),
+        ]:
+            self.root.bind(seq, lambda e, f=fn: (f(), "break")[1])
+        shortcuts = {
+            "<Control-z>": self.undo,
+            "<Control-y>": self.redo,
+            "<Control-d>": self.duplicate,
+            "<Delete>": self.delete,
+            "<Escape>": lambda: self.set_tool("select"),
+            "v": lambda: self.set_tool("select"),
+            "c": lambda: self.set_tool("connect"),
+            "f": lambda: self.drawing.fit(),
+        }
+        for seq, fn in shortcuts.items():
+
+            def run(e, f=fn):
+                if e.widget.winfo_class() not in (
+                    "Entry",
+                    "TEntry",
+                    "Text",
+                    "TCombobox",
+                    "Spinbox",
+                    "TSpinbox",
+                ):
+                    f()
+                    return "break"
+
+            self.root.bind(seq, run)
+
+    def note(self, text):
+        self.state_text.set(text)
+
+    def record(self):
+        if self.is_reader():
+            self.note("Lesetilgang. Velg Fil → Reserver for redigering for å endre prosjektet.")
+            return False
+        self.history.append((copy.deepcopy(self.project), tuple(self.selected_items)))
+        del self.history[:-70]
+        self.future.clear()
+
+    def item(self, selection=None):
+        selected = selection or self.selection
+        if not selected or selected[0] not in ("node", "edge"):
+            return None
+        collection = self.project["nodes" if selected[0] == "node" else "edges"]
+        return next((obj for obj in collection if obj["id"] == selected[1]), None)
+
+    def update_all(self):
+        self.refresh_editor()
+        self.results = self.calculate() if self.checking else []
+        self.drawing.set_checks(self.results)
+        self.fill_results()
+        self.refresh_inspector()
+        self.set_tool_style()
+        self.update_title()
+
+    def update_title(self):
+        dirty = self.project != self.clean
+        name = self.project["name"] + (" *" if dirty else "")
+        if self.is_reader():
+            name += " · Lesetilgang"
+        if self.session and self.session.history["revisions"]:
+            name += " · Rev. " + self.session.history["revisions"][-1]["label"]
+        self.root.title(name + " — Voltverk")
+        self.case_button.configure(
+            text="Driftsscenario · " + (self.project["settings"].get("scenario") or "Grunnstilling")
+        )
+        self.document_label.configure(text=name)
+        self.count.configure(
+            text=f"{len(self.project['nodes'])} symboler   ·   {len(self.project['edges'])} forbindelser"
+        )
+
+    def sync_selection(self):
+        return self.editor_sync_tree()
+
+    def object_selected(self, event):
+        return self.editor_tree_selected(event)
+
+    def fill_results(self):
+        self.result_list.delete(*self.result_list.get_children())
+        self.report_rows = {}
+        if not self.checking:
+            self.result_list.insert("", "end", values=("Klar til tegning", "", "Kjør beregning med F5"))
+            return
+        lookup = {
+            (scope, obj["id"]): obj
+            for scope, collection in (("node", "nodes"), ("edge", "edges"))
+            for obj in self.project[collection]
+        }
+        for r in self.results:
+            status = STATUS[r["status"]]
+            if self.status_filter.get() not in ("Alle resultater", status):
+                continue
+            item = lookup.get((r["scope"], r["id"]))
+            name = (item.get("data", {}).get("tag") or item.get("name") or item["id"]) if item else "Prosjekt"
+            row = self.result_list.insert(
+                "",
+                "end",
+                values=(
+                    status,
+                    name,
+                    r["title"],
+                    requirement(r),
+                    quantity(r, "actual"),
+                    quantity(r, "limit"),
+                ),
+                tags=(r["status"],),
+            )
+            self.report_rows[row] = r
+
+    def result_selected(self, event):
+        ids = self.result_list.selection()
+        if ids and ids[0] in self.report_rows:
+            r = self.report_rows[ids[0]]
+            if r["scope"] in ("node", "edge"):
+                selection = (r["scope"], r["id"])
+                if not self.select(selection):
+                    return
+                self.drawing.reveal(selection, focus=True)
+            self.note(r["detail"])
+
+    def select(self, selection):
+        return self.editor_select(selection)
+
+    def find(self):
+        if not self.inspector.flush():
+            return
+        selection = find_object(self.root, self.project)
+        if selection and self.select(selection):
+            self.drawing.reveal(selection, focus=True)
+
+    def apply(self, selection, name, data):
+        obj = self.item(selection)
+        if obj is None:
+            return False
+        if data == obj["data"] and name == obj.get("name", ""):
+            return True
+        from protection_picker import invalidate_replaced_time_bindings
+
+        if self.record() is False:
+            return False
+        invalidate_replaced_time_bindings(self.project, obj, data)
+        obj["data"] = data
+        if name or "name" in obj:
+            obj["name"] = name
+        self.update_all()
+        return True
+
+    def set_tool_style(self):
+        for k, widgets in self.tool_buttons.items():
+            for w in widgets:
+                w.configure(bg=LIGHT if self.tool == k else WHITE)
+
+    def set_tool(self, tool):
+        if not self.inspector.flush():
+            return
+        if self.is_reader() and tool not in ("select", "pan"):
+            self.note("Reserver anlegget fra Fil-menyen for å tegne.")
+            return
+        self.tool = tool
+        self.drawing.set_tool(tool)
+        self.set_tool_style()
+        tips = {
+            "select": "Dobbeltklikk for å åpne kursen. Dra et symbol for å flytte det.",
+            "connect": "Velg oppstrøms symbol, deretter nedstrøms symbol.",
+            "pan": "Dra på tegneflaten for å panorere.",
+        }
+        self.note(tips.get(tool, "Klikk i tegningen for å plassere symbolet."))
+
+    def palette_start(self, kind):
+        if self.is_reader():
+            self.note("Anlegget er åpnet med lesetilgang.")
+            return
+        self.palette_drag = kind
+        self.set_tool(kind)
+
+    def palette_end(self, e, kind):
+        if self.palette_drag == kind:
+            w = self.root.winfo_containing(e.x_root, e.y_root)
+            if w == self.drawing:
+                self.drawing.add_at_screen(kind, e.x_root, e.y_root)
+        self.palette_drag = None
+
+    def add(self, kind, x, y):
+        if kind not in DRAW_TOOLS or not self.inspector.flush():
+            return
+        names = {n["name"] for n in self.project["nodes"]}
+        stored_kind = "source" if kind == "generator" else kind
+        title = DRAW_TOOLS[kind]
+        prefix = PREFIX[stored_kind]
+        data = {"source_type": "generator"} if kind == "generator" else {}
+        i = 1
+        while f"{prefix}{i} · {title}" in names:
+            i += 1
+        node = dict(
+            id=identity(stored_kind), kind=stored_kind, name=f"{prefix}{i} · {title}", x=x, y=y, data=data
+        )
+        if self.record() is False:
+            return False
+        self.project["nodes"].append(node)
+        self.selection = ("node", node["id"])
+        self.tool = "select"
+        self.drawing.set_tool("select")
+        self.update_all()
+        self.note("Symbol plassert. Trekk en forbindelse, eller legg inn egenskaper når du er klar.")
+
+    def connect(self, source, target):
+        if not self.inspector.flush():
+            return
+        if source == target:
+            self.note("Velg to forskjellige symboler.")
+            return
+        if not all(self.item(("node", k)) for k in (source, target)):
+            return
+        kind = (
+            "wire"
+            if self.item(("node", source))["kind"] == "board"
+            and self.item(("node", target))["kind"] == "breaker"
+            else "cable"
+        )
+        used = {item.get("name") for item in self.project["edges"]}
+        prefix = "W" if kind == "cable" else "F"
+        i = 1
+        while prefix + str(i) in used:
+            i += 1
+        e = dict(
+            id=identity("e"), name=prefix + str(i), source=source, target=target, data={"kind": kind}
+        )
+        if self.record() is False:
+            return False
+        self.project["edges"].append(e)
+        self.selection = ("edge", e["id"])
+        self.update_all()
+        self.note("Forbindelse opprettet. Kabeldata kan fylles inn senere.")
+
+    def move(self, node_id, x, y):
+        if not self.inspector.flush():
+            return
+        n = self.item(("node", node_id))
+        if n is None or (n["x"], n["y"]) == (x, y):
+            return
+        if self.record() is False:
+            return False
+        n.update(x=x, y=y)
+        self.update_all()
+
+    def duplicate(self):
+        return self.editor_duplicate()
+
+    def delete(self):
+        return self.editor_delete()
+
+    def undo(self):
+        self.restore(self.history, self.future)
+
+    def redo(self):
+        self.restore(self.future, self.history)
+
+    def restore(self, source, dest):
+        if self.is_reader() or not self.inspector.flush() or not source:
+            return
+        dest.append((self.project, tuple(self.selected_items)))
+        self.project, group = source.pop()
+        self.selected_items = list(group)
+        self.selection = self._primary_at_refresh = group[-1] if group else None
+        self.update_all()
+
+    def can_leave(self):
+        if not self.inspector.flush():
+            return False
+        if self.project == self.clean:
+            return True
+        answer = messagebox.askyesnocancel(
+            "Lagre endringer?", f"Lagre endringene i «{self.project['name']}»?", parent=self.root
+        )
+        return self.save() if answer else answer is False
+
+    def switch(self, p, path=None, session=None):
+        self.attach_session(session)
+        self.project = p
+        self.selection = None
+        self.path = path
+        self.clean = copy.deepcopy(p)
+        self.history.clear()
+        self.future.clear()
+        self.checking = False
+        self.tool = "select"
+        self.drawing.set_tool("select")
+        self.update_all()
+        self.drawing.fit()
+        if self.is_reader():
+            owner = " · " + self.session.owner if self.session.owner else ""
+            self.note("Lesetilgang" + owner + ". Tegningen følger siste lagrede endringer.")
+        else:
+            self.note("Prosjektet er åpnet. Plasser eller koble symbolene på tegningen.")
+
+    def open_example(self):
+        path = filedialog.askopenfilename(parent=self.root, initialdir=BASE / "examples", filetypes=FILES)
+        if path and self.can_leave():
+            try:
+                self.switch(load_project(path))
+            except (ValueError, OSError) as exc:
+                self.error(exc)
+
+    def example(self):
+        if self.can_leave():
+            self.switch(example_project())
+
+    def new(self):
+        if not self.can_leave():
+            return
+        name = simpledialog.askstring(
+            "Nytt prosjekt", "Prosjektnavn", initialvalue="Ny installasjon", parent=self.root
+        )
+        if name and name.strip():
+            p = new_project()
+            p["name"] = name.strip()
+            self.switch(p)
+
+    def rename_project(self):
+        if not self.inspector.flush():
+            return
+        name = simpledialog.askstring(
+            "Prosjektnavn", "Navn", initialvalue=self.project["name"], parent=self.root
+        )
+        if name and name.strip() and name.strip() != self.project["name"]:
+            if self.record() is False:
+                return False
+            self.project["name"] = name.strip()
+            self.update_all()
+
+    def open(self, path=None, *, reading=False):
+        if not self.can_leave():
+            return
+        f = path or filedialog.askopenfilename(filetypes=FILES, parent=self.root)
+        if not f:
+            return
+        candidate = None
+        try:
+            selected_path = Path(f).resolve()
+            if self.session and self.session.path == selected_path:
+                candidate = self.session
+                candidate.reload()
+                if reading:
+                    candidate.close()
+                elif not candidate.writable:
+                    candidate.reserve()
+                    candidate.reload()
+            else:
+                candidate = ProjectSession.open(selected_path, reading=reading)
+            p = copy.deepcopy(candidate.model)
+            legacy = "legacy_original" in p and json.loads(selected_path.read_text(encoding="utf-8-sig")).get("version") == 1
+            if legacy:
+                candidate.close()
+                self.switch(p)
+                self.import_notes()
+            else:
+                self.switch(p, selected_path, candidate)
+        except (ValueError, OSError, KeyError, TypeError) as err:
+            if candidate and candidate is not self.session:
+                candidate.close()
+            self.error(err)
+
+    def insert_network(self):
+        if not self.inspector.flush():
+            return
+        f = filedialog.askopenfilename(
+            title="Sett inn nett fra prosjekt", filetypes=FILES, parent=self.root
+        )
+        if not f:
+            return
+        try:
+            other = load_project(Path(f))
+            self.append_network(other, Path(f).name)
+        except (ValueError, OSError, KeyError, TypeError) as err:
+            self.error(err)
+
+    def import_csv(self):
+        if not self.inspector.flush():
+            return
+        from table_import import import_table
+
+        other = import_table(self.root)
+        if other:
+            self.append_network(other, other["name"])
+
+    def append_network(self, other, source_name):
+        if not other["nodes"]:
+            self.note("Prosjektet inneholder ingen symboler.")
+            return
+        notes = other.get("settings", {}).get("import_notes", [])
+        if other.get("settings", {}).get("disabled_checks") != self.project.get("settings", {}).get(
+            "disabled_checks"
+        ):
+            notes = [*notes, "Kontrollene følger målprosjektets globale valg etter innsetting."]
+        left = max((n["x"] for n in self.project["nodes"]), default=0) + 270
+        dx = left - min(n["x"] for n in other["nodes"]) if self.project["nodes"] else 0
+        ids = {n["id"]: identity(n["kind"]) for n in other["nodes"]}
+        nodes = [{**n, "id": ids[n["id"]], "x": n["x"] + dx} for n in other["nodes"]]
+        edges = [
+            {**e, "id": identity("e"), "source": ids[e["source"]], "target": ids[e["target"]]}
+            for e in other["edges"]
+        ]
+        from engineering import state_of, SWITCHES
+
+        ocfg = other["settings"]
+        source_nodes = {n["id"]: n for n in other["nodes"]}
+        old_ids = {new: old for old, new in ids.items()}
+        for obj in nodes + edges:
+            obj["data"] = copy.deepcopy(obj["data"])
+            if "inactive_load_data" in obj:
+                obj["inactive_load_data"] = copy.deepcopy(obj["inactive_load_data"])
+            remap_node_references(obj, ids, keep_external=True)
+        for n in nodes:
+            if n["kind"] in SWITCHES:
+                n["data"]["state"] = state_of(other, source_nodes[old_ids[n["id"]]])
+        if self.record() is False:
+            return False
+        target_cfg = self.project["settings"]
+        incoming = {e["target"] for e in other["edges"]}
+        for uid in ids:
+            b = {
+                **(
+                    ocfg.get("defaults", {})
+                    if uid not in incoming or source_nodes[uid]["kind"] == "source"
+                    else {}
+                ),
+                **ocfg.get("branches", {}).get(uid, {}),
+            }
+            if b:
+                target_cfg.setdefault("branches", {})[ids[uid]] = copy.deepcopy(b)
+        for case, states in ocfg.get("scenarios", {}).items():
+            target_cfg.setdefault("scenarios", {}).setdefault(case, {}).update(
+                {ids[uid]: state for uid, state in states.items() if uid in ids}
+            )
+        self.project["nodes"].extend(nodes)
+        self.project["edges"].extend(edges)
+        library = self.project["settings"].setdefault("cable_table", [])
+        for row in other.get("settings", {}).get("cable_table", []):
+            if row not in library:
+                library.append(row)
+        if notes:
+            self.project["settings"].setdefault("import_notes", []).extend(notes)
+        if "legacy_original" in other:
+            self.project.setdefault("inserted_legacy_originals", []).append(other["legacy_original"])
+        self.selection = ("node", nodes[0]["id"])
+        self.update_all()
+        self.drawing.fit()
+        self.note(f"{len(nodes)} symboler satt inn fra {source_name}.")
+        if notes:
+            self.import_notes()
+
+    def save(self, as_new=False, *, revision=None, initialdir=None):
+        if not self.inspector.flush():
+            return False
+        path = self.path
+        if as_new or not path:
+            path = filedialog.asksaveasfilename(
+                defaultextension=".voltverk",
+                initialfile=self.project["name"] + ".voltverk",
+                initialdir=initialdir,
+                filetypes=FILES,
+                parent=self.root,
+            )
+        if not path:
+            return False
+        candidate = None
+        try:
+            path = Path(path).resolve()
+            if self.session and self.session.path == path:
+                candidate = self.session
+                fork = None
+            else:
+                candidate = ProjectSession.open(path, create=True)
+                fork = self.session
+            if not candidate.writable:
+                raise ReservationError("Filen er reservert eller skrivebeskyttet. "
+                                       "Velg Fil → Lagre som og oppgi et nytt filnavn.")
+            candidate.save(self.project, revision=revision, fork=fork)
+            self.attach_session(candidate)
+            self.path = path
+            self.clean = copy.deepcopy(self.project)
+            self.update_title()
+            self.note("Lagret i " + str(path) if revision is None else "Lagret som revisjon " + revision)
+            return True
+        except (ValueError, OSError) as err:
+            if candidate and candidate is not self.session:
+                candidate.close()
+            self.error(err)
+            return False
+
+    def run_checks(self):
+        if not self.inspector.flush():
+            return False
+        self.checking = True
+        self.update_all()
+        fail = sum(r["status"] == "fail" for r in self.results)
+        pending = sum(r["status"] == "pending" for r in self.results)
+        self.note(
+            f"{len(self.results)} kontroller · {fail} avvik · {pending} mangler grunnlag. Velg en rad for detaljer."
+        )
+        return True
+
+    def calculate(self):
+        return evaluate(self.project)
+
+    def project_checks(self):
+        if not self.inspector.flush():
+            return
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Kontrollvalg for prosjektet")
+        dialog.transient(self.root)
+        frame = ttk.Frame(dialog, padding=18)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Aktive kontroller", font=(FONT, 13, "bold")).pack(anchor="w")
+        ttk.Label(
+            frame,
+            text="Valgene gjelder hele prosjektet. Åpne en kurs for å se krav og referanser for objektet.",
+            wraplength=360,
+        ).pack(anchor="w", pady=(3, 10))
+        disabled = self.project["settings"].get("disabled_checks", [])
+        choices = {}
+        for key, label in CRITERIA.items():
+            choices[key] = tk.BooleanVar(value=key not in disabled)
+            ttk.Checkbutton(frame, text=label, variable=choices[key]).pack(anchor="w")
+
+        def confirm():
+            selected = [k for k, v in choices.items() if not v.get()]
+            if selected != disabled:
+                if self.record() is False:
+                    return False
+                self.project["settings"]["disabled_checks"] = selected
+                self.update_all()
+            dialog.destroy()
+
+        bar = ttk.Frame(frame)
+        bar.pack(anchor="e", pady=(12, 0))
+        ttk.Button(bar, text="Avbryt", command=dialog.destroy).pack(side="left")
+        ttk.Button(bar, text="Bruk", command=confirm).pack(side="left", padx=5)
+        dialog.grab_set()
+        dialog.bind("<Escape>", lambda e: dialog.destroy())
+
+    def drawing_mode(self):
+        if not self.inspector.flush():
+            return
+        self.checking = False
+        self.update_all()
+        self.note("Tegnemodus. Kjør beregning med F5 når du ønsker det.")
+
+    def cable_table(self):
+        if not self.inspector.flush():
+            return
+        if not self.selection or self.selection[0] != "edge" or self.item()["data"].get("kind") == "wire":
+            self.note("Velg en kabelforbindelse på arket først.")
+            return
+        from cable_table import choose_cable
+
+        chosen = choose_cable(self.root, self.project, self.item())
+        if chosen:
+            rows, data = chosen
+            if self.record() is False:
+                return False
+            self.project["settings"]["cable_table"] = rows
+            self.item()["data"] = data
+            self.update_all()
+            self.note("Kabeldata og tabellgrunnlag er lagret på forbindelsen.")
+
+    def export_svg(self):
+        if not self.inspector.flush():
+            return
+        path = filedialog.asksaveasfilename(
+            defaultextension=".svg", filetypes=[("Vektortegning", "*.svg")], parent=self.root
+        )
+        if path:
+            from report import schematic
+
+            try:
+                Path(path).write_text(schematic(self.project), encoding="utf-8")
+                self.note("Vektortegning lagret i " + str(path))
+            except OSError as err:
+                self.error(err)
+
+    def export_excel(self):
+        if not self.run_checks():
+            return
+        path = filedialog.asksaveasfilename(parent=self.root, defaultextension=".xlsx",
+                                            filetypes=[("Excel-arbeidsbok", "*.xlsx")])
+        if path:
+            from spreadsheet import project_workbook
+            try:
+                project_workbook(path, self.project, self.results, STATUS)
+                self.note("Excel-arbeidsbok lagret i " + str(path))
+            except (OSError, ValueError) as err:
+                self.error(err)
+
+    def export_csv(self):
+        if not self.run_checks():
+            return
+        path = filedialog.asksaveasfilename(
+            defaultextension=".csv", filetypes=[("CSV", "*.csv")], parent=self.root
+        )
+        if path:
+            try:
+                with open(path, "w", newline="", encoding="utf-8-sig") as f:
+                    w = csv.writer(f, delimiter=";")
+                    w.writerow(
+                        [
+                            "Objekt-ID",
+                            "Navn",
+                            "Kontroll",
+                            "Status",
+                            "Detaljer",
+                            "Grunnlag",
+                            "Verdi",
+                            "Grense",
+                        ]
+                    )
+                    for r in self.results:
+                        obj = self.item((r["scope"], r["id"])) or {}
+                        vals = [
+                            r["id"],
+                            obj.get("name", ""),
+                            r["title"],
+                            STATUS[r["status"]],
+                            r["detail"],
+                            requirement(r),
+                            quantity(r, "actual"),
+                            quantity(r, "limit"),
+                        ]
+                        w.writerow(
+                            [
+                                "'" + s if str(s).lstrip().startswith(("=", "+", "-", "@")) else s
+                                for s in vals
+                            ]
+                        )
+                self.note("CSV lagret i " + str(path))
+            except OSError as err:
+                self.error(err)
+
+    def report(self):
+        from report_print import report_dialog
+
+        report_dialog(self)
+
+    def library(self):
+        from equipment_library import manage_equipment
+
+        manage_equipment(self.root)
+
+    def cable_library(self):
+        from cable_table import manage_cables
+
+        manage_cables(self.root)
+
+    def open_circuit(self):
+        if len(self.selected_items) != 1:
+            self.note("Velg ett symbol eller én forbindelse for å åpne kursen.")
+            return
+        if not self.inspector.flush():
+            return
+        from circuit_editor import edit_circuit
+        from project import validate_project
+
+        updated = edit_circuit(self.root, self.project, self.selection, read_only=True) if self.is_reader() else edit_circuit(self.root, self.project, self.selection)
+        if updated is None or updated == self.project:
+            return
+        try:
+            validate_project(updated)
+        except ValueError as error:
+            self.error(error)
+            return
+        if self.record() is False:
+            return False
+        self.project = updated
+        self.update_all()
+        self.note("Kursdata oppdatert. Angre gjenoppretter hele endringen.")
+
+    def current_chart(self):
+        if len(self.selected_items) != 1:
+            self.note("Velg ett vern eller én tilkoblet kurs for å åpne strøm–tid-diagrammet.")
+            return
+        if not self.inspector.flush():
+            return
+        import sqlite3
+        from equipment_library import Library, supplied_profiles
+        from time_current import open_circuit_chart
+
+        try:
+            profiles = Library().all()
+        except (OSError, sqlite3.Error):
+            profiles = supplied_profiles()
+        return open_circuit_chart(self.root, self.project, self.selection, profiles, self.results or None)
+
+    def equipment(self):
+        if not self.inspector.flush():
+            return
+        obj = self.item()
+        if not obj or self.selection[0] != "node":
+            self.library()
+            return
+        from equipment_library import choose_equipment, apply_equipment
+
+        current = next(
+            (
+                r.get("current_a")
+                for r in self.results
+                if r["scope"] == "node" and r["id"] == obj["id"] and r.get("current_a") is not None
+            ),
+            None,
+        )
+        chosen = choose_equipment(self.root, kind=obj["kind"], initial=obj, load_a=current,
+                                  project=self.project)
+        if chosen:
+            data = apply_equipment(obj, chosen)
+            self.apply(self.selection, obj["name"], data)
+
+    def upstream(self):
+        if not self.inspector.flush():
+            return
+        from circuit_editor import edit_circuit
+
+        if not self.project["nodes"]:
+            if self.is_reader():
+                self.note("Tegningen har ingen mating. Reserver prosjektet for å legge til en.")
+                return
+            draft = copy.deepcopy(self.project)
+            obj = dict(id=identity("source"), kind="source", name="Foranliggende nett",
+                       x=0, y=0, data={})
+            draft["nodes"].append(obj)
+            updated = edit_circuit(self.root, draft, ("node", obj["id"]))
+            if updated is not None:
+                if self.record() is False:
+                    return False
+                self.project = updated
+                self.selection = ("node", obj["id"])
+                self.selected_items = [self.selection]
+                self.update_all()
+                self.drawing.fit()
+            return
+        incoming = {e["target"] for e in active_edges(self.project)}
+        roots = [n for n in self.project["nodes"]
+                 if n["kind"] == "source" or (n["kind"] == "board" and n["id"] not in incoming)]
+        if not roots:
+            self.note("Legg til en mating eller en rottavle for å angi foranliggende nett.")
+            return
+        obj = self.item()
+        if obj not in roots:
+            if len(roots) == 1:
+                obj = roots[0]
+            else:
+                choice = find_object(self.root, self.project, roots=roots)
+                if not choice:
+                    return
+                obj = self.item(choice)
+        key = ("node", obj["id"])
+        self.select(key)
+        self.open_circuit()
+        self.drawing.reveal(key, focus=True)
+
+    def basis(self):
+        from project_options import edit_basis
+
+        edit_basis(self)
+
+    def scenarios(self):
+        from project_options import edit_scenarios
+
+        edit_scenarios(self)
+
+    def fix(self):
+        from remedies import review_result
+
+        review_result(self)
+
+    def agent_config(self):
+        if not self.save():
+            return
+        runtime = BASE.parent / "runtime" / "python.exe"
+        config = {
+            "mcpServers": {
+                "voltverk": {
+                    "command": str(runtime if runtime.exists() else Path(sys.executable)),
+                    "args": [
+                        "-I",
+                        "-B",
+                        str(BASE / "mcp_server.py"),
+                        "--project",
+                        str(self.path.resolve()),
+                        "--proposal",
+                        str(self.path.with_suffix(".voltforslag").resolve()),
+                    ],
+                }
+            }
+        }
+        pretty = json.dumps(config, indent=2, ensure_ascii=False)
+        self.text_window(
+            "Lokal MCP-tilkobling",
+            "Kopier dette oppsettet til en MCP-klient. Klienten starter prosessen med standard inn/ut. Prosjektfilen leses ved oppstart. Endringer kommer som en separat forslagsfil som kan åpnes fra Fil-menyen. Start tilkoblingen på nytt for å lese en nyere revisjon.\n\n"
+            + pretty,
+        )
+
+    def review_proposal(self):
+        if not self.inspector.flush():
+            return
+        from mcp_server import read_proposal
+
+        path = filedialog.askopenfilename(parent=self.root, filetypes=[("Agentforslag", "*.voltforslag")])
+        if not path:
+            return
+        try:
+            obj = read_proposal(Path(path), self.project)
+        except (ValueError, OSError, KeyError, TypeError) as exc:
+            self.error(exc)
+            return
+        preview_changes(self, obj)
+
+    def guide(self):
+        self.text_window("Brukerveiledning", (BASE / "Brukerveiledning.md").read_text(encoding="utf-8"))
+
+    def import_notes(self):
+        self.text_window(
+            "Importmerknader",
+            "\n\n".join(self.project.get("settings", {}).get("import_notes", []))
+            or "Prosjektet har ingen registrerte importmerknader.",
+        )
+
+    def text_window(self, title, text):
+        win = tk.Toplevel(self.root)
+        win.title(title)
+        win.geometry("760x590")
+        box = tk.Text(win, wrap="word", padx=22, pady=18, font=(FONT, 11), spacing3=4, relief="flat")
+        sb = ttk.Scrollbar(win, command=box.yview)
+        sb.pack(side="right", fill="y")
+        box.configure(yscrollcommand=sb.set)
+        box.pack(fill="both", expand=True)
+        import re
+
+        box.tag_configure("h1", font=(FONT, 17, "bold"), spacing1=8, spacing3=6)
+        box.tag_configure("h2", font=(FONT, 13, "bold"), spacing1=8, spacing3=4)
+        box.tag_configure("bold", font=(FONT, 11, "bold"))
+        for line in text.splitlines():
+            if line.startswith("#"):
+                tag = "h1" if line.startswith("# ") else "h2"
+                box.insert("end", line.lstrip("# ") + "\n", tag)
+            else:
+                for part in re.split(r"(\*\*.*?\*\*|\[[^\]]+\]\([^)]+\))", line):
+                    if part.startswith("**") and part.endswith("**"):
+                        box.insert("end", part[2:-2], "bold")
+                    elif part.startswith("[") and "](" in part and part.endswith(")"):
+                        caption, url = part[1:-1].split("](", 1)
+                        tag = "link" + str(box.index("end"))
+                        box.tag_configure(tag, foreground="#216780", underline=True)
+                        target = (
+                            (BASE / "Faggrunnlag.html").as_uri() if url == "Faggrunnlag.html" else url
+                        )
+                        if target.startswith("https://") or url == "Faggrunnlag.html":
+                            box.tag_bind(tag, "<Button-1>", lambda e, u=target: webbrowser.open(u))
+                        box.insert("end", caption, tag)
+                    else:
+                        box.insert("end", part)
+                box.insert("end", "\n")
+        box.configure(state="disabled")
+
+    def error(self, err):
+        messagebox.showerror("Voltverk", str(err), parent=self.root)
+
+    def close(self):
+        if self.can_leave():
+            self.root.after_cancel(self._initial_fit)
+            self.root.destroy()
+
+
+def preview_changes(app, proposal):
+    win = tk.Toplevel(app.root)
+    win.title("Gjennomgå agentforslag")
+    win.transient(app.root)
+    model = proposal["project"]
+    lines = [proposal["summary"], ""]
+    for col in ("nodes", "edges"):
+        old = {x["id"]: x for x in app.project[col]}
+        new = {x["id"]: x for x in model[col]}
+        for uid in sorted(set(old) | set(new)):
+            if uid not in old:
+                lines.append("Tilføyd " + uid + "  " + str(new[uid]))
+            elif uid not in new:
+                lines.append("Fjernet " + uid + "  " + str(old[uid].get("name", "")))
+            elif old[uid] != new[uid]:
+                lines.append("Endret " + uid + "\nFra: " + str(old[uid]) + "\nTil: " + str(new[uid]))
+    for key in (set(app.project) | set(model)) - {"nodes", "edges"}:
+        if app.project.get(key) != model.get(key):
+            lines.append(f"{key}: {app.project.get(key)} → {model.get(key)}")
+    box = tk.Text(win, width=85, height=21, wrap="word", padx=12, pady=12)
+    box.pack(fill="both", expand=True)
+    box.insert("end", "\n".join(lines))
+    box.configure(state="disabled")
+    bar = ttk.Frame(win, padding=8)
+    bar.pack(fill="x")
+    ttk.Button(bar, text="Avvis", command=win.destroy).pack(side="right")
+
+    def apply():
+        if app.record() is False:
+            return False
+        app.project = model
+        app.selection = None
+        app.selected_items = []
+        app.checking = True
+        app.update_all()
+        app.drawing.fit()
+        win.destroy()
+        app.note("Forslag tatt inn i arbeidskopien. Velg Lagre for å skrive prosjektfilen.")
+
+    ttk.Button(bar, text="Bruk i tegningen", command=apply).pack(side="right", padx=5)
+    win.grab_set()
+
+
+if __name__ == "__main__":
+    if sys.platform == "win32":
+        from ctypes import windll
+
+        windll.user32.SetProcessDPIAware()
+    root = tk.Tk()
+    app = App(root)
+    if len(sys.argv) > 1:
+        root.after(180, lambda: app.open(sys.argv[1]))
+    root.mainloop()
