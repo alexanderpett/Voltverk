@@ -89,6 +89,10 @@ def fields_for_curve(data):
         "icu_frequencies_hz",
         "icn_voltage",
         "icn_standard",
+        "icn_ka",
+        "icn1_ka",
+        "icn1_voltage",
+        "icn1_ref",
         "icu_standard",
         "icu_ref",
     )

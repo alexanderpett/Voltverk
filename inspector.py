@@ -123,6 +123,7 @@ PHASE = Field(
         ("L2-N", "L2–N"),
         ("L3-N", "L3–N"),
         ("LN", "L–N · fase uavklart"),
+        ("LL", "L–L · fasepar uavklart"),
     ),
 )
 NEUTRAL = (
@@ -205,7 +206,14 @@ DC_TRIP = (
     Field("trip_a", "Garantert utløsestrøm (A)", positive=True),
     Field("trip_s", "Maks. total brytetid (s)", positive=True),
     Field("trip_ref", "DC-kurve · dokumentreferanse"),
+    Field("dc_trip_max_a", "Øvre strøm for dokumentert brytetid (A)", positive=True),
+    Field("dc_trip_voltage", "DC-spenning for oppgitt brytetid (V)", positive=True),
+    Field("dc_connection_ref", "Dokumentasjon av polkobling, polaritet og L/R"),
 )
+DC_RETURN = Field("dc_return_path", "Utførelse av returleder", choices=(
+    ("", "Ikke bekreftet"), ("equal", "Lik lengde, materiale og tverrsnitt som turleder"),
+    ("other", "Annen returvei"),
+))
 TIME = (
     Field("time", "Dokumentert total brytetid (s)", positive=True),
     Field("time_ref", "Brytetid · dokumentreferanse"),
@@ -242,6 +250,17 @@ TIME = (
         ),
     ),
     Field("time_source_ref", "Vedvarende feilstrøm i driftsbildet · referanse"),
+)
+ENDPOINT_TIME = (
+    Field("endpoint_time_limit", "Tillatt brytetid ved kortslutning (s)", positive=True),
+    Field("endpoint_time_ref", "Kravgrunnlag · dokument, utgave og punkt"),
+    Field("endpoint_time_override", "Prosjektets avvikende tidsgrense (s)", positive=True),
+    Field("endpoint_time_reason", "Begrunnelse for avvikende grense"),
+)
+PHASE_WITHSTAND = (
+    Field("adiabatic_k", "Faselederens materialfaktor k (A√s/mm²)", positive=True),
+    Field("let_through_i2t", "Største gjennomslupne I²t (A²s)", positive=True),
+    Field("adiabatic_ref", "Feil- og temperaturgrunnlag · referanse"),
 )
 BOUND = (
     Field("bound_device_id", "ID for installert vern"),
@@ -402,6 +421,7 @@ BASIS = (
     *DROP[:2],
     TIME[2],
     TIME[3],
+    *ENDPOINT_TIME,
 )
 SWITCHED = {"source", "breaker", "motor_protection", "bus_tie", "switch", "contactor"}
 CONVERTS = {"ups", "transformer", "vfd", "inverter"}
@@ -419,6 +439,7 @@ CRITERIA = {
     "protection": "Koordinering av leder og vern",
     "drop": "Spenningsfall",
     "time": "Utkoblingstid",
+    "endpoint_protection": "Kortslutning ved kursenden",
     "fault": "DC-feilstrøm",
     "ac_fault": "Trefaset kortslutning",
 }
@@ -447,7 +468,7 @@ OBJECT_CHECKS.update(
     motor=("load", "ex_te"),
     socket=("load", "extension"),
     lamp=("load",),
-    edge=(*OBJECT_CHECKS["edge"], "i2", "adiabatic", "loop_fault", "pe_adiabatic"),
+    edge=(*OBJECT_CHECKS["edge"], "endpoint_protection", "i2", "adiabatic", "loop_fault", "pe_adiabatic"),
 )
 STATUS = {
     "calculated": ("Beregnet", "#245775"),
@@ -1011,7 +1032,8 @@ class Inspector(ttk.Frame):
         if kind == "edge":
             if data.get("kind", "cable") == "cable":
                 self._cable_selection(data)
-            self._data_group("Kabeldata", CABLE, data.get("kind") != "wire")
+            self._data_group("Kabeldata", (*CABLE, DC_RETURN) if self._effective.get("system") == "DC" else CABLE,
+                             data.get("kind") != "wire")
             self._data_group("AC-kabel · trefaset kortslutning", AC_CABLE)
             self._data_group("Feilsløyfe med to ledere", LOOP)
             drop = self._data_group("Krav til spenningsfall", DROP)
@@ -1032,19 +1054,9 @@ class Inspector(ttk.Frame):
                 cb,
                 "Begrenser både spenningsfallsgrense og kravreferanse til denne forbindelsen. Etterfølgende kurser arver forrige grense i mateveien.",
             )
-            self._data_group("Krav til utkoblingstid", TIME)
-            self._data_group(
-                "Termisk holdfasthet",
-                (
-                    Field("adiabatic_k", "Ledermaterialfaktor k", positive=True),
-                    Field(
-                        "let_through_i2t",
-                        "Største gjennomslupne I²t (A²s)",
-                        positive=True,
-                    ),
-                    Field("adiabatic_ref", "Feil- og temperaturgrunnlag"),
-                ),
-            )
+            self._data_group("Kortslutning ved kursende · tidskrav", ENDPOINT_TIME)
+            self._data_group("Dokumentert brytetid for valgt feiltype", TIME)
+            self._data_group("Termisk holdfasthet · faseleder", PHASE_WITHSTAND)
             self._data_group("Termisk holdfasthet · PE", PE)
         if kind == "junction_box":
             self._data_group(

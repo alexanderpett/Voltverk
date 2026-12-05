@@ -10,7 +10,7 @@ already includes the selected conductor temperature and AC effects.
 
 from collections import deque
 from dataclasses import dataclass
-from math import hypot, isfinite, sqrt
+from math import hypot, isclose, isfinite, sqrt
 
 from engine import Checks, fmt, number, ref
 
@@ -221,6 +221,7 @@ class ACChecks(Checks):
                             "pass",
                             detail,
                             prospective_ka=current,
+                            source_reference=ref(supply, "ac_fault_ref"),
                             near_max_a=near_max * 1000
                             if near_max is not None
                             else None,
@@ -247,12 +248,32 @@ class LoopChecks(Checks):
         if len(roots) != 1 or any(len(self.parents[i]) > 1 for i in members):
             return
         root = self.nodes[roots[0]]
+        if root["kind"] not in ("source", "board"):
+            return
         d = root["data"]
-        fault_type = ref(d, "loop_kind")
-        if fault_type not in ("LL", "LN", "LPE"):
+        active = ref(d, "loop_kind")
+        if active in ("LL", "LN", "LPE"):
+            self.loop_study(root, d, active)
+        # The editor stores each supplied fault type separately. The most
+        # recently edited type also has flat fields for legacy projects.
+        studies = d.get("source_studies")
+        if not isinstance(studies, dict):
             return
-        if root["kind"] != "source" and root["kind"] != "board":
+        if d.get("loop_source_system") and d["loop_source_system"] != d.get("system"):
             return
+        if d.get("loop_source_un") and number(d, "loop_source_un") != number(d, "voltage"):
+            return
+        from upstream import apply_study
+        for kind in ("LL", "LN", "LPE"):
+            if kind == active or not isinstance(studies.get(kind), dict):
+                continue
+            try:
+                qualified = apply_study(d, d.get("system"), d.get("voltage"), kind, studies[kind])
+            except (ValueError, KeyError, TypeError, OverflowError):
+                continue
+            self.loop_study(root, qualified, kind)
+
+    def loop_study(self, root, d, fault_type):
         u = number(d, "loop_u")
         source_ref = ref(d, "loop_source_ref")
         system = d.get("system")
@@ -271,18 +292,15 @@ class LoopChecks(Checks):
         ):
             ok = False
             reason = "Spenning eller system avviker fra kildestudiens referansevilkår."
-        if cmin and cmax and cmin > cmax:
+        if (cmin and cmax and cmin > cmax
+                or _bad_bounds(d, "loop_r_min", "loop_r_max")
+                or _bad_bounds(d, "loop_x_min", "loop_x_max")):
             ok = False
-            reason = "Ugyldig intervall for spenningsfaktorene."
+            reason = "Ugyldig intervall for kildeimpedans eller spenningsfaktorer."
         scheme = ref(d, "earthing").upper()
         if (
             fault_type == "LPE"
-            and (
-                scheme == "TT"
-                or scheme.startswith("IT")
-                or "IMPEDANS" in scheme
-                or "IMPEDANCE" in scheme
-            )
+            and scheme not in ("TN", "TN-S", "TN-C", "TN-C-S")
             or fault_type == "LN"
             and d.get("network_neutral") == "none"
             or system == "AC1"
@@ -292,6 +310,16 @@ class LoopChecks(Checks):
         ):
             ok = False
             reason = "Feiltypen samsvarer ikke med dokumentert lederføring og returvei. IT-førstefeil og TT-jordretur krever egne beregningsmodeller."
+        from phase_loads import nominal_phase_voltage
+        if system == "AC1" or fault_type == "LL":
+            expected_voltage = voltage
+        elif fault_type == "LN":
+            expected_voltage = nominal_phase_voltage(d)
+        else:
+            expected_voltage = None
+        if u and expected_voltage and not isclose(u, expected_voltage, rel_tol=0.01):
+            ok = False
+            reason = "Feilsløyfens nominelle spenning avviker fra spenningen mellom de valgte lederne."
         if not ok:
             high = low = None
         queue = deque([(root["id"], high, low)])
@@ -340,6 +368,7 @@ class LoopChecks(Checks):
                     "pending",
                     reason
                     + " Krever dokumenterte R/X-verdier for hele sløyfen og spenningsfaktor.",
+                    fault_type=kind, bound=label, source_reference=doc,
                 )
                 continue
             self.put(
@@ -351,6 +380,7 @@ class LoopChecks(Checks):
                 actual=current,
                 fault_type=kind,
                 bound=label,
+                loop_voltage_v=u,
                 loop_r_ohm=path[0],
                 loop_x_ohm=path[1],
                 min_loop_voltage_v=u * coef if label == "min." else None,
@@ -369,14 +399,28 @@ def _loop_source(d, minimum):
 
 def _loop_add(path, e, minimum, kind):
     d = e["data"]
-    if path is None or ref(d, "loop_kind") != kind or not ref(d, "loop_ref"):
+    if path is None:
         return None
-    cold = number(d, "loop_r_cold", zero=True)
-    hot = number(d, "loop_r_hot", zero=True)
-    if cold is not None and hot is not None and cold > hot:
+    if ref(d, "loop_kind") == kind:
+        if not ref(d, "loop_ref") or _bad_bounds(d, "loop_r_cold", "loop_r_hot"):
+            return None
+        r = number(d, "loop_r_hot" if minimum else "loop_r_cold", zero=True)
+        x = number(d, "loop_x", zero=True)
+    elif minimum and kind in ("LL", "LN") and ref(d, "ac_cable_ref"):
+        # Manual AC phase data describes a conductor at operating frequency,
+        # including cable AC effects. A phase pair in the symmetric cable
+        # model has two such legs. L–N additionally requires a documented
+        # identical neutral impedance. Other return paths need loop data.
+        if kind == "LN" and not (d.get("neutral_same") is True and
+                                 (ref(d, "neutral_ref") or d.get("neutral_auto") is True)):
+            return None
+        hot = number(d, "ac_r_hot")
+        reactance = number(d, "x_ohm_km", zero=True)
+        if hot is None or reactance is None or _bad_bounds(d, "ac_r_cold", "ac_r_hot"):
+            return None
+        r, x = 2 * hot, 2 * reactance
+    else:
         return None
-    r = hot if minimum else cold
-    x = number(d, "loop_x", zero=True)
     length = number(d, "length")
     if None in (r, x, length) or r == x == 0:
         return None

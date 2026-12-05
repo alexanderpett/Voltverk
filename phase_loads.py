@@ -348,7 +348,7 @@ def _add(a, b):
     )
 
 
-def _solve_scope(children, nodes, incoming, source, order, result, row_phases):
+def _solve_scope(children, nodes, incoming, source, order, result, row_phases, branch_phases):
     d = source["data"]
     volts = nominal_phase_voltage(d)
     ll = number(d, "voltage")
@@ -361,6 +361,11 @@ def _solve_scope(children, nodes, incoming, source, order, result, row_phases):
             else ALL
         )
         phase[i] = path_phase(prior, nodes[i]["data"].get("phase"))
+        if edge and edge["id"] in branch_phases:
+            wiring = branch_phases[edge["id"]]
+            # This solver supports balanced ABC and phase-to-neutral loads.
+            # Keep a two-wire branch unresolved until its actual phase is known.
+            phase[i] = wiring if wiring in (*PHASES, ALL) else "LN"
         row_phases["node", i] = phase[i]
         if edge:
             row_phases["edge", edge["id"]] = phase[i]
@@ -375,7 +380,7 @@ def _solve_scope(children, nodes, incoming, source, order, result, row_phases):
                 "dokumentert AC3 L–N-spenning og tilgjengelig nøytralleder på matingen"
             )
         if allocation == "LN":
-            flow.unknown.add("entydig fasetilkobling (L1/L2/L3–N)")
+            flow.unknown.add("bekreftet fasetilkobling som lastmodellen støtter (L1–N, L2–N eller L3–N)")
         if n["kind"] == "load":
             flow.own_load(data, allocation, volts, ll)
         elif data.get("feedthrough_kw") not in (None, ""):
@@ -470,6 +475,11 @@ def apply_phase_results(model, rows):
     for e in model["edges"]:
         children[e["source"]].append(e)
         incoming[e["target"]] = e
+    from endpoint_protection import endpoint_paths
+    branch_phases = {
+        e["id"]: wiring for e, source, _, wiring in endpoint_paths(model)
+        if source["data"].get("system") == "AC3"
+    }
     result = Checks(model)
     row_phases = {}
     unsupported = {
@@ -489,11 +499,12 @@ def apply_phase_results(model, rows):
         if any(
             nodes[k]["data"].get("phase") not in (None, "", ALL)
             or k in incoming
-            and incoming[k]["data"].get("phase") not in (None, "", ALL)
+            and (incoming[k]["data"].get("phase") not in (None, "", ALL)
+                 or branch_phases.get(incoming[k]["id"], ALL) != ALL)
             for k in order
         ):
             if not any(k in unsupported for k in order):
-                _solve_scope(children, nodes, incoming, root, order, result, row_phases)
+                _solve_scope(children, nodes, incoming, root, order, result, row_phases, branch_phases)
     if not row_phases:
         return rows
     changed = {
@@ -516,7 +527,7 @@ def apply_phase_results(model, rows):
         if row["key"] in changed:
             continue
         single = row_phases[group] != ALL
-        if single and (row["key"] == "ac_fault" or row.get("fault_type") == "LL"):
+        if single and (row["key"] == "ac_fault" or row.get("fault_type") == "LL" and row_phases[group] in PHASES):
             updated.append(
                 dict(
                     scope=row["scope"],

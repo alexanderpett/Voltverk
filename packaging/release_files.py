@@ -15,8 +15,15 @@ PUBLIC_PROJECTS = (
 )
 PUBLIC_TESTS = (
     "tests/test_engine.py",
+    "tests/test_abb_s202.py",
+    "tests/test_schneider_ic60_2p.py",
+    "tests/test_dc_endpoint.py",
+    "tests/test_endpoint_cable.py",
+    "tests/test_endpoint_protection.py",
+    "tests/test_fault_trip_evidence.py",
     "tests/test_ac_fault.py",
     "tests/test_special_checks.py",
+    "tests/test_cable_screening.py",
     "tests/test_cable_table.py",
     "tests/test_circuit_editor.py",
     "tests/test_circuit_fields.py",

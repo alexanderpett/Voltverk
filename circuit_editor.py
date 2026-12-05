@@ -576,6 +576,7 @@ class CircuitEditor(tk.Toplevel):
         self.title("Kursdata · Lesetilgang" if read_only else "Kursdata · Voltverk")
         place_dialog(self, master, (1120, 790), (740, 490))
         self.session = CircuitDraft(project)
+        self.endpoint_return = None
         self.key = selection
         self.answer = None
         self.results = None
@@ -675,6 +676,58 @@ class CircuitEditor(tk.Toplevel):
         selected = self.book.select()
         return self.book.tab(selected, "text") if selected else ""
 
+    def _endpoint_navigation(self):
+        from circuit_fields import ENDPOINT_TAB
+        from engineering import active_edges
+
+        page = self.fields.pages.get(ENDPOINT_TAB)
+        if page:
+            upstream = {e["target"]: e for e in active_edges(self.session.project)}
+            link = next((e for e in upstream.values() if e["id"] == self.key[1]), None)
+            node = self.session.items.get(("node", link["source"])) if link else None
+            seen = set()
+            while node and node["id"] not in seen:
+                seen.add(node["id"])
+                if node["kind"] in ("ups", "inverter", "vfd", "transformer"):
+                    break
+                previous = upstream.get(node["id"])
+                if not previous:
+                    if node["kind"] in ("board", "source"):
+                        source_key = ("node", node["id"])
+                        label = node["data"].get("tag") or node.get("name") or node["id"]
+                        ttk.Button(page, text=f"Kildens kortslutningsdata · {label}",
+                                   command=lambda: self._open_endpoint_source(source_key)).pack(
+                                       before=page.view, anchor="w", padx=8, pady=(4, 0))
+                    break
+                node = self.session.items.get(("node", previous["source"]))
+        elif self.fields.is_upstream and self.endpoint_return:
+            page = self.fields.pages.get("Kortslutningsdata")
+            if page:
+                ttk.Button(page, text="Tilbake til kabelens kursende", command=self._return_from_source).pack(
+                    before=page.view, anchor="w", padx=8, pady=(4, 0))
+
+    def _open_endpoint_source(self, key):
+        from upstream import TYPES, compatible_faults
+        original = self.key
+        phase = self.fields.variables.get("phase")
+        pairing = self.fields.fields["phase"].read(phase.get()) if phase is not None else ""
+        self.endpoint_return = original
+        if not self.navigate(key):
+            self.endpoint_return = None
+            return
+        self._select_tab("Kortslutningsdata")
+        panel = self.fields.fault_inputs
+        fault = "LN" if pairing in ("LN", "L1-N", "L2-N", "L3-N") else "LL" if pairing == "LL" else ""
+        if panel and fault in compatible_faults(panel.network):
+            panel.kind_var.set(TYPES[fault])
+            panel.switch_kind()
+
+    def _return_from_source(self):
+        from circuit_fields import ENDPOINT_TAB
+        if self.endpoint_return and self.navigate(self.endpoint_return):
+            self.endpoint_return = None
+            self._select_tab(ENDPOINT_TAB)
+
     def _select_tab(self, title):
         for tab in self.book.tabs():
             if self.book.tab(tab, "text") == title:
@@ -764,6 +817,7 @@ class CircuitEditor(tk.Toplevel):
             self.fields = CircuitFields(
                 self.book, self.session.project, self.key, results=self.results
             )
+            self._endpoint_navigation()
             if self.fields.is_upstream:
                 for key in ("source_type", "network_profile", "system", "earthing", "network_neutral",
                             "network_ground", "network_secondary", "network_pair", "voltage"):
@@ -1130,12 +1184,14 @@ class CircuitEditor(tk.Toplevel):
         return "break"
 
 
-def edit_circuit(master, project, selection, *, read_only=False):
+def edit_circuit(master, project, selection, *, read_only=False, tab=""):
     """Return the new native project after OK, or None for Cancel / no changes."""
     if not selection:
         return None
     previous = master.grab_current()
     window = CircuitEditor(master, project, selection, read_only=read_only)
+    if tab:
+        window._select_tab(tab)
     window.grab_set()
     window.focus_set()
     master.wait_window(window)

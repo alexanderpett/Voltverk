@@ -69,6 +69,34 @@ class Modal(unittest.TestCase):
         self.root.update()
         self.addCleanup(self.root.destroy)
 
+    def test_endpoint_fields_source_shortcut_and_draft_cancel(self):
+        from circuit_fields import ENDPOINT_TAB
+        from project import load_project
+        from pathlib import Path
+        model = load_project(Path(__file__).resolve().parents[1] / "examples" / "Selektivitet.voltverk")
+        old = deepcopy(model)
+        editor = CircuitEditor(self.root, model, ("edge", "W3"))
+        editor._select_tab(ENDPOINT_TAB)
+        self.root.update()
+        self.assertEqual(editor._tab(), ENDPOINT_TAB)
+        form = editor.fields
+        self.assertFalse(form.variables["endpoint_time_limit"].get())
+        form.variables["phase"].set("L1–N")
+        form.variables["endpoint_time_limit"].set("0,27")
+        form.variables["endpoint_time_ref"].set("Krav for øvingskurs §2")
+        editor._open_endpoint_source(("node", "S1"))
+        self.assertEqual(editor._tab(), "Kortslutningsdata")
+        self.assertEqual(editor.fields.fault_inputs.kind, "LN")
+        editor._return_from_source()
+        self.assertEqual(editor._tab(), ENDPOINT_TAB)
+        self.assertEqual(editor.key, ("edge", "W3"))
+        data = editor.session.items[editor.key]["data"]
+        self.assertEqual(data["phase"], "L1-N")
+        self.assertEqual(data["endpoint_time_limit"], .27)
+        self.assertNotIn("time_limit", data)
+        editor.cancel()
+        self.assertEqual(model, old)
+
     def test_two_ups_inputs_have_separate_wire_routes_and_terminal_symbols(self):
         p = {
             "version": 2,

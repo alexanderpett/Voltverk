@@ -1,6 +1,7 @@
 """Source-attributed device records. Published settings and curve samples are metadata."""
 
 from coordination_tables import eu_faz_profiles
+from manufacturer_curves import SCHNEIDER_CURVES, SCHNEIDER_THERMAL
 
 EATON = (
     "https://www.eaton.com/content/dam/eaton/products/"
@@ -56,6 +57,38 @@ def _thermal_samples(amps, points):
     return [
         [round(multiple * amps, 3), lower, upper] for multiple, lower, upper in points
     ]
+
+
+def _schneider_ic60n_2p():
+    catalog = ("https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017"
+               "&p_File_Ext=.pdf")
+    certificate = ("https://download.se.com/files?p_Doc_Ref=C_Licence_VDE_iC60NH_Ales"
+                   "&p_File_name=VDE_CERTIFICATE_0040029044_60898-1-Ales.pdf")
+    # The 2P B and C columns in Schneider's catalogue, not its 1P+N variant.
+    articles = (
+        (6,  "A9F73206", "A9F74206"), (10, "A9F73210", "A9F74210"),
+        (13, "A9F73213", "A9F74213"), (16, "A9F73216", "A9F74216"),
+        (20, "A9F73220", "A9F74220"), (25, "A9F73225", "A9F74225"),
+        (32, "A9F73232", "A9F74232"),
+    )
+    for amps, b_code, c_code in articles:
+        for letter, sku, threshold, page in (("B", b_code, (3, 5), 8), ("C", c_code, (5, 10), 10)):
+            yield _profile(
+                "Schneider Electric", f"Acti9 iC60N 2P {letter}{amps}", sku, "breaker",
+                "Automatsikring", certificate + f"#page={page}",
+                poles=2, rating=amps, characteristic=letter, operating_system="AC",
+                product_standard="EN 60898-1:2019", icn_standard="IEC/EN 60898-1",
+                icn_ka=6, icn_voltage="400 V AC, 50/60 Hz", icn_ref=catalog + "#page=8",
+                icn1_ka=6, icn1_voltage="230 V AC, 50/60 Hz", icn1_ref=catalog + "#page=9",
+                curve_ref="Schneider Electric CA908024E v4.1, s. 2–3. " + SCHNEIDER_CURVES,
+                curve_conditions="iC60N 6–63 A, IEC/EN 60898-1, 30 °C, 50/60 Hz AC. "
+                                 "Grafisk avlest total brytetid i det termiske området. "
+                                 "Magnetområdet viser utløsestrøm.",
+                curve_time_kind="clearing", curve_points=_thermal_samples(amps, SCHNEIDER_THERMAL),
+                instantaneous_a=[amps * multiple for multiple in threshold],
+                description="To beskyttede poler. Icn ved 400 V fase–fase. "
+                            "Bryteevne for én pol (Icn1) ved 230 V fase–nøytral.",
+            )
 
 
 def _abb_tmax_xt1():
@@ -523,6 +556,7 @@ def additional_profiles():
         *_eaton_mccb(),
         *_siemens_rcbo(),
         *_siemens_mccb(),
+        *_schneider_ic60n_2p(),
         *_schneider_micrologic(),
         _nsx630n(),
         *_tesys_motors(),

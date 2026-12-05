@@ -270,7 +270,7 @@ class App(HistoryMixin, EditorMixin):
                 ("Brukerveiledning", self.guide),
                 ("Faggrunnlag", lambda: webbrowser.open((BASE / "Faggrunnlag.html").as_uri())),
                 ("Importmerknader", self.import_notes),
-                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.6.0-rc.2 · PC-utgave\nProsjektformat 2", parent=self.root)),
+                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.6.0-rc.3 · PC-utgave\nProsjektformat 2", parent=self.root)),
             ],
         )
         menu(
@@ -461,6 +461,7 @@ class App(HistoryMixin, EditorMixin):
         bar = tk.Frame(dock, bg=WHITE)
         bar.pack(fill="x", padx=9, pady=5)
         light_label(bar, "Kontrollresultater").pack(side="left")
+        ttk.Button(bar, text="Kursender…", command=self.end_results).pack(side="left", padx=6)
         filt = ttk.Combobox(
             bar,
             state="readonly",
@@ -1064,6 +1065,10 @@ class App(HistoryMixin, EditorMixin):
         )
         return True
 
+    def end_results(self):
+        from endpoint_report import open_end_results
+        return open_end_results(self)
+
     def calculate(self):
         return evaluate(self.project)
 
@@ -1215,7 +1220,7 @@ class App(HistoryMixin, EditorMixin):
 
         manage_cables(self.root)
 
-    def open_circuit(self):
+    def open_circuit(self, tab=""):
         if len(self.selected_items) != 1:
             self.note("Velg ett symbol eller én forbindelse for å åpne kursen.")
             return
@@ -1223,7 +1228,10 @@ class App(HistoryMixin, EditorMixin):
             return
         from circuit_editor import edit_circuit
 
-        updated = edit_circuit(self.root, self.project, self.selection, read_only=True) if self.is_reader() else edit_circuit(self.root, self.project, self.selection)
+        options = {"read_only": True} if self.is_reader() else {}
+        if tab:
+            options["tab"] = tab
+        updated = edit_circuit(self.root, self.project, self.selection, **options)
         self.adopt_course_changes(updated)
 
     def adopt_course_changes(self, updated):

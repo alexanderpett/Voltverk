@@ -67,6 +67,23 @@ SIEMENS_GRAPHICS = {
          (12.12, .01, .0106)),
     ),
 }
+# Read from ABB's 2022 family curves, PDF p. 7 / printed p. 1/7.
+# Trip time (cold-state), NOT total clearing time. These sparse visual samples
+# are intentionally kept separate from any numerical verification input.
+ABB_SAMPLES = {
+    "B": [(1.88, 8, 550), (2.19, 4.7, 230), (2.55, 3.2, 120), (2.88, 2.3, 80)],
+    "C": [
+        (1.88, 6.2, 340),
+        (2.19, 4.1, 170),
+        (2.55, 2.8, 94),
+        (2.88, 2.2, 63),
+        (3.3, 1.6, 41),
+        (3.8, 1.2, 30),
+        (4.5, 0.86, 21),
+    ],
+}
+
+
 # ABB S200 (2022), printed 1/7, upper right D figure. Solid AC curves.
 ABB_D_THERMAL = (
     (1.6, 11, 1100), (1.75, 8.4, 650), (2, 5.3, 300), (2.25, 3.7, 170),
@@ -99,29 +116,61 @@ def _mcb(uid, make, model, sku, amps, poles, letter, samples, threshold, catalog
     }
 
 
+# LV10, 04/2022, 5SL6, 2P ordering column (PDF p.16). The adjacent
+# 1P+N column describes a different product, including at the same current.
+SIEMENS_2P_ARTICLES = (
+    (.3,  None,        "5SL6214-7"),
+    (.5,  None,        "5SL6205-7"),
+    (1,   None,        "5SL6201-7"),
+    (1.6, None,        "5SL6215-7"),
+    (2,   None,        "5SL6202-7"),
+    (3,   None,        "5SL6203-7"),
+    (4,   None,        "5SL6204-7"),
+    (6,   "5SL6206-6", "5SL6206-7"),
+    (8,   None,        "5SL6208-7"),
+    (10,  "5SL6210-6", "5SL6210-7"),
+    (13,  "5SL6213-6", "5SL6213-7"),
+    (16,  "5SL6216-6", "5SL6216-7"),
+    (20,  "5SL6220-6", "5SL6220-7"),
+    (25,  "5SL6225-6", "5SL6225-7"),
+    (32,  "5SL6232-6", "5SL6232-7"),
+    (40,  "5SL6240-6", "5SL6240-7"),
+    (50,  "5SL6250-6", "5SL6250-7"),
+    (63,  "5SL6263-6", "5SL6263-7"),
+)
+
+
+def _siemens_mcb(poles, amps, letter, sku):
+    threshold, page = ((3, 5), 69) if letter == "B" else ((5, 10), 70)
+    ref = f"Siemens L1V30914799-01, s. {page-2}. {SIEMENS_MANUAL}#page={page}"
+    item = _mcb(
+        "Siemens-" + sku, "Siemens", f"5SL6 {poles}P {letter}{amps} · {sku}", sku,
+        amps, poles, letter, SIEMENS_THERMAL[letter], threshold, SIEMENS_CATALOG,
+        SIEMENS_CATALOG, ref,
+        "Siemens' termiske utløsebånd ved 30 °C, 50/60 Hz AC. Grafisk avlesning. "
+        "Magnetområdet viser terskler, uten oppgitt total brytetid.",
+    )
+
+    names = ("Termisk område · opptil 60 min", "Magnetisk utløseområde")
+    item["data"]["curve_graphics"] = [
+        {"name": name, "points": [[round(x * amps, 4), lo, hi] for x, lo, hi in rows],
+         "conditions": "Avlest grafikk ved 30 °C, 50/60 Hz AC. Figuren er avgrenset "
+                       "ved 60 min og 10 ms. Hjørnene er omtrentlige."}
+        for name, rows in zip(names, SIEMENS_GRAPHICS[letter])
+    ]
+    return item
+
+
 def graphical_mcb_profiles():
-    """Only the explicit 1P and 3P columns and ratings checked against each catalogue."""
+    """Only verified articles and documented graphical domains."""
+    for amps, b_code, c_code in SIEMENS_2P_ARTICLES:
+        if b_code:
+            yield _siemens_mcb(2, amps, "B", b_code)
+        yield _siemens_mcb(2, amps, "C", c_code)
     for poles in (1, 3):
         for amps in RATINGS:
-            for letter, suffix, threshold, page in (("B", 6, (3, 5), 69), ("C", 7, (5, 10), 70)):
-                sku = f"5SL6{poles}{amps:02d}-{suffix}"
-                ref = f"Siemens L1V30914799-01, s. {page-2}. {SIEMENS_MANUAL}#page={page}"
-                item = _mcb(
-                    "Siemens-" + sku, "Siemens", f"5SL6 {poles}P {letter}{amps} · {sku}", sku,
-                    amps, poles, letter, SIEMENS_THERMAL[letter], threshold, SIEMENS_CATALOG,
-                    SIEMENS_CATALOG, ref,
-                    "Siemens' termiske utløsebånd ved 30 °C, 50/60 Hz AC. Grafisk avlesning. "
-                    "Magnetområdet viser terskler, uten oppgitt total brytetid.",
-                )
-
-                names = ("Termisk område · opptil 60 min", "Magnetisk utløseområde")
-                item["data"]["curve_graphics"] = [
-                    {"name": name, "points": [[round(x * amps, 4), lo, hi] for x, lo, hi in rows],
-                     "conditions": "Avlest grafikk ved 30 °C, 50/60 Hz AC. Figuren er avgrenset "
-                                   "ved 60 min og 10 ms. Hjørnene er omtrentlige."}
-                    for name, rows in zip(names, SIEMENS_GRAPHICS[letter])
-                ]
-                yield item
+            for letter, suffix in (("B", 6), ("C", 7)):
+                yield _siemens_mcb(poles, amps, letter, f"5SL6{poles}{amps:02d}-{suffix}")
 
             model = f"S20{poles}-D{amps}"
             sku = f"2CDS25{poles}001R{amps:03d}1"
@@ -145,4 +194,62 @@ def graphical_mcb_profiles():
             )
             item["name"] = f"Acti9 iC60N {poles}P C{amps} · {sku}"
             item["data"]["description"] = f"Acti9 iC60N · {poles}P · C{amps}"
+            yield item
+
+
+ABB_PRICE_2026 = (
+    "https://library.e.abb.com/public/c9c80efae9d545f19a5c64653076699d/"
+    "ABB%20Bruttopreisliste%202026_PDF.pdf#page=213"
+)
+
+# Intersection of ABB's 2026 order list (PDF p.213) and AENOR certificate
+# 030/002431 (PDF pp.6–8). These are printed order codes, including the
+# non-numeric current encoding used for 0.5 and 1.6 A.
+S202_ARTICLES = (
+    # In,  B,                  C,                  D
+    (.5,  None,               "2CDS252001R0984", "2CDS252001R0981"),
+    (1,   None,               "2CDS252001R0014", "2CDS252001R0011"),
+    (1.6, None,               "2CDS252001R0974", "2CDS252001R0971"),
+    (2,   None,               "2CDS252001R0024", "2CDS252001R0021"),
+    (3,   None,               "2CDS252001R0034", "2CDS252001R0031"),
+    (4,   "2CDS252001R0045", "2CDS252001R0044", "2CDS252001R0041"),
+    (6,   "2CDS252001R0065", "2CDS252001R0064", "2CDS252001R0061"),
+    (8,   None,               "2CDS252001R0084", "2CDS252001R0081"),
+    (10,  "2CDS252001R0105", "2CDS252001R0104", "2CDS252001R0101"),
+    (13,  "2CDS252001R0135", "2CDS252001R0134", "2CDS252001R0131"),
+    (16,  "2CDS252001R0165", "2CDS252001R0164", "2CDS252001R0161"),
+    (20,  "2CDS252001R0205", "2CDS252001R0204", "2CDS252001R0201"),
+    (25,  "2CDS252001R0255", "2CDS252001R0254", "2CDS252001R0251"),
+    (32,  "2CDS252001R0325", "2CDS252001R0324", "2CDS252001R0321"),
+    (40,  "2CDS252001R0405", "2CDS252001R0404", "2CDS252001R0401"),
+    (50,  "2CDS252001R0505", "2CDS252001R0504", "2CDS252001R0501"),
+    (63,  "2CDS252001R0635", "2CDS252001R0634", "2CDS252001R0631"),
+)
+
+
+def abb_s202_profiles():
+    for amps, *codes in S202_ARTICLES:
+        for char, sku in zip("BCD", codes):
+            if not sku:
+                continue
+            model = f"S202-{char}{amps:g}"
+            # The certificate spans page breaks in C and D. Rows are ordered
+            # lexicographically (e.g. D10 and D13 before D2).
+            page = {"B": 6, "C": 6 if amps in (.5, 1) else 7,
+                    "D": 8 if amps in (6, 8, 40, 50, 63) else 7}[char]
+            cert = f"{ABB_CERTIFICATE}#page={page}"
+            samples = ABB_D_THERMAL if char == "D" else ABB_SAMPLES[char]
+            limits = {"B": (3, 5), "C": (5, 10), "D": (10, 20)}[char]
+            if char == "B" and amps < 6:
+                # The ABB B family graph covers 6–63 A; the B4 is still a
+                # certified B device and has the standard discrete type tests.
+                samples = ()
+            item = _mcb("ABB-" + model, "ABB", model, sku, amps, 2, char, samples,
+                        limits, ABB_PRICE_2026, cert,
+                        ("ABB, S200, s. 1/7. " + ABB_CURVES + "#page=7") if samples else cert,
+                        "S200, 2 beskyttede poler, 50/60 Hz AC. Termisk familiekurve ved kaldt vern, 30 °C."
+                        if samples else "AENOR, dokumentert B-karakteristikk. ABBs avleste B-kurve dekker 6–63 A.")
+            item["data"].update(description=f"S200 · 2P · {char} · to beskyttede poler",
+                                icn1_ka=6, icn1_voltage="230 V AC, 50/60 Hz", icn1_ref=cert,
+                                icn_standard="EN 60898-1:2003", product_standard="EN 60898-1:2003")
             yield item

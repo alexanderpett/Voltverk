@@ -19,6 +19,10 @@ INHERITED = (
     "drop_ref",
     "time_limit",
     "time_rule_ref",
+    "endpoint_time_limit",
+    "endpoint_time_ref",
+    "endpoint_time_override",
+    "endpoint_time_reason",
     "ambient_temp",
     "installation",
     "i2_factor",
@@ -640,6 +644,7 @@ def _certified_envelopes(project, model, rows, basis):
             device["kind"] != "breaker"
             or i != ref(d, "time_device_id")
             or i != ref(b, "bound_device_id")
+            or b.get("bound_invalidated_by")
         ):
             pending(
                 "Knytt kabelens tidskontroll og verndokumentet til det aktive seriekoblede vernet."
@@ -842,9 +847,13 @@ def evaluate(project):
     rows.extend(analyze_ac(model))
     rows.extend(analyze_loops(model))
     from phase_loads import apply_phase_results
-    rows = apply_phase_results(model, rows)
+    from endpoint_protection import endpoint_rows, missing_endpoint_rows, scope_fault_rows
+    from dc_endpoint import dc_endpoint_rows
+    rows = scope_fault_rows(model, apply_phase_results(model, rows))
     _verify_external_times(project, model, rows)
     rows = _certified_envelopes(project, model, rows, basis)
+    rows.extend(endpoint_rows(project, model, rows, basis))
+    rows.extend(dc_endpoint_rows(project, model, rows, basis))
     _documented_source_values(nodes, rows)
     for r in rows:
         if r["scope"] == "node" and r["id"] in aliases:
@@ -883,6 +892,7 @@ def evaluate(project):
                   + (source or "Oppgi produktkilde."))
         rows.append(_row(node, "protection_system", "Spenningsart for valgt vernprofil",
                          status, detail, actual=actual, limit=documented))
+    rows.extend(missing_endpoint_rows(project, rows))
     auxiliary = {n["id"]: n for n in nodes if "_ups_owner" in n}
     for row in rows:
         if row["scope"] == "node" and row["id"] in auxiliary:
@@ -927,7 +937,7 @@ def evaluate(project):
             else cfg.get("_sources", {}).get("standard", "")
         )
         r["criterion_reference"] = (
-            ref(d, r["key"] + "_rule_ref")
+            r.get("criterion_reference") or ref(d, r["key"] + "_rule_ref")
             or ref(cfg, r["key"] + "_rule_ref")
             or ref(d, r["key"] + "_ref")
             or ref(cfg, r["key"] + "_ref")

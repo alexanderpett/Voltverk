@@ -119,6 +119,22 @@ For **ABB Tmax XT1N TMD** bruker ABB I1 om den termiske innstillingen og I3 om m
 
 For **ComPacT NSX630N med MicroLogic 2.3** gjelder de to fysiske innstillingene Ir og Isd. Ii er fast ved 6 930 A og langtidsforsinkelsen er fast ved 16 s for 6 × Ir. Langtidskurven i diagrammet er avlest fra produsentens figur for 630 A. Terskelsonene er markert. Et tidsbånd eller en dokumentert øvre tidsgrense har egen tegning og kilde. Dette gjør det mulig å se forløpet og samtidig lese hvilke tider som har grunnlag for tallfestet sammenligning. [Schneider Electric, figur på s. 243](https://productinfo.se.com/compactnsxuserguide/doca0187-compact-nsx-user-guide/English/DOCA0187EN-04.pdf#page=243)
 
+## Vurder en kabel eller et vern før du velger
+
+Åpne **Kursdata** på kabelen, legg inn lengden, og trykk **Velg kabel**. Kolonnen **Forhåndsvurdering** sammenholder kandidaten med kursen. Åpne **Vurdering i kursen** for verdiene bak indikasjonen og resultatene av beregningen med denne kabelen. **Vis minste kandidat** markerer det første sammenlignbare tverrsnittet med tilstrekkelig kabelreferanse under forutsetningen om ideell kilde. **Bruk valgt kabel** legger valget i kursutkastet. Kontroller deretter strømføringsevne, spenningsfall, kortslutningsholdfasthet og utkoblingstid med data for hele kursen.
+
+I **Velg vern** kan du kombinere filtrene for fabrikat, poltall og karakteristikk med kandidatens egnethet. Ved valg av topolet ABB S200, velg **ABB**, **Automatsikring** og **2 poler** og les S202-betegnelsen og artikkelnummeret i kandidatens produktdata. Kontroller strømmen ved kursenden for minste utløsestrøm og ved vernets tilkobling for bryteevne. Motorstart og verninnstillinger har egne vurderinger. En manglende kilde eller uavklart faseføring vises i vurderingen mens du fortsatt kan tegne og velge utstyr.
+
+## Kontroller kortslutning ved kursenden
+
+Trykk **F5**, og åpne **Kursender…** ved kontrollresultatene. Følg kabelraden fram til endepunktet. Les feiltype, beskyttende vern, minste kortslutningsstrøm og dokumentert tidsgrense. Hver relevant feiltype har en egen rad. Et resultat for en trefasefeil dekker bare den raden. Krav ved jordfeil ligger under egne kontroller.
+
+For en enfaseavgrening fra en trefasetavle, åpne kabelens **Kursdata** og velg den faktiske fasetilkoblingen. I oppstrømsnettets **Kortslutningsdata** angir du kildestudien for samme lederpar. Ved L–N trenger beregningen også impedansen i nøytrallederen hele veien tilbake til kilden. Ved L–L brukes feilsløyfen gjennom to faseledere. Kontroller spenningsgrunnlag, spenningsfaktor og varm sløyfeimpedans før du leser Ik min. Et enpolet vern alene identifiserer ikke lederparet.
+
+**Kabelreferanse** angir hva den valgte kabelmotstanden gir under de viste forutsetningene når kilden er ideell og forankoblet impedans og reaktans er utelatt. Bruk verdien til å oppdage for eksempel en lang kurs som kan ligge under vernets magnetiske utløseområde. Den fullstendige feilsløyfen kan fremdeles mangle i modellen.
+
+Oppgi tillatt brytetid med dokument, utgave og punkt for den aktuelle kortslutningen. Sammenlign den med øvre dokumenterte **totale brytetid** for vernet ved kursendens feilstrøm. Et verns prøvepunkt kan dokumentere utløsning uten å dokumentere tiden fram til strømmen er brutt. Kontroller også bryteevne ved største feilstrøm og kabelens kortslutningsholdfasthet i de tilhørende kontrollene. «Mangler grunnlag» krever oppfølging før kursen kan ferdigverifiseres.
+
 ## Finn en kurs og kontroller fase og vern
 
 **Ctrl+F** åpner søk etter tag, kursnummer, navn eller fordeling. Velg et treff for å sentrere tegningen. I en stor modell kan du også velge en kontrollrad for å finne objektet det gjelder.

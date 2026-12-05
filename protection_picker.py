@@ -1,6 +1,7 @@
 """Candidate screening in the active, electrically continuous installation section."""
 
 from copy import deepcopy
+from math import isclose, sqrt
 import re
 from dataclasses import dataclass
 
@@ -48,6 +49,9 @@ IDENTITY = (
     "trip_a",
     "trip_s",
     "trip_ref",
+    "dc_trip_max_a",
+    "dc_trip_voltage",
+    "dc_connection_ref",
     "rcd_ma",
     "residual_ma",
     "rcd_type",
@@ -150,7 +154,11 @@ def characteristic_data(data, context):
         reason = "Vernets oppgitte strømart eller fasetall avviker fra kursen."
     elif bus in ("AC1", "AC3"):
         ranges = data.get("icu_ratings")
-        conditions = [str(data[k]) for k in ("icn_voltage", "icu_voltage") if data.get(k)]
+        ln = bus == "AC1" and context.get("fault_type") == "LN"
+        if ln and voltage and isclose(voltage, 400 / sqrt(3), rel_tol=1e-7):
+            voltage = 230
+        limits = ("icn1_voltage", "icn_voltage", "icu_voltage") if ln else ("icn_voltage", "icu_voltage")
+        conditions = [str(data[k]) for k in limits if data.get(k)]
         if ranges and isinstance(ranges, list):
             supported = voltage is not None and any(
                 isinstance(r, dict) and positive(r.get("min_v")) and positive(r.get("max_v"))
@@ -184,8 +192,31 @@ class Screening:
         self.cables = self.context["protected_cables"]
         self.motors = self.context["motor_ids"]
         self.time_results = self._time_rows(self.rows)
+        self.endpoint_rows = self._endpoint_rows(self.rows)
+        self._use_confirmed_pair()
         self.cache = {}
         self.installed_curve = None
+
+    def _use_confirmed_pair(self):
+        """A low-pole branch on a 3-phase board can have a different terminal voltage."""
+        points = self.endpoint_rows
+        if positive(self.installed["data"].get("poles")) not in (1, 2) or not points:
+            return
+        kinds = {r.get("fault_type") for r in points}
+        if not (kinds in ({"LN"}, {"LL"}) and all(r.get("connection_confirmed") for r in points)):
+            return
+        kind = next(iter(kinds))
+        terminals = {(r.get("evidence_context") or {}).get("voltage_v") for r in points}
+        if len(terminals) != 1 or None in terminals:
+            return
+        same_pair_max = [p["max_a"] for p in self.context.get("fault_points", ())
+                         if p["scope"] == "node" and p["id"] == self.installed["id"] and
+                         p["kind"] == kind and p["max_a"] is not None]
+        actual = dict(system="AC1", voltage_v=next(iter(terminals)), fault_type=kind,
+                      ik_max_a=max(same_pair_max, default=None), ik_max_kind=kind,
+                      ik_max_for_breaking=bool(same_pair_max))
+        self.context.update(actual)
+        self.context["terminal_by_device"][self.installed["id"]].update(actual)
 
     def criteria_summary(self):
         ctx = self.context
@@ -199,6 +230,9 @@ class Screening:
             "Ik maks ved vern  " + show("ik_max_a", "kA", 1000),
         ))
 
+    def _confirm_pair(self, data):
+        return {positive(self.installed["data"].get("poles")), positive(data.get("poles"))} == {1, 2}
+
     def breaking(self, row):
         data = self.candidate(row)
         ctx = self.context
@@ -211,7 +245,7 @@ class Screening:
         if device_system not in (system, "AC" if system.startswith("AC") else "DC"):
             return Result("Feil system", "Den oppgitte bryteevnen gjelder en annen strømart.")
         former = self.installed["data"].get("poles")
-        if former is not None and str(former) != str(data.get("poles")):
+        if former is not None and str(former) != str(data.get("poles")) and not self._confirm_pair(data):
             return Result("Sjekk poltall", "Poltallet avviker fra eller mangler i forhold til montert vern.")
         fault = ctx.get("ik_max_a")
         if not ctx.get("ik_max_for_breaking") or not fault:
@@ -220,12 +254,18 @@ class Screening:
         if not voltage:
             return Result("Mangler Un", "Nominell spenning ved vernet mangler.")
         details = []
-        for key in ("icn", "icu"):
-            name = {"icn": "Icn", "icu": "Icu"}[key]
+        phase_neutral = system == "AC1" and (ctx.get("fault_type") or ctx.get("ik_max_kind")) == "LN"
+        if phase_neutral and isclose(voltage, 400 / sqrt(3), rel_tol=1e-7):
+            voltage = 230
+        # For a multipole device on an L–N circuit a per-pole rating may be lower
+        # than its multipole short-circuit breaking rating.
+        keys = ("icn1",) if phase_neutral and data.get("icn1_ka") is not None else ("icn", "icu")
+        for key in keys:
+            name = {"icn": "Icn", "icn1": "Icn1", "icu": "Icu"}[key]
             rating = positive(data.get(key + "_ka"))
             condition = str(data.get(key + "_voltage") or "")
             source = str(data.get(key + "_ref") or "").strip()
-            standard = str(data.get(key + "_standard") or "").strip()
+            standard = str(data.get(key + "_standard") or (data.get("icn_standard") if key == "icn1" else "") or "").strip()
             if key == "icu" and data.get("icu_ratings"):
                 compiled = data["icu_ratings"]
                 valid_hz = ctx.get("frequency_hz") in (data.get("icu_frequencies_hz") or ())
@@ -248,6 +288,8 @@ class Screening:
                 continue
             if rating * 1000 < fault:
                 return Result(f"{no(rating)} kA · for lav", text)
+            if self._confirm_pair(data):
+                return Result(f"{no(rating)} kA · avklar", text + " Bekreft lederpar og hvilke poler som er vernet.")
             return Result(f"{no(rating)} kA · OK", text)
         if details:
             return Result("Sjekk vilkår", "\n".join(details))
@@ -317,13 +359,15 @@ class Screening:
             and former.get("poles")
             and data.get("poles")
             and str(former["poles"]) != str(data["poles"])
+            and not self._confirm_pair(data)
         ):
             entry = Result(
                 "Polavvik",
                 f"Montert vern har {former['poles']} poler, kandidaten har {data['poles']}. Avklar kobling og hvilke ledere som skal brytes.",
             )
             return (entry, entry, entry)
-        application = ""
+        application = ("Bekreft hvilke ledere som skal brytes og apparatets polkobling ved bytte mellom 1P og 2P."
+                       if self._confirm_pair(data) else "")
         if not row.get("installed") and former.get("poles") and not data.get("poles"):
             application += " Kandidatens poltall er uavklart."
         if not row.get("installed"):
@@ -348,7 +392,7 @@ class Screening:
         evidence = characteristic_data({**data, **curve}, self.context)
         if evidence.get("_curve_warning"):
             result = Result("Sjekk vilkår", evidence["_curve_warning"])
-            return result, result, result
+            return time, result, result
         motor = self._motor(compatible_data(evidence, system))
         drift = self._load(data)
         if application:
@@ -360,6 +404,37 @@ class Screening:
                 time = Result("Sjekk bruk", time.reason)
             time, motor, drift = (qualify(r) for r in (time, motor, drift))
         return time, motor, drift
+
+    def suitability(self, row, checks, breaking):
+        """Screen the displayed circuit criteria without making a blanket approval."""
+        timing, motor, load = checks
+        data = self.candidate(row)
+        rating, iz = protection_current(data), self.context.get("iz_a")
+        iz_status = "Mangler Iz eller verninnstilling"
+        if rating is not None and iz is not None:
+            iz_status = "Innen grense" if rating <= iz else "For høy innstilling"
+        reasons = [f"Driftsstrøm · {load.label}", f"Motorstart · {motor.label}",
+                   f"Kortslutning ved kursende · {timing.label}", f"Bryteevne · {breaking.label}",
+                   f"Kabelbeskyttelse In/Ir ≤ Iz · {iz_status} ({no(rating)} A / {no(iz)} A)"]
+        if self._confirm_pair(data):
+            reasons.append("Bekreft lederparet og hvilke ledere som skal ha vern. Det valgte apparatet har et annet poltall.")
+        labels = {timing.label, motor.label, load.label, breaking.label, iz_status}
+        if (labels.intersection({"Avvik", "Feil system", "Polavvik", "For høy innstilling", "For liten"})
+                or "for lav" in breaking.label):
+            status = "Avvik"
+        elif self._confirm_pair(data):
+            status = "Bekreft kobling"
+        elif (timing.label == "Innen krav" and load.label == "Innen grense"
+              and motor.label in ("Ingen motor", "Under bånd") and iz_status == "Innen grense"
+              and breaking.label.endswith("· OK")):
+            status = "Innen viste krav"
+        elif timing.label == "Indikasjon" or motor.label in ("I bånd", "Over bånd", "Ved magn. terskel", "Over magn. terskel"):
+            status = "Indikasjon"
+        elif timing.label == PENDING_TIME:
+            status = PENDING_TIME
+        else:
+            status = "Uavklart"
+        return Result(status, "\n".join(reasons))
 
     def _load(self, data):
         amps = self.context.get("load_a")
@@ -439,7 +514,55 @@ class Screening:
             details.append(str(data["curve_ref"]))
         return Result(label, "\n".join(details))
 
+    def _endpoint_rows(self, rows):
+        return [r for r in rows if r.get("scope") == "edge" and r.get("id") in self.cables
+                and r.get("key") == "endpoint_protection"]
+
+    def _endpoint_summary(self, rows):
+        expected = {(r["id"], kind) for r in self.endpoint_rows
+                    for kind in r.get("required_fault_types", ("DC",) if r.get("fault_type") == "DC" else ())}
+        present = {(r["id"], r.get("fault_type")) for r in rows if r.get("device_id") == self.installed["id"]}
+        details = [f"{r['id']} · {r.get('fault_type') or 'uavklart feiltype'} · {r['detail']}" for r in rows]
+        for uid in sorted(set(self.cables) - {r["id"] for r in rows}):
+            details.append(f"{uid} · Mangler kursendevurdering for kabelen.")
+        statuses = {r["status"] for r in rows}
+        if "fail" in statuses:
+            label = "Avvik"
+        elif "warning" in statuses or any(r.get("relation") in ("below", "inside") for r in rows):
+            label = "Indikasjon"
+        elif (statuses == {"pass"} and expected and expected == present
+              and {uid for uid, _ in present} == set(self.cables)
+              and all(mode in ("3P", "LL", "LN", "DC") for _, mode in present)
+              and all(r.get("connection_confirmed") is True and r.get("time_status") == "pass" for r in rows)):
+            label = "Innen krav"
+        elif statuses == {"skipped"}:
+            label = "Utelatt"
+        else:
+            label = "Uavklart"
+        for uid, mode in sorted(expected - present):
+            details.append(f"{uid} · {mode} · Mangler vurdering for denne feiltypen med valgt vern.")
+        if not details:
+            details.append("Mangler beregning av minimum kortslutningsstrøm ved kabelenden for aktuelle feil mellom strømførende ledere.")
+        return Result(label, "\n".join(details))
+
     def _time(self, row, data, full):
+        if not self.cables:
+            return Result("Ingen kabel", "Ingen aktiv utgående kabelforbindelse før neste vern eller spenningsomforming.")
+        if row.get("installed"):
+            return self._endpoint_summary(self.endpoint_rows)
+        if not full:
+            return Result(PENDING_TIME, "Beregner kandidatens vernrespons ved enden av hver beskyttet kabel.")
+        # Candidate pole configuration, operating conditions and evidence may differ.
+        # Re-evaluate the replacement in its own project snapshot on the picker worker.
+        draft = deepcopy(self.project)
+        obj = next(n for n in draft["nodes"] if n["id"] == self.installed["id"])
+        values = deepcopy(data)
+        invalidate_replaced_time_bindings(draft, obj, values)
+        obj["data"] = values
+        return self._endpoint_summary(self._endpoint_rows(evaluate(draft)))
+
+    def documented_time(self, row, data, full=True):
+        """Independent documented timing (e.g. L–PE), and the existing DC path."""
         if not self.cables:
             return Result(
                 "Ingen kabel",

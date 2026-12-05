@@ -19,6 +19,7 @@ SECTIONS = {
     "drawing": "Enlinjeskjema",
     "sources": "Foranliggende nett og oppgitte feilstrømmer",
     "schedule": "Kursfortegnelse med kabeldata og spenningsfall",
+    "endpoints": "Kortslutning ved kursenden · feilstrøm, vern og utkoblingstid",
     "checks": "Verifikasjon og beregnede verdier",
     "coordination": "Vernkoordinering og selektivitetsgrenser",
     "inputs": "Registrerte objekt- og kabeldata",
@@ -394,7 +395,8 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
     story = [
         p("VOLTVERK   /   VERIFIKASJONSRAPPORT", "label"),
         p(project["name"], "title"),
-        p(f"{scope_title}   ·   {len(ns)} komponenter   ·   {len(es)} forbindelser"),
+        p(f"{scope_title}   ·   {len(ns)} {'komponent' if len(ns) == 1 else 'komponenter'}   ·   "
+          f"{len(es)} {'forbindelse' if len(es) == 1 else 'forbindelser'}"),
         p(
             "Driftsscenario: "
             + str(project["settings"].get("scenario") or "Normal")
@@ -586,6 +588,41 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
             story.append(table(cells, [60, 113, 81, 43, 43, 85, 86]))
         else:
             story.append(p("Ingen kabelstrekninger i dette utvalget.", "small"))
+    if "endpoints" in sections:
+        from endpoint_report import HEADING, end_cases
+
+        story.extend([CondPageBreak(114), p(HEADING, "section")])
+        cases = list(end_cases(project, es, checks))
+        if cases:
+            story.append(p("Hver rad gjelder én feiltype i enden av en kabel. Ik min er minste "
+                           "prospektive kortslutningsstrøm ved endepunktet. Ia er strømmen som sikrer "
+                           "utløsning for den vurderte utløseren. «Bare kabel» er en referanse med ideell kilde. "
+                           "Ved manglende feilsløyfe står Ik min åpen. Utkoblingstid vurderes mot eget tidskrav.", "small"))
+            cells = [[p(h, "label") for h in (
+                "Kabel / endepunkt", "Feil / vern", "Ik min [A]", "Bare kabel [A]", "Ia [A] / utløsestrøm",
+                "Øvre tid / krav [s]", "Tidskontroll", "Resultat / grunnlag")]]
+            evidence = {}
+
+            def cite(text):
+                if text not in evidence:
+                    evidence[text] = len(evidence) + 1
+                return evidence[text]
+
+            for case in cases:
+                cable, end, fault, dev, ik, screening, ia, pickup, sec, limit, timing, overall = case.values
+                notes = [*case.notes, *(label + " · " + text for label, text in case.references)]
+                numbers = list(dict.fromkeys(cite(text) for text in notes))
+                citations = "[" + ", ".join(map(str, numbers)) + "]" if numbers else ""
+                cells.append([p(v, "small") for v in (
+                    cable + "\n→ " + end, fault + "\n" + dev, ik, screening, ia + "\n" + pickup,
+                    sec + " / " + limit, timing, overall + "\n" + citations)])
+            story.append(table(cells, [73, 74, 41, 52, 76, 60, 64, 71]))
+            if evidence:
+                story.extend([CondPageBreak(54), p("Grunnlag for kursendekontrollen", "heading")])
+                for text, index in evidence.items():
+                    story.append(p(f"[{index}] {text}", "small"))
+        else:
+            story.append(p("Ingen kraftkabler i rapportutvalget.", "small"))
     if "coordination" in sections:
         from coordination_export import pair_readout, setting_text
         from equipment_library import supplied_profiles
@@ -631,6 +668,8 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
         story.append(p("Verifikasjon per objekt", "section"))
         objrows = defaultdict(list)
         for r in checks:
+            if "endpoints" in sections and r["key"] == "endpoint_protection" and r["scope"] == "edge":
+                continue
             objrows[r["scope"], r["id"]].append(r)
         order = [("node", n["id"]) for n in ns] + [("edge", e["id"]) for e in es]
         for scope, uid in order:

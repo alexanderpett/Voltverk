@@ -629,10 +629,13 @@ class Checks:
             self.put(
                 e,
                 "time",
-                "Utkoblingstid",
+                "Utkoblingstid · særskilt tidsgrunnlag" if system in ("AC1", "AC3") else "Utkoblingstid",
                 "pending",
-                explanation
-                + "Mangler dokumentert øvre total brytetid for denne feilen.",
+                (f"Oppgi øvre total brytetid for valgt feil ({d.get('time_fault_kind') or 'velg feiltype'}), "
+                 "vern og driftsbilde ved bruk av eksternt tidsgrunnlag. "
+                 "Kortslutning ved kursenden har egne automatiske resultater."
+                 if system in ("AC1", "AC3") else
+                 explanation + "Mangler dokumentert øvre total brytetid for denne feilen."),
             )
             return
         if not base or not rule:

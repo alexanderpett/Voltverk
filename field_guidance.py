@@ -77,6 +77,15 @@ for rows in (
     _group("ac_cmin ac_cmax", "c fra feilberegningen", "Bruk spenningsfaktoren som hører til dette tilfellet i kortslutningsberegningen."),
     _group("dc_umin dc_rmax", "Fra DC-kildens data", "Bruk dokumentert minimumsspenning eller maksimal indre resistans fra DC-kildens modell for feiltilfellet."),
     _group("ac_breaking_ka", "Fra vernets datablad", "Bruk dokumentert bryteevne i kA for apparatets aktuelle spenning, strømtype og driftsbetingelser."),
+    _group("dc_trip_max_a", "Øvre grense i DC-verndokumentet", "Bruk bare et sammenhengende område med samme dokumenterte maksimale brytetid. La feltet stå tomt når dokumentasjonen kun viser ett prøvepunkt."),
+    _group("dc_trip_voltage", "Spenningsgrunnlag for DC-vernet", "Oppgi DC-kretsspenningen produsenten eller en dokumentert prøve bruker for punktet med garantert total brytetid."),
+    _group("dc_connection_ref", "Kilde for DC-polkobling", "Oppgi dokument og side som bekrefter serieforbundne poler, bryteretning, polaritet og tillatt L/R for denne koblingen."),
+    _group("dc_return_path", "Velg dokumentert retur", "Bekreft lik leder bare når materiale, tverrsnitt og lengde stemmer for tur og retur."),
+    _group("endpoint_time_limit", "Fra kravgrunnlaget for kortslutning", "Oppgi største tillatte brytetid for feil mellom strømførende ledere ved kabelenden, i sekunder. Kontroller at kravet gjelder aktuelt spenningssystem og driftsbilde."),
+    _group("endpoint_time_ref", "Dokument, utgave og punkt", "Oppgi prosjektkrav eller standardpunkt som fastsetter tidsgrensen ved kortslutning. En jordfeilgrense er et eget krav."),
+    _group("endpoint_time_override", "Valgfritt prosjektkrav", "Oppgi avvikende tidsgrense i sekunder sammen med en dokumentert begrunnelse."),
+    _group("endpoint_time_reason", "Begrunnelse og dokument", "Beskriv hva som begrunner prosjektets avvikende kortslutningsgrense."),
+    _group("adiabatic_k", "Fra kabelens temperaturgrunnlag", "Oppgi k i A√s/mm² for ledermaterialet, isolasjonen og start- og sluttemperaturene som gjelder ved feilen."),
     _group("drop_limit time_limit ext_drop_limit ext_fault_time_limit i2_factor", "Fra prosjektets kravgrunnlag", "Oppgi grensen som gjelder denne kursen, fra angitt standardpunkt eller prosjektkrav. Registrer tilhørende kravreferanse."),
     _group("time_override drop_override", "Prosjektets lokale grense", "Angi avvikende prosjektgrense for denne kursen og fyll inn begrunnelsen. Sammenlign også med referansekravet."),
     _group("time_reason drop_reason", "Begrunnelse og referanse", "Oppgi årsak, kravstiller og dokumentreferanse for den lokale grensen."),
@@ -195,7 +204,7 @@ def advice_for(key, *, label="", choices=None, numeric=False, kind="", data=None
         raw = eff[key]
         value = format_value(raw)
         shown = {"AC3": "AC · trefase", "AC1": "AC · enfase", "DC": "DC · likestrøm"}.get(value, value) if key == "system" else value
-        unit = {"voltage": " V", "frequency": " Hz", "ambient_temp": " °C", "drop_limit": " %", "time_limit": " s"}.get(key, "")
+        unit = {"voltage": " V", "frequency": " Hz", "ambient_temp": " °C", "drop_limit": " %", "time_limit": " s", "endpoint_time_limit": " s"}.get(key, "")
         short = f"Arvet · {shown}{unit}"
         detail = f"Arvet fra {origin} · {shown}{unit}. {detail}"
         if not choices:

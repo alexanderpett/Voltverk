@@ -16,24 +16,9 @@ from uuid import uuid4
 
 from equipment_types import NAMES as KINDS
 
-from manufacturer_curves import ABB_PRODUCTS, ABB_CURVES, ABB_CERTIFICATE, graphical_mcb_profiles
-
-
-# Read from ABB's 2022 family curves, PDF p. 7 / printed p. 1/7.
-# Trip time (cold-state), NOT total clearing time. These sparse visual samples
-# are intentionally kept separate from any numerical verification input.
-ABB_SAMPLES = {
-    "B": [(1.88, 8, 550), (2.19, 4.7, 230), (2.55, 3.2, 120), (2.88, 2.3, 80)],
-    "C": [
-        (1.88, 6.2, 340),
-        (2.19, 4.1, 170),
-        (2.55, 2.8, 94),
-        (2.88, 2.2, 63),
-        (3.3, 1.6, 41),
-        (3.8, 1.2, 30),
-        (4.5, 0.86, 21),
-    ],
-}
+from manufacturer_curves import (
+    ABB_PRODUCTS, ABB_CURVES, ABB_CERTIFICATE, ABB_SAMPLES, abb_s202_profiles, graphical_mcb_profiles,
+)
 
 
 def supplied_profiles():
@@ -76,6 +61,7 @@ def supplied_profiles():
             {"id": "ABB-" + series, "kind": "breaker", "name": series, "data": data}
         )
     profiles.extend(graphical_mcb_profiles())
+    profiles.extend(abb_s202_profiles())
     devices = [
         (
             "ups",
@@ -664,6 +650,7 @@ class EquipmentDialog:
         self.staged_id = None
         self._filtering = True
         self.context = self.screening = None
+        self.time_caption = "Kortslutning ved kursende"
         self.catalogue = []
         self.facet_widgets = {}
         self._pending_candidates = set()
@@ -704,11 +691,17 @@ class EquipmentDialog:
         from native_layout import place_dialog
         place_dialog(win, master, (1220 if is_protective else 980, 700), (680, 440))
         from native_layout import filter_grid, ui_font, wrap_at_width
+        self.fit_filter = tk.StringVar(win, "Alle")
         if self.screening:
             title = ttk.Frame(win, padding=(12, 9, 12, 0))
             title.pack(fill="x")
             ttk.Label(title, text=initial["data"].get("tag") or initial["name"],
                       font=("TkDefaultFont", 13, "bold")).pack(side="left")
+            ttk.Label(title, text="Egnethet").pack(side="left", padx=(18, 4))
+            fit = ttk.Combobox(title, textvariable=self.fit_filter, state="readonly", width=18,
+                               values=("Alle", "Innen viste krav", "Uavklart", "Bekreft kobling", "Indikasjon", "Avvik"))
+            fit.pack(side="left")
+            fit.bind("<<ComboboxSelected>>", lambda _event: self._show_fit_rows())
             ttk.Label(title, text="Driftsscenario · " + self.context["scenario"]).pack(side="right")
             self.criteria = ttk.Label(win, text=self.screening.criteria_summary(), padding=(12, 4))
             self.criteria.pack(anchor="w")
@@ -796,9 +789,11 @@ class EquipmentDialog:
             columns = [
                 ("make", "Fabrikat", 82), ("class", "Bryterklasse", 95),
                 ("unit", "Utløser / kar.", 92), ("poles", "Poler", 43), ("amp", "In (A)", 55),
-                ("drift", "IB / In, Ir", 92), ("motor", "Start", 100), ("time", "Utkobling", 87),
+                ("drift", "IB / In, Ir", 92), ("motor", "Start", 100), ("time", "Kortsl. ved ende", 109),
                 ("breaking", "Bryteevne", 107),
             ]
+        if self.screening:
+            columns.insert(0, ("fit", "Egnethet", 105))
         if self.shows_basis:
             columns.insert(1, ("basis", "Kurvegrunnlag", 136))
         self.tree = ttk.Treeview(
@@ -856,7 +851,9 @@ class EquipmentDialog:
                 state="readonly",
                 values=(
                     "Alle kriterier",
-                    "Utkoblingstid",
+                    "Egnethet",
+                    self.time_caption,
+                    "Registrert tidsgrunnlag",
                     "Motorstart",
                     "Dimensjonerende strøm IB",
                     "Bryteevne",
@@ -937,7 +934,7 @@ class EquipmentDialog:
             self.pages.select(2)
             self.details()
             return
-        field = {"time": "Utkoblingstid", "motor": "Motorstart", "drift": "Dimensjonerende strøm IB",
+        field = {"fit": "Egnethet", "time": self.time_caption, "motor": "Motorstart", "drift": "Dimensjonerende strøm IB",
                  "breaking": "Bryteevne"}.get(column)
         if field:
             self.detail_mode.set(field)
@@ -959,6 +956,7 @@ class EquipmentDialog:
         self.refresh(focus)
 
     def reset_filters(self):
+        self.fit_filter.set("Alle")
         self._filtering = True
         try:
             for key, variable in self.filters.items():
@@ -1005,7 +1003,7 @@ class EquipmentDialog:
         finally:
             self._filtering = False
         rows = filter_profiles(matching, model=self.filters["model"].get())
-        self.tree.delete(*self.tree.get_children())
+        self.tree.delete(*self.rows)
         self.rows = {r["id"]: r for r in rows}
         for index, r in enumerate(rows):
             d = r["data"]
@@ -1018,8 +1016,10 @@ class EquipmentDialog:
                 self._pending_candidates.add(r["id"])
             if self.screening:
                 score_time, score_motor, score_load = scores
-                capacity = self.screening.breaking(r).label
-                values = (d.get("manufacturer", "—"), device_class(r), d.get("trip_unit") or characteristic(d) or "—",
+                breaking = self.screening.breaking(r)
+                fit = self.screening.suitability(r, self.screening.assess(r, full=False), breaking)
+                capacity = breaking.label
+                values = (fit.label, d.get("manufacturer", "—"), device_class(r), d.get("trip_unit") or characteristic(d) or "—",
                           pole_label(d.get("poles")), facet_value(r, "rating"), score_load, score_motor, score_time, capacity)
             else:
                 values = (d.get("manufacturer", ""), d.get("rating", ""))
@@ -1035,9 +1035,26 @@ class EquipmentDialog:
         want = focus or (old and old["id"]) or selected_id
         if rows:
             self.tree.selection_set(want if want in self.rows else rows[0]["id"])
+        self._show_fit_rows()
         self.details()
         if self._pending_candidates or self._screening_worker:
             self._screening_timer = self.win.after(10, self._screen_next)
+
+    def _show_fit_rows(self):
+        if not self.screening:
+            return
+        wanted = self.fit_filter.get()
+        shown = [uid for uid in self.rows if wanted == "Alle" or self.tree.set(uid, "fit") == wanted]
+        if wanted != "Alle" or len(self.tree.get_children()) != len(shown):
+            self.tree.set_children("", *shown)
+        if self.tree.selection() and self.tree.selection()[0] not in shown:
+            self.tree.selection_remove(*self.tree.selection())
+        if shown and not self.tree.selection():
+            self.tree.selection_set(shown[0])
+        count = f"{len(shown)} av {len(self.rows)} treff" if wanted != "Alle" else f"{len(shown)} treff"
+        if wanted != "Alle" and self._pending_candidates:
+            count += f" · beregner {len(self._pending_candidates)}"
+        self.counter.set(count)
 
     def _stop_screening_timer(self):
         if self._screening_timer is not None:
@@ -1058,43 +1075,50 @@ class EquipmentDialog:
 
         self._screening_timer = None
         if self._screening_worker:
-            revision, ident, future = self._screening_worker
+            revision, future = self._screening_worker
             if not future.done():
                 self._screening_timer = self.win.after(20, self._screen_next)
                 return
             self._screening_worker = None
-            if (
-                revision == self._catalogue_revision
-                and ident in self._pending_candidates
-            ):
-                try:
-                    results = future.result()
-                except (ValueError, ArithmeticError) as exc:
-                    partial = self.screening.cache[ident]
-                    results = (Result("Uavklart", str(exc)), *partial[1:])
-                self.screening.cache[ident] = results
-                self._pending_candidates.discard(ident)
-                self.tree.set(ident, "time", results[0].label)
-                if ident in self.tree.selection():
+            if revision == self._catalogue_revision:
+                changed = set()
+                for ident, results in future.result():
+                    if ident not in self._pending_candidates:
+                        continue
+                    self.screening.cache[ident] = results
+                    self._pending_candidates.discard(ident)
+                    self.tree.set(ident, "time", results[0].label)
+                    r = self.rows[ident]
+                    self.tree.set(ident, "fit", self.screening.suitability(r, results, self.screening.breaking(r)).label)
+                    changed.add(ident)
+                if self.fit_filter.get() != "Alle":
+                    self._show_fit_rows()
+                if changed.intersection(self.tree.selection()):
                     self.details()
         if not self._pending_candidates:
             return
-        # Re-read the viewport on every dispatch so scrolling changes priority.
-        # No more than one solve is queued; Tk callbacks only post or collect it.
+        # A bounded batch amortizes Tk timer latency; the selection and viewport have priority.
         rows = self.tree.get_children()
         first, last = self.tree.yview()
         visible = rows[int(len(rows) * first) : math.ceil(len(rows) * last)]
-        ident = next((r for r in visible if r in self._pending_candidates), None)
-        if ident is None:
-            ident = next(r for r in rows if r in self._pending_candidates)
+        ordered = dict.fromkeys((*self.tree.selection(), *visible, *self.rows))
+        batch = [(i, self.rows[i], self.screening.cache[i][1:]) for i in ordered if i in self._pending_candidates][:8]
+        screen = self.screening
+        def solve():
+            outcomes = []
+            for ident, row, partial in batch:
+                try:
+                    result = screen.calculate_candidate(row)
+                except (ValueError, ArithmeticError) as exc:
+                    result = (Result("Uavklart", str(exc)), *partial)
+                outcomes.append((ident, result))
+            return outcomes
         if self._executor is None:
             self._executor = ThreadPoolExecutor(
                 max_workers=1, thread_name_prefix="Vernvalg"
             )
-        future = self._executor.submit(
-            self.screening.calculate_candidate, self.rows[ident]
-        )
-        self._screening_worker = (self._catalogue_revision, ident, future)
+        future = self._executor.submit(solve)
+        self._screening_worker = (self._catalogue_revision, future)
         self._screening_timer = self.win.after(20, self._screen_next)
 
     def pin(self):
@@ -1216,7 +1240,7 @@ class EquipmentDialog:
                 if isinstance(rating, dict) and all(k in rating for k in ("min_v","max_v","ka")):
                     text += f"\nIcu ved {rating['min_v']}–{rating['max_v']} V AC · {rating['ka']} kA"
         if self.screening and row:
-            labels = ("Utkoblingstid", "Motorstart", "Dimensjonerende strøm IB", "Bryteevne")
+            labels = (self.time_caption, "Motorstart", "Dimensjonerende strøm IB", "Bryteevne")
             from protection_picker import PENDING_TIME
 
             if self.staged_id == row["id"] and self.staged_screen:
@@ -1234,7 +1258,18 @@ class EquipmentDialog:
                 for title, result in zip(labels, results)
             ]
             mode = self.detail_mode.get()
-            if mode in labels:
+            check = self.staged_screen if self.staged_id == row["id"] and self.staged_screen else self.screening
+            assessed = {"id": row["id"], "installed": True} if check is self.staged_screen else row
+            fit = check.suitability(assessed, results[:3], results[3])
+            self.tree.set(row["id"], "fit", fit.label)
+            if mode == "Egnethet":
+                text = fit.label + "\n" + fit.reason
+            elif mode == "Registrert tidsgrunnlag":
+                check = self.staged_screen if self.staged_id == row["id"] and self.staged_screen else self.screening
+                candidate = {"id": row["id"], "installed": True} if check is self.staged_screen else row
+                recorded = check.documented_time(candidate, check.candidate(candidate))
+                text = "Dokumentert brytetid for registrert feiltype · " + recorded.label + "\n" + recorded.reason
+            elif mode in labels:
                 text = details[labels.index(mode)]
             elif mode == "Alle kriterier":
                 concise = [
@@ -1457,6 +1492,9 @@ def apply_equipment(node, profile):
         "trip_a",
         "trip_s",
         "trip_ref",
+        "dc_trip_max_a",
+        "dc_trip_voltage",
+        "dc_connection_ref",
         "ex_te_s",
         "ex_ia_in",
         "ex_motor_ref",
@@ -1484,7 +1522,7 @@ def apply_equipment(node, profile):
                 "output_frequency",
             )
         )
-    identity.update(k for k in keep if k.startswith(("bound_", "icn_", "icu_")))
+    identity.update(k for k in keep if k.startswith(("bound_", "icn_", "icn1_", "icu_")))
     identity.update(
         (
             "equipment_profile_id",
@@ -1535,7 +1573,7 @@ def apply_equipment(node, profile):
         for k, v in row["data"].items()
         if k not in instance
         and not k.startswith("skip_")
-        and k not in ("equipment_profile_fields", "bound_device_id")
+        and k not in ("equipment_profile_fields", "bound_device_id", "dc_connection_ref")
     }
     # The same physical device retains its confirmed settings. A product
     # replacement starts with the new unit's own data and adjustment ranges.

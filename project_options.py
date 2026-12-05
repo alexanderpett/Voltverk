@@ -30,8 +30,10 @@ def edit_basis(app):
         ("ambient_temp", "Omgivelsestemperatur for kabler (°C)"),
         ("drop_limit", "Grense for spenningsfall (%)"),
         ("drop_ref", "Kravreferanse for spenningsfall"),
-        ("time_limit", "Krav til utkoblingstid (s)"),
-        ("time_rule_ref", "Kravreferanse for utkoblingstid"),
+        ("time_limit", "Registrert feiltype · tillatt brytetid (s)"),
+        ("time_rule_ref", "Kravreferanse for registrert feiltype"),
+        ("endpoint_time_limit", "Kortslutning ved kursende · tillatt brytetid (s)"),
+        ("endpoint_time_ref", "Kravreferanse for kortslutning ved kursende"),
     )
     vs = {}
     initial = {}
@@ -47,7 +49,7 @@ def edit_basis(app):
             widget = ttk.Combobox(f, values=tuple(systems.values()), state="readonly", textvariable=vs[k])
         else:
             widget = guided_input(f, vs[k], k, label=label, project=app.project, data=data,
-                                  numeric=k in ("voltage", "frequency", "time_limit", "drop_limit", "ambient_temp"),
+                                  numeric=k in ("voltage", "frequency", "time_limit", "endpoint_time_limit", "drop_limit", "ambient_temp"),
                                   width=35)
         widget.grid(row=i, column=1, sticky="ew")
     choices = ttk.Frame(f)
@@ -85,7 +87,7 @@ def edit_basis(app):
                 if k == "ambient_temp":
                     from cable_catalog import ambient_value
                     out[k] = ambient_value(raw)
-                elif k in ("voltage", "frequency", "time_limit", "drop_limit"):
+                elif k in ("voltage", "frequency", "time_limit", "endpoint_time_limit", "drop_limit"):
                     val = float(raw.replace(",", "."))
                     if not math.isfinite(val) or val < 0 or (k != "drop_limit" and val == 0):
                         raise ValueError

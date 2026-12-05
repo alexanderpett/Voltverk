@@ -75,7 +75,7 @@ class CandidateTests(unittest.TestCase):
         self.assertAlmostEqual(screen.context["load_a"], 10000 / (sqrt(3) * 400 * 0.9))
         self.assertEqual(
             labels(screen.assess(installed)),
-            ("Innen krav", "Under bånd", "Innen grense"),
+            ("Uavklart", "Under bånd", "Innen grense"),
         )
         replacement = profiles["ABB-S203-C6"]
         self.assertEqual(
@@ -87,6 +87,23 @@ class CandidateTests(unittest.TestCase):
             labels(Screening(p, q).assess(installed)),
             ("Uavklart", "Mangler start", "Innen grense"),
         )
+
+    def test_endpoint_requires_all_active_conductor_fault_types(self):
+        p, q, _, _, _ = fixture()
+        screen = Screening(p, q)
+        cable = p["edges"][1]["id"]
+        common = dict(scope="edge", id=cable, key="endpoint_protection", status="pass",
+                      time_status="pass", device_id=q["id"], connection_confirmed=True,
+                      required_fault_types=["LL", "3P"], detail="Oppfylt ved kabelende.")
+        rows = [dict(common, fault_type=k) for k in ("LL", "3P")]
+        screen.endpoint_rows = rows
+        self.assertEqual(screen._endpoint_summary(rows).label, "Innen krav")
+        self.assertEqual(screen._endpoint_summary(rows[:1]).label, "Uavklart")
+        self.assertEqual(screen._endpoint_summary([rows[0], dict(rows[1], device_id="annet")]).label, "Uavklart")
+        self.assertEqual(screen._endpoint_summary([rows[0], dict(rows[1], connection_confirmed=False)]).label, "Uavklart")
+        self.assertEqual(screen._endpoint_summary([rows[0], dict(rows[1], status="fail")]).label, "Avvik")
+        screen.endpoint_rows = rows[:1]
+        self.assertEqual(screen._endpoint_summary(rows[:1]).label, "Uavklart")
 
     def test_curve_basis_distinguishes_models_bands_and_type_test_points(self):
         _, _, _, _, profiles = fixture()
@@ -115,6 +132,16 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(data.get("product_standard"), profiles["ABB-S203-C40"]["data"].get("product_standard"))
         self.assertEqual(curve_evidence(data, "AC3").bands[0].kind, "trip")
 
+    def test_replacement_requires_its_own_confirmation_of_dc_pole_wiring(self):
+        _, q, _, _, profiles = fixture()
+        dc = deepcopy(next(r for r in profiles.values() if r["data"].get("operating_system") == "DC"))
+        q["data"].update(dc_trip_voltage=24, dc_connection_ref="Forrige tavle", dc_trip_max_a=500)
+        dc["data"].update(dc_connection_ref="Polkobling på et annet anlegg")
+        result = apply_equipment(q, dc)
+        self.assertNotIn("dc_connection_ref", result)
+        self.assertNotIn("dc_trip_max_a", result)
+        self.assertNotIn("dc_trip_voltage", result)
+
     def test_published_coverage_matches_supplied_profiles(self):
         from collections import Counter, defaultdict
         from equipment_library import device_class
@@ -136,7 +163,9 @@ class CandidateTests(unittest.TestCase):
     def test_original_and_stricter_criteria_and_invalidation(self):
         p, q, c, installed, profiles = fixture()
         c.update(time_override=0.05, time_reason="Personell")
-        self.assertEqual(Screening(p, q).assess(installed)[0].label, "Overskrider")
+        screen = Screening(p, q)
+        self.assertEqual(screen.documented_time(installed, q["data"]).label, "Overskrider")
+        self.assertEqual(screen.assess(installed)[0].label, "Uavklart")
         invalidate_replaced_time_bindings(
             p, q, dict(q["data"], description="Kommentar")
         )
@@ -187,7 +216,8 @@ class CandidateTests(unittest.TestCase):
         before = deepcopy(p)
         screen = Screening(p, q)
         self.assertEqual(screen.assess(candidate, full=False)[0].label, "Beregner…")
-        self.assertEqual(screen.assess(candidate)[0].label, "Betinget")
+        self.assertEqual(screen.documented_time(candidate, screen.candidate(candidate)).label, "Betinget")
+        self.assertEqual(screen.assess(candidate)[0].label, "Uavklart")
         self.assertEqual(p, before)
         other = deepcopy(candidate)
         other["id"] = "annen-Ir"
@@ -250,6 +280,21 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(screen.breaking(installed).label, "Uavklart")
         self.assertEqual(screen.assess(installed)[1].label, "Uavklart")
 
+    def test_two_pole_alternative_needs_confirmation_and_correct_per_pole_duty(self):
+        p, q, _, _, profiles = fixture()
+        source = profiles["ABB-S201-B16"]
+        q["data"] = apply_equipment(q, source)
+        screen = Screening(p, q)
+        screen.context.update(system="AC1", fault_type="LN", voltage_v=400/sqrt(3), ik_max_a=5000,
+                              frequency_hz=50, ik_max_for_breaking=True)
+        candidate = profiles["ABB-S202-B16"]
+        breaking = screen.breaking(candidate)
+        self.assertIn("Icn1", breaking.reason)
+        self.assertIn("avklar", breaking.label)
+        self.assertEqual(screen.suitability(candidate, screen.assess(candidate), breaking).label, "Bekreft kobling")
+        screen.context["ik_max_a"] = 7000
+        self.assertIn("for lav", screen.breaking(candidate).label)
+
     def test_delay_change_detaches_old_time_evidence(self):
         p, q, cable, installed, _ = fixture()
         q["data"].update(tr_s=1, trip_a=300, trip_s=0.2, trip_ref="DC-prøve", bound_device_id=q["id"],
@@ -288,9 +333,13 @@ class PickerViewTests(unittest.TestCase):
             self.assertGreaterEqual(ui.use_button.winfo_height(), ui.use_button.winfo_reqheight())
             self.assertEqual(
                 tuple(ui.tree["columns"]),
-                ("make", "basis", "class", "unit", "poles", "amp", "drift", "motor", "time", "breaking")
+                ("fit", "basis", "make", "class", "unit", "poles", "amp", "drift", "motor", "time", "breaking")
             )
-            self.assertEqual(ui.tree.set(ui.current()["id"], "time"), "Innen krav")
+            self.assertEqual(ui.tree.set(ui.current()["id"], "time"), "Uavklart")
+            ui.detail_mode.set("Registrert tidsgrunnlag")
+            ui.details()
+            self.assertIn("Innen krav", ui.info.get("1.0", "end"))
+            ui.detail_mode.set("Alle kriterier")
             ui.filters["poles"].set("3")
             ui.filters["curve"].set("C")
             ui.filters["rating"].set("6")
@@ -308,6 +357,13 @@ class PickerViewTests(unittest.TestCase):
             ui.test_table.selection_set(ui.test_table.get_children()[-1])
             root.update()
             self.assertIn("I5", ui.basis_view.get("1.0", "end"))
+            self.assertEqual(ui.tree.set("ABB-S203-C6", "fit"), "Avvik")
+            ui.fit_filter.set("Innen viste krav")
+            ui._show_fit_rows()
+            self.assertEqual(ui.tree.get_children(), ())
+            ui.fit_filter.set("Avvik")
+            ui._show_fit_rows()
+            self.assertEqual(ui.tree.get_children(), ("ABB-S203-C6",))
             ui.use()
             self.assertEqual(ui.result["id"], "ABB-S203-C6")
             self.assertEqual(p, before)
@@ -419,7 +475,7 @@ class PickerViewTests(unittest.TestCase):
 
             drive_until(
                 lambda: all(
-                    ui.tree.set(i, "time") == "Betinget" for i in ("A", "B", "C")
+                    ui.tree.set(i, "time") == "Uavklart" for i in ("A", "B", "C")
                 )
             )
             self.assertTrue(ui.current()["installed"])

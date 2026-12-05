@@ -13,6 +13,8 @@ python main.py
 
 Dobbeltklikk på et objekt eller en forbindelse for å åpne kursen. F5 beregner gjeldende driftsscenario. Ctrl+P åpner rapportdialogen. Se [brukerveiledningen](Brukerveiledning.md) og [faggrunnlaget](Faggrunnlag.html) for beregningsforutsetninger, datagrunnlag og dekningsgrenser.
 
+**Kortslutning ved kursenden.** Trykk F5 og velg **Kursender…** for å se Ik min, vernets respons og tidskrav per kabel og feiltype. Rapportdialogen kan ta med samme oversikt. [Slik leser du endepunktskontrollen](Brukerveiledning.md#kontroller-kortslutning-ved-kursenden)
+
 ## Les strøm–tid-diagrammet
 
 Velg **Fil → Åpne beregningseksempel…**. To korte eksempler viser hvordan du leser ulike vern.

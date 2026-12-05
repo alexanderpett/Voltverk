@@ -22,13 +22,16 @@ from inspector import (
     CAPACITY,
     CONVERTER,
     DC_SOURCE,
+    DC_RETURN,
     DC_TRIP,
     DROP,
     EARTH,
     EDGE_KIND,
+    ENDPOINT_TIME,
     EXTENSION,
     FEEDTHROUGH,
     LOAD,
+    LOOP,
     META,
     MOTOR,
     MOTOR_START,
@@ -36,6 +39,7 @@ from inspector import (
     PE,
     PF,
     PHASE,
+    PHASE_WITHSTAND,
     PROTECTION,
     RATING,
     SOCKET_RATING,
@@ -48,6 +52,7 @@ from inspector import (
 )
 
 F = Field
+ENDPOINT_TAB = "Kortslutning ved kursende"
 
 
 def positive(key, label):
@@ -385,6 +390,30 @@ def groups_for(project, scope, obj):
             (GENERAL, CUSTOM) if method == "B4" else (GENERAL, WIRE_A1, WIRE_B1, CUSTOM))
         groups = tuple(WIRE_GROUPS) if method == "PVC70" else GROUPS if method == "B4" else (*GROUPS, *WIRE_GROUPS)
         route = course_installation(data)
+        ac = resolve_settings(project, scope, obj["id"]).get("system") != "DC"
+        endpoint = [(ENDPOINT_TAB, [
+            ("Kobling og tidskrav", (PHASE, *ENDPOINT_TIME),
+             "Velg faktisk fasetilkobling. Angi tidskravet for kortslutning mellom strømførende ledere ved kabelenden."),
+            ("Impedans for hel feilsløyfe", LOOP,
+             "Velg L–L eller L–N fra rapporten. R og X gjelder tur og retur. L–PE brukes ved jordfeil. "
+             "Bruk kildens kortslutningsdata for samme feiltype og dokumenter mateveien fram til denne kabelen."),
+            ("Faseledernes impedans", AC_CABLE,
+             "Resistans per fase gjelder én leder. I kabeltabellen kan du velge et produkt med dokumenterte kald- og varmverdier."),
+            ("Nøytralleder", NEUTRAL,
+             "Bekreft lik impedans bare for dokumentert like ledere. En egen sløyfe med varm og kald motstand kan også oppgis."),
+            ("Faselederens termiske holdfasthet", PHASE_WITHSTAND,
+             "k avhenger av ledermateriale, isolasjon og temperaturgrenser. I²t hentes fra verndokumentasjonen."),
+        ])] if ac else [(ENDPOINT_TAB, [
+            ("Kortslutningskrav mellom DC-polene", ENDPOINT_TIME,
+             "Angi største tillatte brytetid for kortslutning mellom DC-polene ved enden av denne kabelen."),
+            ("Tur- og returleder", (DC_RETURN, CABLE[-1]),
+             "Dokumenter lederføringen og resistiviteten ved dimensjonerende feiltemperatur. "
+             "Kilden må ha minimumsspenning og maksimal indre resistans."),
+            ("Dokumentasjon av vedvarende DC-feilstrøm", tuple(
+                f for f in TIME if f.key in ("time_device_id", "time_case", "time_source_ref")),
+             "Velg vernet og driftsbildet som dokumenterer at feilstrømmen opprettholdes frem til utkobling."),
+            ("Lederens termiske holdfasthet", PHASE_WITHSTAND, ""),
+        ])]
         def route_choice(key, title, available):
             existing = route.get(key)
             items = list(available)
@@ -403,9 +432,10 @@ def groups_for(project, scope, obj):
                         positive("cable_factor", "Samlet korreksjonsfaktor (egen)"),
                         F("cable_factor_ref", "Grunnlag for egen faktor"),
                     ), ""),
-                    ("Tilkobling", (PHASE, *REFS), ""),
+                    ("Tilkobling", REFS, ""),
                 ],
             ),
+            *endpoint,
             (
                 "Manuelle kabeldata",
                 [
@@ -413,7 +443,7 @@ def groups_for(project, scope, obj):
                         "Faseledere",
                         (
                             EDGE_KIND,
-                            *CABLE[1:],
+                            *CABLE[1:-1],
                             F(
                                 "ampacity_ref",
                                 "Datablad og installasjonsgrunnlag for Iz",
@@ -421,7 +451,7 @@ def groups_for(project, scope, obj):
                         ),
                         "Manuell endring av ledertverrsnitt eller Iz kan oppheve koblingen til kataloggrunnlaget.",
                     ),
-                    ("Nøytralleder", NEUTRAL, ""),
+                    *([] if ac else [("Nøytralleder", NEUTRAL, "")]),
                     ("Beskyttelsesjordleder (PE)", PE, ""),
                     basis,
                 ],
@@ -430,8 +460,10 @@ def groups_for(project, scope, obj):
                 "Kabelkontroll",
                 [
                     ("Spenningsfall", DROP, ""),
-                    ("Utkobling", TIME[:6], ""),
-                    ("Kabelimpedans ved AC-feil", AC_CABLE, ""),
+                    ("Dokumentert brytetid for valgt feiltype", TIME if ac else tuple(
+                        f for f in TIME if f.key not in ("time_case", "time_device_id", "time_source_ref")),
+                     "Velg feiltype, vern og driftsbilde som dokumentet gjelder. Kravet til kortslutning ved kursende har egen fane."
+                     if ac else "Velg DC og driftsbildet som gjelder for det dokumenterte tidsgrunnlaget."),
                     (
                         "Samkjøring ved tomgang",
                         (
@@ -456,7 +488,8 @@ def groups_for(project, scope, obj):
                         "",
                     ),
                     ("Bryteevne", AC_BREAKER, ""),
-                    ("DC-utløsepunkt", DC_TRIP, ""),
+                    ("DC-utløsepunkt", DC_TRIP,
+                     "Oppgi garantert total brytetid for den aktuelle DC-spenningen og dokumentert polkobling."),
                     course,
                 ],
             ),

@@ -16,8 +16,8 @@ class ManufacturerCurveTests(unittest.TestCase):
 
     def test_part_numbers_sources_and_samples(self):
         profiles = list(graphical_mcb_profiles())
-        self.assertEqual(len(set(p["id"] for p in profiles)), 80)
-        self.assertEqual(sum(p["data"]["manufacturer"] == "Siemens" for p in profiles), 40)
+        self.assertEqual(len(set(p["id"] for p in profiles)), 108)
+        self.assertEqual(sum(p["data"]["manufacturer"] == "Siemens" for p in profiles), 68)
         for p in profiles:
             data = validate_profile(p)["data"]
             self.assertIn(p["id"], self.profiles)
@@ -30,6 +30,8 @@ class ManufacturerCurveTests(unittest.TestCase):
         cases = (
             ("Siemens-5SL6316-7", 2.55, (7.2, 49), "trip"),
             ("Siemens-5SL6110-6", 2.55, (6.3, 46), "trip"),
+            ("Siemens-5SL6216-7", 2.55, (7.2, 49), "trip"),
+            ("Siemens-5SL6214-7", 2.55, (7.2, 49), "trip"),
             ("ABB-S203-D16", 6, (.46, 9.2), "trip"),
             ("SE-A9F74116", 2, (6.2, 140), "clearing"),
         )
