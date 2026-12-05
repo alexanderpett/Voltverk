@@ -64,8 +64,9 @@ def pair_readout(project, downstream_id, current_a=None, *, rows=None, profiles=
     for node in chain[:2]:
         snapshot, origin = resolve_device(node, catalogue)
         data = {**node["data"], **snapshot}
-        evidence = characteristic_data(data, context)
-        curves.append(curve_evidence(evidence, context["system"]))
+        terminal = context["terminal_by_device"].get(node["id"], context)
+        evidence = characteristic_data(data, terminal)
+        curves.append(curve_evidence(evidence, terminal["system"]))
         devices.append(data)
         summary["devices"].append({
             "id": node["id"], "name": node["data"].get("tag") or node["name"] or node["id"],

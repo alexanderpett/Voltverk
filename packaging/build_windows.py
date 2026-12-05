@@ -72,7 +72,7 @@ except Exception:
     ctypes.windll.user32.MessageBoxW(None, traceback.format_exc(), 'Voltverk', 16)
     raise SystemExit(1)
 """
-INSTRUCTIONS = """Voltverk 2.6 for Windows x64
+INSTRUCTIONS = """Voltverk 2.6.0-rc.1 for Windows x64
 
 Velg «Pakk ut alle» på ZIP-filen, åpne mappen Voltverk og dobbeltklikk
 Voltverk.exe. Hele mappen kan flyttes samlet. Programmet kjører lokalt.

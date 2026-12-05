@@ -1,9 +1,6 @@
 """Source-bound time/current data for the active electrical section and a native log chart."""
 
-from collections import defaultdict
-from math import exp, floor, ceil, isfinite, log, log10
-import tkinter as tk
-from tkinter import ttk
+from math import ceil, exp, floor, isfinite, log, log10
 
 
 def positive(v):
@@ -82,6 +79,10 @@ def fields_for_curve(data):
         "short_i2t",
         "icu_ka",
         "icu_voltage",
+        "icu_ratings",
+        "icu_frequencies_hz",
+        "icn_voltage",
+        "icn_standard",
         "icu_standard",
         "icu_ref",
     )
@@ -180,6 +181,11 @@ def resolve_device(node, profiles):
                 for k in (
                     "operating_system",
                     "curve_setting_a",
+                    "icu_voltage",
+                    "icu_ratings",
+                    "icu_frequencies_hz",
+                    "icn_voltage",
+                    "icn_standard",
                     "curve_ir_independent",
                     "instantaneous_ir_independent",
                     "adjustable_ir",
@@ -409,7 +415,7 @@ def compatible_data(data, system):
         result["_curve_warning"] = "Den tidligere karakteristikken gjelder en annen innstilling."
     if system == "DC" or data.get("bound_invalidated_by"):
         result.pop("bound_ref", None)
-    elif system and system.startswith("AC"):
+    if system and system.startswith("AC"):
         result.pop("trip_ref", None)
     return result
 

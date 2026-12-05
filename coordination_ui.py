@@ -379,7 +379,10 @@ class CoordinationWindow(tk.Toplevel):
 
     def _update_models(self):
         from protection_curves import curve_evidence
-        from protection_picker import characteristic_data, invalidate_replaced_time_bindings
+        from protection_picker import (
+            characteristic_data,
+            invalidate_replaced_time_bindings,
+        )
 
         self.series, self.origins = [], []
         for idx, node in enumerate(self.devices):
@@ -586,7 +589,9 @@ class CoordinationWindow(tk.Toplevel):
             for th in curve.thresholds:
                 lines.append(f"{th.name} · {no(th.lo_a)}–{no(th.hi_a)} A · {th.reference}")
             for limit in curve.limits:
-                lines.append(f"{limit.name} · {no(limit.low_a)}–{no(limit.high_a)} A / {no(limit.max_s)} s · {limit.reference}")
+                lines.append(
+                    f"{limit.name} · {no(limit.low_a)}–{no(limit.high_a)} A / {no(limit.max_s)} s · {limit.reference}"
+                )
             lines.extend(["", *filter(None, (data.get("equipment_ref"), data.get("curve_ref")))])
         if c.get("loads"):
             lines.extend(

@@ -84,6 +84,56 @@ class CoordinationLive(unittest.TestCase):
         self.assertIsNone(w.answer)
         self.assertNotIn("ir_a", q3["data"])
 
+    def test_current_samples_and_manufacturer_scope(self):
+        w = self.window()
+        w.table.selection_set("B/C")
+        w._pair_popup()
+        self.root.update()
+        self.assertEqual(w.samples.item("10000.0", "values")[1], "0,03")
+        self.assertIn("Ik maks ved Q2", w.pair_text.get("1.0", "end"))
+        other = next(i for i in w.samples.get_children() if i != "10000.0")
+        w.samples.selection_set(other)
+        w._read_sample()
+        self.assertAlmostEqual(w.probe, float(other), places=4)
+        w.table.selection_set("A/C")
+        w._describe_pair()
+        self.assertIn("mellomliggende vern", w.pair_text.get("1.0", "end"))
+        w.cancel()
+
+    def test_old_bound_hidden_on_dial_change_and_restored_on_revert(self):
+        data = next(n["data"] for n in self.project["nodes"] if n["id"] == "Q3")
+        data.update(
+            bound_device_id="Q3",
+            bound_i_min=5000,
+            bound_i_max=10000,
+            bound_t_s=0.21,
+            bound_ref="Syntetisk eksempel",
+            bound_conditions="AC 50 Hz",
+        )
+        w = self.window()
+        self.assertTrue(w.series[0][1].limits)
+        w.change_setting("tr_s", 8)
+        self.assertFalse(w.series[0][1].limits)
+        w.change_setting("tr_s", 4)
+        self.assertTrue(w.series[0][1].limits)
+        w.change_setting("tr_s", 8)
+        w.accept()
+        draft = next(n["data"] for n in w.answer["nodes"] if n["id"] == "Q3")
+        self.assertIn("bound_invalidated_by", draft)
+        self.assertNotIn("bound_device_id", draft)
+        self.assertEqual(data["bound_device_id"], "Q3")
+
+    def test_local_frequency_controls_drawn_evidence(self):
+        w = self.window()
+        w.context["terminal_by_device"]["Q2"]["frequency_hz"] = 400
+        w._update_models()
+        w._probe_update()
+        self.assertTrue(w.series[0][1].bands)
+        self.assertFalse(w.series[1][1].bands)
+        self.assertTrue(w.series[2][1].bands)
+        self.assertEqual(w.table.set("A/B", "delta"), "–")
+        w.cancel()
+
     def test_modal_restores_parent_grab_after_closing(self):
         parent = tk.Toplevel(self.root)
         parent.update()
