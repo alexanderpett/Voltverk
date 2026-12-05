@@ -33,6 +33,8 @@ def fields_for_curve(data):
     keys = (
         "curve_ref",
         "curve_conditions",
+        "curve_invalidated_by",
+        "bound_invalidated_by",
         "curve_points",
         "instantaneous_a",
         "trip_a",
@@ -73,6 +75,11 @@ def fields_for_curve(data):
         "residual_ma",
         "rcd_type",
         "source_page",
+        "protection_model",
+        "rating_plug",
+        "tr_s",
+        "short_delay_s",
+        "short_i2t",
         "icu_ka",
         "icu_voltage",
         "icu_standard",
@@ -163,8 +170,9 @@ def resolve_device(node, profiles):
     if len(found) == 1:
         library = fields_for_curve(found[0])
         # Device choice never supplies an unrecorded installed setting.
-        if "ir_a" not in data:
-            library.pop("ir_a", None)
+        for field in ("ir_a", "isd_a", "ii_a", "magnetic_setting_a", "tr_s", "short_delay_s", "short_i2t"):
+            if field not in data:
+                library.pop(field, None)
         if archived:
             # Annotate old snapshots with compatible applicability information only.
             # Never mix curves taken from different publications.
@@ -226,7 +234,8 @@ def sources_for_plot(data):
             zone = []
     guarantees = []
     if (
-        all(positive(data.get(k)) for k in ("bound_i_min", "bound_i_max", "bound_t_s"))
+        not data.get("bound_invalidated_by")
+        and all(positive(data.get(k)) for k in ("bound_i_min", "bound_i_max", "bound_t_s"))
         and data.get("bound_ref")
         and data.get("bound_conditions")
         and positive(data["bound_i_min"]) <= positive(data["bound_i_max"])
@@ -313,145 +322,10 @@ def coupled_selection(rows, ident):
 
 
 def circuit_context(project, selection, rows=None):
-    """Choose the nearest active protective device. Never transfer load amps across a converter."""
-    from engineering import active_edges, evaluate, resolve_settings
+    """Return the same per-scenario basis used by the coordination study."""
+    from protection_study import study_context
 
-    rows = evaluate(project) if rows is None else rows
-    nodes = {n["id"]: n for n in project.get("nodes", [])}
-    edges = {e["id"]: e for e in active_edges(project)}
-    incoming = defaultdict(list)
-    for e in edges.values():
-        incoming[e["target"]].append(e["source"])
-    outgoing = defaultdict(list)
-    for e in edges.values():
-        outgoing[e["source"]].append(e["target"])
-    scope, selected = selection
-    device = nodes.get(
-        selected if scope == "node" else edges.get(selected, {}).get("source")
-    )
-    ancestors = set()
-    ambiguous = coupled_selection(rows, selected)
-    while device and device["kind"] not in ("breaker", "motor_protection"):
-        ident = device["id"]
-        parents = incoming[ident]
-        if ident in ancestors or len(parents) > 1:
-            ambiguous = True
-            device = None
-            break
-        ancestors.add(ident)
-        device = nodes.get(parents[0]) if parents else None
-        if device and device["kind"] in ("vfd", "ups", "inverter", "transformer"):
-            device = None
-    scenario = project.get("settings", {}).get("scenario") or "Normal"
-    context = {
-        "device": device,
-        "scenario": scenario,
-        "load_a": None,
-        "loads": [],
-        "motors": [],
-        "notes": [],
-    }
-    if ambiguous:
-        context["coupled"] = True
-        context["notes"].append(
-            "Koblet matevei: selektiv vernsonetilhørighet og belastning krever egen vurdering."
-        )
-        return context
-    if not device:
-        context["notes"].append(
-            "Velg et vern eller en last i en aktiv, radiell matevei."
-        )
-        return context
-
-    def valid(r):
-        return (
-            r.get("scope") == "node"
-            and r.get("status") != "skipped"
-            and r.get("current_a") is not None
-        )
-
-    line = [
-        r
-        for r in rows
-        if valid(r) and r.get("id") == device["id"] and r.get("key") == "rating"
-    ]
-    from engine import number
-
-    currents = [number(r, "current_a", zero=True) for r in line]
-    context["load_a"] = max((a for a in currents if a is not None), default=None)
-    if len(set(currents)) > 1 or any(r.get("phase_currents_a") for r in line):
-        context["notes"].append("IB er største beregnede belastningsstrøm i en fase gjennom vernet.")
-    # An open isolated device or an unanalysable branched circuit cannot have a known current overlay.
-    if not outgoing.get(device["id"]) and not line:
-        context["notes"].append(
-            "Vernet er uten beregnet aktiv matevei i dette driftsbildet."
-        )
-        return context
-    stack = list(reversed(outgoing[device["id"]]))
-    seen = {device["id"]}
-    while stack:
-        ident = stack.pop()
-        if ident in seen or len(incoming[ident]) > 1:
-            context.update(coupled=True, load_a=None, loads=[], motors=[])
-            context["notes"].append(
-                "Flere mateveier berører vernet. Ingen entydig vernsonetilhørighet i dette driftsbildet."
-            )
-            return context
-        seen.add(ident)
-        node = nodes[ident]
-        d = node["data"]
-        if node["kind"] in ("vfd", "ups", "inverter", "transformer"):
-            context["notes"].append(
-                f"{node['name']}: strømmer på sekundærsiden vises ved vernet på utgangen."
-            )
-            continue
-        if node["kind"] in ("load", "motor", "lamp", "socket"):
-            matches = [
-                r
-                for r in rows
-                if valid(r) and r.get("id") == ident and r.get("key") == "load"
-            ]
-            currents = [
-                number(
-                    r,
-                    "local_current_a" if "local_current_a" in r else "current_a",
-                    zero=True,
-                )
-                for r in matches
-            ]
-            amps = max((v for v in currents if v is not None), default=None)
-            context["loads"].append((ident, node.get("name") or ident, amps))
-        if node["kind"] == "motor" or any(
-            k in d for k in ("start_trace", "start_current_a", "start_duration_s")
-        ):
-            case = d.get("start_case")
-            doc = d.get("start_ref")
-            try:
-                vals = motor_series(d)
-            except ValueError as exc:
-                vals = []
-                context["notes"].append(str(exc))
-            if not doc or not case or case not in ("*", scenario):
-                if vals or doc:
-                    context["notes"].append(
-                        f"{node['name']}: angi startreferanse og gjeldende driftsbilde."
-                    )
-                vals = []
-            if vals:
-                context["motors"].append(
-                    {
-                        "id": ident,
-                        "name": node.get("name") or ident,
-                        "points": vals,
-                        "ref": doc,
-                    }
-                )
-            elif node["kind"] == "motor" and not any("start" in k for k in d):
-                context["notes"].append(f"{node['name']}: startstrøm/-tid er uavklart.")
-        stack.extend(reversed(outgoing[ident]))
-    context["system"] = resolve_settings(project, "node", device["id"]).get("system")
-    context["notes"] = list(dict.fromkeys(context["notes"]))
-    return context
+    return study_context(project, selection, rows)
 
 
 def assessment(data, context, motor=None):
@@ -529,7 +403,11 @@ def compatible_data(data, system):
                 if mismatch
                 else "Et kurveområde mangler dokumentert gyldighet ved valgt Ir."
             )
-    if system == "DC":
+    if data.get("curve_invalidated_by"):
+        result.pop("curve_points", None)
+        result.pop("instantaneous_a", None)
+        result["_curve_warning"] = "Den tidligere karakteristikken gjelder en annen innstilling."
+    if system == "DC" or data.get("bound_invalidated_by"):
         result.pop("bound_ref", None)
     elif system and system.startswith("AC"):
         result.pop("trip_ref", None)
@@ -839,159 +717,22 @@ def draw_chart(canvas, data, context=None, compare=None, motor=None, readout=Non
 
 
 def open_circuit_chart(master, project, selection, profiles, rows=None):
-    context = circuit_context(project, selection, rows)
-    device = context.get("device")
-    data, origin = (
-        resolve_device(device, profiles)
-        if device
-        else ({}, "Velg et vern i den aktive mateveien.")
-    )
-    window = tk.Toplevel(master)
-    window.title("Strøm–tid-diagram · " + (device["name"] if device else "Aktiv krets"))
-    window.transient(master.winfo_toplevel())
-    window.geometry("950x690")
-    window.minsize(600, 410)
-    outer = ttk.Frame(window, padding=12)
-    outer.pack(fill="both", expand=True)
-    top = ttk.Frame(outer)
-    top.pack(fill="x")
-    name = device.get("name") if device else "Ingen aktiv verntilkobling"
-    ttk.Label(
-        top,
-        text=f"{name}    {data.get('model', '')}",
-        font=("TkDefaultFont", 14, "bold"),
-    ).pack(side="left")
-    ttk.Label(top, text="Driftsbilde  ·  " + context["scenario"]).pack(side="right")
-    book = ttk.Notebook(outer)
-    book.pack(fill="both", expand=True, pady=(8, 5))
-    graph = ttk.Frame(book, padding=5)
-    source = ttk.Frame(book, padding=8)
-    book.add(graph, text="Strøm–tid")
-    book.add(source, text="Punkter, kilder og vilkår")
-    controls = ttk.Frame(graph)
-    controls.pack(fill="x")
-    ttk.Label(controls, text="Motorstart").pack(side="left")
-    motors = context["motors"]
-    options = ["Skjul", *[f"{v['name']}  ·  {v['id']}" for v in motors]]
-    selected = next(
-        (i + 1 for i, m in enumerate(motors) if m["id"] == selection[1]),
-        1 if motors else 0,
-    )
-    choice = ttk.Combobox(
-        controls,
-        values=options,
-        state="readonly" if motors else "disabled",
-        width=29,
-    )
-    choice.current(selected)
-    choice.pack(side="left", padx=6)
-    pos = tk.StringVar(window)
-    ttk.Label(controls, textvariable=pos, width=26, anchor="e").pack(side="right")
-    canvas = tk.Canvas(
-        graph, bg="white", highlightthickness=1, highlightbackground="#acbcc3"
-    )
-    canvas.pack(fill="both", expand=True, pady=(6, 3))
-    legend = ttk.Label(
-        graph,
-        text="Grønt · termisk bånd    Oker · magnetisk terskel    Grå · innstillinger    Blå · drift    Rød · motorstart",
-        wraplength=740,
-    )
-    legend.pack(anchor="w")
-    status = tk.StringVar(window)
-    ttk.Label(graph, textvariable=status, wraplength=790).pack(anchor="w", pady=(3, 0))
-    detail = tk.Text(
-        source, wrap="word", font="TkDefaultFont", padx=9, pady=6, relief="flat"
-    )
-    sb = ttk.Scrollbar(source, command=detail.yview)
-    detail.configure(yscrollcommand=sb.set)
-    sb.pack(side="right", fill="y")
-    detail.pack(fill="both", expand=True)
-    compatible = compatible_data(data, context.get("system"))
+    """Open a read-only, nonblocking comparison from an inspector or external caller."""
+    from coordination_ui import CoordinationWindow
 
-    def update(_=None):
-        ix = choice.current()
-        motor = motors[ix - 1] if ix > 0 else None
-        draw_chart(canvas, data, context, motor=motor, readout=pos)
-        lines = assessment(compatible, context, motor)
-        status.set("\n".join(lines[:2]))
-        points, zone, cert, errors = sources_for_plot(compatible)
-        contents = [
-            origin,
-            str(data.get("curve_ref") or data.get("equipment_ref") or ""),
-            str(data.get("curve_conditions") or ""),
-            str(compatible.get("_curve_warning") or ""),
-        ]
-        if positive(data.get("rating")):
-            contents.append("Merkestrøm In  ·  " + no(positive(data["rating"])) + " A")
-        if data.get("adjustable_ir"):
-            contents.append(
-                "Innstilt strøm Ir  ·  "
-                + no(positive(data.get("ir_a")))
-                + " A"
-            )
-        if points:
-            contents.extend(
-                ["", "Termisk bånd   ·   strøm [A]   ·   nedre / øvre tid [s]"]
-            )
-            contents.extend(
-                f"{no(a)} A     {no(lo)} – {no(hi)} s" for a, lo, hi in points
-            )
-        if zone:
-            contents.extend(
-                ["", f"Magnetisk terskel   {no(zone[0])} – {no(zone[1])} A"]
-            )
-        for a, b, t, what in cert:
-            contents.extend(
-                [
-                    what + f"   {no(a)} – {no(b)} A / {no(t)} s",
-                    str(
-                        data.get("bound_ref")
-                        if what.startswith("Dokumentert AC")
-                        else data.get("trip_ref")
-                    ),
-                ]
-            )
-        if not points:
-            contents.append(
-                "Termisk toleransebånd krever dokumenterte tidsverdier for denne modellen og innstillingen."
-            )
-        refs = reference_currents(data)
-        if refs:
-            contents.extend(["", "Referansestrømmer og innstillinger (A)"])
-            contents.extend(f"{label}   {no(v)} A" for label, v in refs)
-            contents.append(
-                "Grå markører viser absolutte strømmer. Utløsetid krever et dokumentert punkt eller tidsbånd."
-            )
-        for key, label in (
-            ("trip_unit", "Utløser"),
-            ("ics_ka", "Ics (kA)"),
-            ("ics_ref", "Ics-kilde"),
-            ("icu_ka", "Icu (kA)"),
-            ("icu_voltage", "Icu ved"),
-            ("icu_standard", "Icu ifølge"),
-            ("icu_ref", "Icu-kilde"),
-            ("rcd_type", "Jordfeiltype"),
-            ("rcd_ma", "Merkedifferansestrøm (mA)"),
-            ("source_page", "Rapportside"),
-            ("equipment_ref", "Apparatdokumentasjon"),
-        ):
-            if data.get(key) not in (None, ""):
-                contents.append(f"{label}   ·   {data[key]}")
-        contents.extend(["", "Drift  ·  " + context["scenario"], *lines])
-        contents.extend(
-            f"{name}   ·   {no(amps)} A" for _, name, amps in context["loads"]
-        )
-        if motor:
-            contents.extend(["", motor["name"] + "   ·   " + str(motor["ref"])])
-            contents.extend(f"{no(a)} A   /   {no(t)} s" for t, a in motor["points"])
-        contents.extend(["", *errors, *context["notes"]])
-        detail.configure(state="normal")
-        detail.delete("1.0", "end")
-        detail.insert("end", "\n".join(contents))
-        detail.configure(state="disabled")
+    return CoordinationWindow(master, project, selection, profiles, rows, read_only=True)
 
-    choice.bind("<<ComboboxSelected>>", update)
-    canvas.bind("<Configure>", update)
-    update()
-    ttk.Button(outer, text="Lukk", command=window.destroy).pack(anchor="e")
-    return window
+
+def edit_coordination(master, project, selection, profiles, rows=None, *, read_only=False):
+    """Return one changed project draft on confirmation. Restore the parent modal grab."""
+    from coordination_ui import CoordinationWindow
+
+    previous = master.grab_current()
+    window = CoordinationWindow(master, project, selection, profiles, rows, read_only=read_only)
+    try:
+        window.grab_set()
+        window.wait_window()
+    finally:
+        if previous is not None and previous.winfo_exists():
+            previous.grab_set()
+    return window.answer

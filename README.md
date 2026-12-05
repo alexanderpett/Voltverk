@@ -13,6 +13,12 @@ python main.py
 
 Dobbeltklikk på et objekt eller en forbindelse for å åpne kursen. F5 beregner gjeldende driftsscenario. Ctrl+P åpner rapportdialogen. Se [brukerveiledningen](Brukerveiledning.md) og [faggrunnlaget](Faggrunnlag.html) for beregningsforutsetninger, datagrunnlag og dekningsgrenser.
 
+## Prøv vernkoordinering på tre effektbrytere
+
+Velg **Fil → Åpne beregningseksempel… → Selektivitet.voltverk**. Marker Q3 i tegningen og velg **Kontroll → Strøm–tid og selektivitet…**. Sett avlesningsstrømmen til **10 000 A**. Q2 har da tidligste oppstrøms tid 0,14 s og Q3 har seneste nedstrøms tid 0,08 s. Velg Q2 under **Juster vern** og endre korttidsforsinkelsen tsd fra 0,2 s til 0 s. Tidsmarginen går fra +0,06 s til −0,06 s. **Avbryt** lar deg gjenta forsøket med de opprinnelige innstillingene.
+
+[Vernvalg med kursens dimensjoneringsgrunnlag](docs/vernvalg.png) · [Strøm–tid-diagram med tre vern og selektivitetstabell](docs/vernkoordinering.png)
+
 ## Prinsipper for utviklingen
 
 - **Tegningen kommer først.** En ukjent verdi skal kunne stå åpen. Separate kilder, omløp og avgreninger skal kunne tegnes slik de er bygget. Beregningsmotoren angir hvilke driftstilfeller den kan løse.

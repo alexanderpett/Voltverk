@@ -51,6 +51,15 @@ def protection_current(data):
     setting = number(data, "ir_a")
     if setting is None:
         return None
+    if data.get("protection_model"):
+        from protection_characteristics import MODEL, discrete_ir_steps
+
+        # The named MicroLogic release has physical detents. An imported
+        # numerical setting can be inside the range without being selectable.
+        if data["protection_model"] == MODEL and (
+            not isinstance(data.get("order_code"), str) or setting not in discrete_ir_steps(data)
+        ):
+            return None
     bounds = data.get("thermal_setting_range_a")
     if bounds is not None:
         if not isinstance(bounds, (list, tuple)) or len(bounds) != 2:
@@ -351,6 +360,7 @@ class Checks:
                 "Kabelens strømføringsevne",
                 "pending",
                 "Mangler " + ", ".join(needed) + ".",
+                cable_capacity={"iz_a": iz} if iz is not None else {},
             )
         else:
             self.put(

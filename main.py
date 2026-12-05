@@ -257,7 +257,7 @@ class App(HistoryMixin, EditorMixin):
                 ("Prosjektets beregningsgrunnlag…", self.basis),
                 ("Driftsscenario…", self.scenarios),
                 ("Foranliggende nett…", self.upstream),
-                ("Strøm–tid-diagram…", self.current_chart),
+                ("Strøm–tid og selektivitet…", self.current_chart),
                 ("Vurder tiltak…", self.fix),
                 ("Velg kabel fra tabell…", self.cable_table),
                 ("Eksporter rapport…", self.report),
@@ -270,7 +270,7 @@ class App(HistoryMixin, EditorMixin):
                 ("Brukerveiledning", self.guide),
                 ("Faggrunnlag", lambda: webbrowser.open((BASE / "Faggrunnlag.html").as_uri())),
                 ("Importmerknader", self.import_notes),
-                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.5 · PC-utgave\nProsjektformat 2", parent=self.root)),
+                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.6 · PC-utgave\nProsjektformat 2", parent=self.root)),
             ],
         )
         menu(
@@ -503,6 +503,7 @@ class App(HistoryMixin, EditorMixin):
         self.inspector = Inspector(shell, self.apply, self.note)
         self.inspector.set_tooltips(self.help_bubbles.get())
         self.inspector.on_cable_table = self.cable_table
+        self.inspector.on_coordination = self.current_chart
         self.inspector.on_equipment = self.equipment
         self.inspector.on_upstream = self.upstream
         self.property_width = 305
@@ -1221,10 +1222,13 @@ class App(HistoryMixin, EditorMixin):
         if not self.inspector.flush():
             return
         from circuit_editor import edit_circuit
-        from project import validate_project
 
         updated = edit_circuit(self.root, self.project, self.selection, read_only=True) if self.is_reader() else edit_circuit(self.root, self.project, self.selection)
-        if updated is None or updated == self.project:
+        self.adopt_course_changes(updated)
+
+    def adopt_course_changes(self, updated):
+        from project import validate_project
+        if updated is None or updated == self.project or self.is_reader():
             return
         try:
             validate_project(updated)
@@ -1243,15 +1247,13 @@ class App(HistoryMixin, EditorMixin):
             return
         if not self.inspector.flush():
             return
-        import sqlite3
-        from equipment_library import Library, supplied_profiles
-        from time_current import open_circuit_chart
+        from equipment_library import available_profiles
+        from time_current import edit_coordination
 
-        try:
-            profiles = Library().all()
-        except (OSError, sqlite3.Error):
-            profiles = supplied_profiles()
-        return open_circuit_chart(self.root, self.project, self.selection, profiles, self.results or None)
+        self.adopt_course_changes(edit_coordination(
+            self.root, self.project, self.selection, available_profiles(), self.results or None,
+            read_only=self.is_reader(),
+        ))
 
     def equipment(self):
         if not self.inspector.flush():
@@ -1260,7 +1262,13 @@ class App(HistoryMixin, EditorMixin):
         if not obj or self.selection[0] != "node":
             self.library()
             return
-        from equipment_library import choose_equipment, apply_equipment
+        from equipment_library import choose_equipment, apply_equipment, choose_protection
+
+        if obj["kind"] in ("breaker", "motor_protection"):
+            if self.is_reader():
+                return self.current_chart()
+            self.adopt_course_changes(choose_protection(self.root, self.project, obj))
+            return
 
         current = next(
             (

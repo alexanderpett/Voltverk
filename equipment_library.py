@@ -283,10 +283,36 @@ def characteristic(data):
     )
 
 
+def device_class(row):
+    data = row["data"]
+    if data.get("device_class"):
+        return str(data["device_class"])
+    if row["kind"] == "breaker" and data.get("characteristic") in ("B", "C", "D"):
+        return "Automatsikring"
+    return KINDS.get(row["kind"], "Ukjent")
+
+
+def facet_value(row, key):
+    data = row["data"]
+    if key == "device_class":
+        return device_class(row)
+    if key == "make":
+        return str(data.get("manufacturer") or "Ukjent")
+    if key == "poles":
+        return pole_label(data.get("poles"))
+    if key == "rating":
+        value = data.get("rating")
+        return f"{value:g}".replace(".", ",") if isinstance(value, (float, int)) else "Ukjent"
+    if key == "curve":
+        return characteristic(data) or "Ukjent"
+    return str(data.get(key) or "Ukjent")
+
+
 def filter_profiles(
-    rows, *, kind=None, make="", model="", rating="", poles="", curve=""
+    rows, *, kind=None, make="", model="", rating="", poles="", curve="",
+    device_class="", trip_unit=""
 ):
-    if rating.strip() and rating != "Alle":
+    if rating.strip() and rating not in ("Alle", "Ukjent"):
         try:
             amps = float(rating.replace(",", "."))
         except ValueError:
@@ -315,6 +341,9 @@ def filter_profiles(
             or (characteristic(p["data"]) or "Ukjent").casefold() == curve.casefold()
         )
         and (amps is None or p["data"].get("rating") == amps)
+        and (rating != "Ukjent" or p["data"].get("rating") is None)
+        and (device_class in ("", "Alle") or facet_value(p, "device_class") == device_class)
+        and (trip_unit in ("", "Alle") or facet_value(p, "trip_unit") == trip_unit)
     ]
 
 
@@ -549,10 +578,16 @@ class EquipmentDialog:
         self.kind = kind
         self.initial = initial
         self.load = load_a
+        self.project_result = None
+        self.staged_project = None
+        self.staged_screen = None
+        self.staged_id = None
+        self._filtering = True
         self.context = self.screening = None
         self.catalogue = []
         self.facet_widgets = {}
         self._pending_candidates = set()
+        self.study_legend = ""
         self._screening_timer = self._screening_worker = self._executor = None
         self._catalogue_revision = 0
         self.installed_row = None
@@ -588,86 +623,82 @@ class EquipmentDialog:
         is_protective = kind in ("breaker", "motor_protection")
         from native_layout import place_dialog
         place_dialog(win, master, (1220 if is_protective else 980, 700), (680, 440))
-        filters = ttk.Frame(win, padding=10)
+        from native_layout import filter_grid, ui_font, wrap_at_width
+        if self.screening:
+            title = ttk.Frame(win, padding=(12, 9, 12, 0))
+            title.pack(fill="x")
+            ttk.Label(title, text=initial["data"].get("tag") or initial["name"],
+                      font=("TkDefaultFont", 13, "bold")).pack(side="left")
+            ttk.Label(title, text="Driftsscenario · " + self.context["scenario"]).pack(side="right")
+            self.criteria = ttk.Label(win, text=self.screening.criteria_summary(), padding=(12, 4))
+            self.criteria.pack(anchor="w")
+            wrap_at_width(self.criteria, win, allowance=26)
+        filters = ttk.Frame(win, padding=(10, 4, 10, 8))
         filters.pack(fill="x")
         self.filters = {}
-        filter_columns = [
-            ("kind", "Type"),
-            ("make", "Fabrikat"),
-            ("model", "Modell / artikkelnummer"),
-            ("rating", "In (A)"),
-        ]
-        if is_protective or not kind:
-            filter_columns += [
-                ("poles", "Poltall"),
-                ("curve", "Karakteristikk / utløser"),
+        if is_protective:
+            filter_columns = [
+                ("device_class", "Bryterklasse"), ("make", "Fabrikat"), ("trip_unit", "Utløserenhet"),
+                ("curve", "Karakteristikk / klasse"), ("poles", "Poltall"), ("rating", "Merkestrøm In (A)"),
+                ("model", "Modell / artikkelnummer"),
             ]
-        from native_layout import filter_grid, ui_font, wrap_at_width
+        else:
+            filter_columns = [("kind", "Type"), ("make", "Fabrikat"), ("rating", "In (A)"),
+                              ("model", "Modell / artikkelnummer")]
+            if not kind:
+                filter_columns.extend([("poles", "Poltall"), ("curve", "Karakteristikk / klasse")])
         controls = []
         for key, label in filter_columns:
             caption = ttk.Label(filters, text=label)
-            v = tk.StringVar(
-                filters, value=KINDS.get(kind, "Alle") if key == "kind" else ""
-            )
+            v = tk.StringVar(filters)
             if key == "kind":
-                widget = ttk.Combobox(
-                    filters,
-                    textvariable=v,
-                    values=["Alle", *KINDS.values()],
-                    state="disabled" if kind else "readonly",
-                )
-            elif key in ("poles", "curve"):
-                mounted_poles = (
-                    initial.get("data", {}).get("poles")
-                    if initial and key == "poles"
-                    else None
-                )
-                v.set(
-                    pole_label(mounted_poles) if mounted_poles is not None else "Alle"
-                )
-                widget = ttk.Combobox(
-                    filters, textvariable=v, state="readonly", width=14, values=["Alle"]
-                )
-                self.facet_widgets[key] = widget
-            elif key in ("make", "rating"):
-                v.set("Alle")
-                widget = ttk.Combobox(filters, textvariable=v, width=14, values=("Alle",))
-                self.facet_widgets[key] = widget
-            else:
+                v.set(KINDS.get(kind, "Alle"))
+                widget = ttk.Combobox(filters, textvariable=v, values=["Alle", *KINDS.values()],
+                                      state="disabled" if kind else "readonly")
+            elif key == "model":
                 from field_guidance import guided_input
-
-                widget = guided_input(filters, v, "filter_model", width=14,
-                                      prompt="Søk i navn og nummer",
+                widget = guided_input(filters, v, "filter_model", width=15, prompt="Søk i navn og nummer",
                                       hint="Skriv hele eller deler av modellbetegnelsen, produktnavnet eller artikkelnummeret.")
-
+            else:
+                v.set(pole_label(initial["data"]["poles"]) if key == "poles" and initial
+                      and initial["data"].get("poles") else "Alle")
+                widget = ttk.Combobox(filters, textvariable=v, width=13, values=("Alle",), state="readonly")
+                self.facet_widgets[key] = widget
             controls.append((caption, widget))
             self.filters[key] = v
-            v.trace_add("write", lambda *_: self.refresh())
-        minimum = max(122, max(ui_font(filters).measure(label) for _, label in filter_columns) + 12)
+            v.trace_add("write", lambda *_: self.refresh() if not self._filtering else None)
+        minimum = max(112, max(ui_font(filters).measure(label) for _, label in filter_columns) + 12)
         filter_grid(filters, controls, len(controls), minimum)
+        bar = ttk.Frame(win, padding=10)
+        bar.pack(side="bottom", fill="x")
+        self.pages = None
         if self.screening:
-            scenario = self.context["scenario"]
-            ttl = f"{initial['name']}    ·    Driftsbilde {scenario}"
-            title = ttk.Label(win, text=ttl, padding=(13, 0, 10, 6), justify="left")
-            title.pack(anchor="w")
-            wrap_at_width(title, win, allowance=44)
-        panes = ttk.Panedwindow(win, orient="horizontal")
-        panes.pack(fill="both", expand=True, padx=10)
-        left = ttk.Frame(panes)
-        right = ttk.Frame(panes, padding=(8, 0, 0, 0))
-        panes.add(left, weight=2 if self.screening else 1)
-        panes.add(right, weight=1)
-        columns = [("make", "Fabrikat", 86), ("amp", "In (A)", 52)]
+            self.pages = ttk.Notebook(win)
+            self.pages.pack(fill="both", expand=True, padx=10)
+            left = ttk.Frame(self.pages)
+            right = ttk.Frame(self.pages, padding=6)
+            self.pages.add(left, text="Vernliste")
+            self.pages.add(right, text="Verndata og kurve")
+            self.pages.bind("<<NotebookTabChanged>>", lambda _: self.details() if hasattr(self, "info") else None)
+        else:
+            panes = ttk.Panedwindow(win, orient="horizontal")
+            panes.pack(fill="both", expand=True, padx=10)
+            left = ttk.Frame(panes)
+            right = ttk.Frame(panes, padding=(8, 0, 0, 0))
+            panes.add(left, weight=1)
+            panes.add(right, weight=1)
+        columns = [("make", "Fabrikat", 88), ("amp", "In (A)", 54)]
         if self.screening:
-            columns += [
-                ("time", "Utkoblingstid", 108),
-                ("motor", "Motorstart", 120),
-                ("drift", "Dimensjonerende strøm IB", 162),
+            columns = [
+                ("make", "Fabrikat", 82), ("class", "Bryterklasse", 95),
+                ("unit", "Utløser / kar.", 92), ("poles", "Poler", 43), ("amp", "In (A)", 55),
+                ("drift", "IB / In, Ir", 92), ("motor", "Start", 100), ("time", "Utkobling", 87),
+                ("breaking", "Bryteevne", 107),
             ]
         self.tree = ttk.Treeview(
             left, columns=[c[0] for c in columns], selectmode="browse", height=10
         )
-        for key, label, width in [("#0", "Modell", 160), *columns]:
+        for key, label, width in [("#0", "Modell", 240 if self.screening else 160), *columns]:
             self.tree.heading(key, text=label)
             minimum = max(min(width, 75), ui_font(self.tree, "Treeview.Heading").measure(label) + 14)
             self.tree.column(key, width=max(width, minimum), minwidth=minimum, stretch=True)
@@ -680,6 +711,8 @@ class EquipmentDialog:
         sb.grid(row=0, column=1, sticky="ns")
         hb.grid(row=1, column=0, sticky="ew")
         self.tree.bind("<<TreeviewSelect>>", lambda _: self.details())
+        self.tree.tag_configure("tinted", background="#edf3f6")
+        self.tree.tag_configure("mounted", foreground="#21475a", font=("TkDefaultFont", 9, "bold"))
         self.tree.bind("<Double-1>", lambda _: self.use() if select else self.edit())
         self.head = ttk.Label(right, font=("TkDefaultFont", 13, "bold"))
         self.head.pack(anchor="w")
@@ -704,7 +737,8 @@ class EquipmentDialog:
         self.pin_button = ttk.Button(
             right, text="Fest kurve for sammenligning", command=self.pin
         )
-        self.pin_button.pack(anchor="w", pady=(0, 5))
+        if not self.screening:
+            self.pin_button.pack(anchor="w", pady=(0, 5))
         self.detail_mode = tk.StringVar(win, value="Alle kriterier")
         if self.screening:
             detail_bar = ttk.Frame(right)
@@ -719,6 +753,7 @@ class EquipmentDialog:
                     "Utkoblingstid",
                     "Motorstart",
                     "Dimensjonerende strøm IB",
+                    "Bryteevne",
                     "Produktdata",
                 ),
             )
@@ -743,23 +778,33 @@ class EquipmentDialog:
         self.info.configure(yscrollcommand=scroller.set)
         scroller.pack(side="right", fill="y")
         self.info.pack(side="left", fill="both", expand=True)
-        bar = ttk.Frame(win, padding=10)
-        bar.pack(fill="x")
-        for label, cmd in [
-            ("Ny profil", self.create),
-            ("Rediger / kopier", self.edit),
-            ("Slett", self.delete),
-        ]:
-            ttk.Button(bar, text=label, command=cmd).pack(side="left", padx=2)
-        if initial:
-            ttk.Button(bar, text="Lagre fra markering", command=self.capture).pack(
-                side="left", padx=2
-            )
-        ttk.Button(bar, text="Lukk", command=win.destroy).pack(side="right")
-        self.use_button = None
+        if self.screening:
+            self.counter = tk.StringVar(bar)
+            ttk.Label(bar, textvariable=self.counter).pack(side="left", padx=(0, 5))
+            ttk.Button(bar, text="Nullstill filtre", command=self.reset_filters).pack(side="left", padx=3)
+            more = ttk.Menubutton(bar, text="Bibliotek")
+            menu = tk.Menu(more, tearoff=False)
+            for label, cmd in (("Ny profil", self.create), ("Rediger / kopier", self.edit),
+                               ("Slett", self.delete), ("Lagre fra markering", self.capture)):
+                menu.add_command(label=label, command=cmd)
+            more.configure(menu=menu)
+            more.pack(side="left")
+        else:
+            for label, cmd in (("Ny profil", self.create), ("Rediger / kopier", self.edit), ("Slett", self.delete)):
+                ttk.Button(bar, text=label, command=cmd).pack(side="left", padx=2)
+            if initial:
+                ttk.Button(bar, text="Lagre fra markering", command=self.capture).pack(side="left", padx=2)
+        ttk.Button(bar, text="Avbryt" if select else "Lukk", command=win.destroy).pack(side="right")
+        self.use_button = self.study_button = None
         if select:
-            self.use_button = ttk.Button(bar, text="Bruk profil", command=self.use)
+            self.use_button = ttk.Button(bar, text="Velg", command=self.use)
             self.use_button.pack(side="right", padx=5)
+        if self.screening:
+            self.study_button = ttk.Button(bar, text="Sammenlign og juster…", command=self.coordinate)
+            self.study_button.pack(side="right", padx=3)
+        win.bind("<Escape>", lambda _: win.destroy())
+        self.tree.bind("<Return>", lambda _: self.use() if select else self.edit())
+        self._filtering = False
         self.reload_catalogue()
         win.grab_set()
 
@@ -767,11 +812,15 @@ class EquipmentDialog:
         if self.tree.identify_region(event.x, event.y) != "cell":
             return
         selected = self.tree.identify_column(event.x)
-        field = {"#3": "Utkoblingstid", "#4": "Motorstart", "#5": "Dimensjonerende strøm IB"}.get(
-            selected
-        )
+        index = int(selected.removeprefix("#")) - 1
+        if index < 0:
+            return
+        column = self.tree["columns"][index]
+        field = {"time": "Utkoblingstid", "motor": "Motorstart", "drift": "Dimensjonerende strøm IB",
+                 "breaking": "Bryteevne"}.get(column)
         if field:
             self.detail_mode.set(field)
+            self.pages.select(1)
             self.details()
 
     def current(self):
@@ -787,26 +836,17 @@ class EquipmentDialog:
             self.screening.set_catalogue(
                 [p for p in self.catalogue if not p.get("installed")]
             )
-        relevant = [
-            p["data"]
-            for p in self.catalogue
-            if self.kind is None or self.kind == p["kind"]
-        ]
-        facets = {
-            "poles": {pole_label(d.get("poles")) for d in relevant},
-            "curve": {characteristic(d) or "Ukjent" for d in relevant},
-        }
-        makes = sorted({str(d["manufacturer"]) for d in relevant if d.get("manufacturer")}, key=str.casefold)
-        ratings = sorted({value for d in relevant if (value := d.get("rating")) is not None
-                          and isinstance(value, (int, float))})
-        facets.update(make=makes, rating=[f"{value:g}".replace(".", ",") for value in ratings])
-        for key, widget in self.facet_widgets.items():
-            values = sorted(facets[key], key=str.casefold) if key in ("poles", "curve") else facets[key]
-            options = ["Alle", *values]
-            widget.configure(values=options)
-            if key in ("poles", "curve") and self.filters[key].get() not in options:
-                self.filters[key].set("Alle")
         self.refresh(focus)
+
+    def reset_filters(self):
+        self._filtering = True
+        try:
+            for key, variable in self.filters.items():
+                if key != "kind":
+                    variable.set("" if key == "model" else "Alle")
+        finally:
+            self._filtering = False
+        self.refresh()
 
     def refresh(self, focus=None):
         from protection_picker import PENDING_TIME
@@ -814,17 +854,37 @@ class EquipmentDialog:
         self._stop_screening_timer()
         self._pending_candidates.clear()
         old = self.current()
-        kind = next(
-            (k for k, v in KINDS.items() if v == self.filters["kind"].get()), None
-        )
-        rows = filter_profiles(
-            self.catalogue,
-            kind=kind,
-            **{k: v.get() for k, v in self.filters.items() if k != "kind"},
-        )
+        kind = self.kind
+        if "kind" in self.filters:
+            kind = next((k for k, v in KINDS.items() if v == self.filters["kind"].get()), None)
+        matching = [row for row in self.catalogue if kind is None or row["kind"] == kind]
+        self._filtering = True
+        try:
+            # Each choice narrows the options to its right. A class or make change
+            # clears only later selections that no longer exist in that catalogue slice.
+            for key, widget in self.facet_widgets.items():
+                values = {facet_value(row, key) for row in matching}
+                if key in ("rating", "poles"):
+                    def numeric_key(v):
+                        try:
+                            return (0, float(v.replace(",", ".")), v)
+                        except ValueError:
+                            return (1, 0, v)
+                    options = sorted(values, key=numeric_key)
+                else:
+                    options = sorted(values, key=str.casefold)
+                widget.configure(values=("Alle", *options))
+                val = self.filters[key].get()
+                if val not in values and val != "Alle":
+                    self.filters[key].set("Alle")
+                elif val != "Alle":
+                    matching = [row for row in matching if facet_value(row, key) == val]
+        finally:
+            self._filtering = False
+        rows = filter_profiles(matching, model=self.filters["model"].get())
         self.tree.delete(*self.tree.get_children())
         self.rows = {r["id"]: r for r in rows}
-        for r in rows:
+        for index, r in enumerate(rows):
             d = r["data"]
             scores = (
                 [v.label for v in self.screening.assess(r, full=False)]
@@ -833,17 +893,17 @@ class EquipmentDialog:
             )
             if scores and scores[0] == PENDING_TIME:
                 self._pending_candidates.add(r["id"])
-            self.tree.insert(
-                "",
-                "end",
-                iid=r["id"],
-                text=r["name"],
-                values=(
-                    d.get("manufacturer", ""),
-                    d.get("rating", ""),
-                    *scores,
-                ),
-            )
+            if self.screening:
+                score_time, score_motor, score_load = scores
+                capacity = self.screening.breaking(r).label
+                values = (d.get("manufacturer", "—"), device_class(r), d.get("trip_unit") or characteristic(d) or "—",
+                          pole_label(d.get("poles")), facet_value(r, "rating"), score_load, score_motor, score_time, capacity)
+            else:
+                values = (d.get("manufacturer", ""), d.get("rating", ""))
+            tags = ("mounted",) if r.get("installed") else (("tinted",) if index % 2 else ())
+            self.tree.insert("", "end", iid=r["id"], text=r["name"], values=values, tags=tags)
+        if self.screening:
+            self.counter.set(f"{len(rows)} treff")
         selected_id = (self.installed_row or {}).get("id") or (self.initial or {}).get(
             "data", {}
         ).get("equipment_profile_id")
@@ -920,6 +980,8 @@ class EquipmentDialog:
         self.details()
 
     def plot_data(self, row):
+        if self.staged_id == row["id"] and self.staged_screen:
+            return self.staged_screen.installed["data"]
         if not self.screening:
             return row["data"]
         if row.get("installed"):
@@ -927,8 +989,30 @@ class EquipmentDialog:
         return self.screening.candidate(row)
 
     def plot(self):
+        if self.pages is not None and self.pages.index("current") == 0:
+            return
         row = self.current()
-        if row:
+        if row and self.screening:
+            from coordination_plot import device_letter, plot
+            from protection_curves import curve_evidence
+            from protection_picker import characteristic_data
+            from time_current import resolve_device
+
+            screen = self.staged_screen if self.staged_id == row["id"] else self.screening
+            profiles = self.catalogue
+            chain = screen.context.get("chain") or [self.initial]
+            series, names = [], []
+            for i, node in enumerate(chain):
+                data = ({**row["data"], **self.plot_data(row)} if i == 0 else
+                        {**node["data"], **resolve_device(node, profiles)[0]})
+                evidence = characteristic_data(data, screen.context)
+                letter = device_letter(i)
+                series.append((letter, curve_evidence(evidence, screen.context["system"]), data))
+                names.append(f"{letter} · {row['name'] if i == 0 else node['data'].get('tag') or node['name']}")
+            self.study_legend = "     ".join(names)
+            self.legend.configure(text=self.study_legend)
+            plot(self.canvas, series, screen.context, motor=next(iter(screen.context.get("motors", [])), None))
+        elif row:
             draw_curve(
                 self.canvas,
                 self.plot_data(row),
@@ -947,12 +1031,13 @@ class EquipmentDialog:
         self.head.configure(text=row["name"] if row else "Ingen treff")
         if self.use_button is not None:
             self.use_button.configure(
-                text="Behold montert vern"
-                if row and row.get("installed")
-                else "Bruk profil",
+                text="Bruk justeringer" if row and self.staged_id == row["id"] else
+                     "Behold montert vern" if row and row.get("installed") else "Velg vern" if self.screening else "Bruk profil",
                 state="normal" if row else "disabled",
             )
-        d = row["data"] if row else {}
+        if self.study_button:
+            self.study_button.configure(state="normal" if row else "disabled")
+        d = {**row["data"], **self.plot_data(row)} if row else {}
         self.pin_button.configure(
             text="Fjern sammenligningskurve"
             if self.pinned
@@ -964,7 +1049,7 @@ class EquipmentDialog:
             else ["disabled"]
         )
         self.legend.configure(
-            text=(
+            text=self.study_legend if self.screening else (
                 "Grønt · termisk bånd     Oker · magnetisk terskel"
                 + ("\nLilla stiplet · " + self.pinned["name"] if self.pinned else "")
             )
@@ -984,7 +1069,7 @@ class EquipmentDialog:
             text = f"Bestillingsnr. {d['order_code']}\n" + text
         if d.get("icn_ka"):
             text = (
-                f"Icn {d['icn_ka']} kA ved {d['icn_voltage']} · {d['icn_standard']}\n"
+                f"Icn {d['icn_ka']} kA ved {d.get('icn_voltage') or 'uavklart spenning'} · {d.get('icn_standard') or 'standard ikke angitt'}\n"
                 + text
             )
         for key, label in (
@@ -1001,19 +1086,23 @@ class EquipmentDialog:
         ):
             if d.get(key) is not None:
                 text += f"\n{label} · {d[key]}"
+        if isinstance(d.get("icu_ratings"), list):
+            for rating in d["icu_ratings"]:
+                if isinstance(rating, dict) and all(k in rating for k in ("min_v","max_v","ka")):
+                    text += f"\nIcu ved {rating['min_v']}–{rating['max_v']} V AC · {rating['ka']} kA"
         if self.screening and row:
-            labels = ("Utkoblingstid", "Motorstart", "Dimensjonerende strøm IB")
+            labels = ("Utkoblingstid", "Motorstart", "Dimensjonerende strøm IB", "Bryteevne")
             from protection_picker import PENDING_TIME
 
-            worker = self._screening_worker
-            inflight = worker is not None and worker[:2] == (
-                self._catalogue_revision,
-                row["id"],
-            )
-            results = self.screening.assess(row, full=not inflight)
+            if self.staged_id == row["id"] and self.staged_screen:
+                screen = self.staged_screen
+                mounted = {"id": row["id"], "installed": True}
+                results = (*screen.assess(mounted), screen.breaking(mounted))
+            else:
+                results = (*self.screening.assess(row, full=False), self.screening.breaking(row))
             if results[0].label != PENDING_TIME:
                 self._pending_candidates.discard(row["id"])
-            for column, result in zip(("time", "motor", "drift"), results):
+            for column, result in zip(("time", "motor", "drift", "breaking"), results):
                 self.tree.set(row["id"], column, result.label)
             details = [
                 f"{title} · {result.label}\n{result.reason}"
@@ -1036,9 +1125,45 @@ class EquipmentDialog:
         self.info.insert("end", text)
         self.info.configure(state="disabled")
 
+    def candidate_project(self, row):
+        if self.staged_id == row["id"] and self.staged_project is not None:
+            return self.staged_project
+        from protection_picker import invalidate_replaced_time_bindings
+
+        draft = deepcopy(self.screening.project)
+        obj = next(n for n in draft["nodes"] if n["id"] == self.initial["id"])
+        if not row.get("installed"):
+            data = apply_equipment(obj, row)
+            invalidate_replaced_time_bindings(draft, obj, data)
+            obj["data"] = data
+        return draft
+
+    def coordinate(self):
+        from protection_picker import Screening
+        from time_current import edit_coordination
+
+        row = self.current()
+        if not row:
+            return
+        profiles = [p for p in self.catalogue if not p.get("installed")]
+        selection = ("node", self.initial["id"])
+        try:
+            changed = edit_coordination(self.win, self.candidate_project(row), selection, profiles)
+        finally:
+            if self.win.winfo_exists():
+                self.win.grab_set()
+        if changed is not None:
+            self.staged_id, self.staged_project = row["id"], changed
+            device = next(n for n in changed["nodes"] if n["id"] == selection[1])
+            self.staged_screen = Screening(changed, device)
+            self.staged_screen.set_catalogue(profiles)
+            self.details()
+
     def use(self):
         row = self.current()
         if row:
+            if self.screening:
+                self.project_result = self.candidate_project(row)
             self.result = None if row.get("installed") else deepcopy(row)
             self.win.destroy()
 
@@ -1116,6 +1241,28 @@ def choose_equipment(master, kind=None, initial=None, load_a=None, project=None)
     return dialog.result
 
 
+def available_profiles():
+    try:
+        return Library().all()
+    except (OSError, sqlite3.Error):
+        return supplied_profiles()
+
+
+def choose_protection(master, project, obj):
+    """Return a private drawing with both the selected device and upstream edits."""
+    previous = master.grab_current()
+    try:
+        dialog = EquipmentDialog(master, Library(), obj["kind"], obj, None, True, project=project)
+        master.wait_window(dialog.win)
+        return dialog.project_result
+    except (OSError, sqlite3.Error, ValueError) as exc:
+        messagebox.showerror("Vernvalg", str(exc), parent=master)
+        return None
+    finally:
+        if previous is not None and previous.winfo_exists():
+            previous.grab_set()
+
+
 def manage_equipment(master):
     try:
         dialog = EquipmentDialog(master, Library(), None, None, None, False)
@@ -1127,12 +1274,16 @@ def manage_equipment(master):
 
 def apply_equipment(node, profile):
     """Copy apparatus data while retaining the drawing's instance and case fields."""
+    from protection_characteristics import SETTING_KEYS, setting_options
+
     row = validate_profile(profile)
     if node["kind"] != row["kind"]:
         raise ValueError("Velg en profil med samme komponenttype.")
     keep = deepcopy(node["data"])
     old = keep.get("equipment_profile_fields", [])
     identity = {
+        "curve_invalidated_by",
+        "previous_trip_evidence",
         "manufacturer",
         "model",
         "equipment_ref",
@@ -1220,7 +1371,9 @@ def apply_equipment(node, profile):
                 "ics_ref",
                 "breaking_designation",
                 "source_page",
-                "short_delay_s",
+                *SETTING_KEYS,
+                "protection_model",
+                "rating_plug",
             )
         )
     for k in identity.union(k for k in old if isinstance(k, str)) - instance:
@@ -1232,16 +1385,24 @@ def apply_equipment(node, profile):
         and not k.startswith("skip_")
         and k not in ("equipment_profile_fields", "bound_device_id")
     }
-    if (
-        node.get("data", {}).get("equipment_profile_id") == row["id"]
-        and node["data"].get("rating") == values.get("rating")
-        and values.get("adjustable_ir")
-        and node["data"].get("ir_a") is not None
-    ):
-        candidate = node["data"]["ir_a"]
-        limits = values.get("thermal_setting_range_a", [])
-        if not limits or (len(limits) == 2 and limits[0] <= candidate <= limits[1]):
+    # The same physical device retains its confirmed settings. A product
+    # replacement starts with the new unit's own data and adjustment ranges.
+    previous = node["data"]
+    if (previous.get("equipment_profile_id") == row["id"]
+            and previous.get("rating") == values.get("rating") and values.get("adjustable_ir")):
+        from engine import number, protection_current
+
+        candidate = protection_current({**values, "ir_a": previous.get("ir_a")})
+        if candidate is not None:
             keep["ir_a"] = candidate
+        options = setting_options({**values, **keep, "short_i2t": previous.get("short_i2t")})
+        for key in (*SETTING_KEYS, "magnetic_setting_a"):
+            if key == "ir_a" or key not in previous:
+                continue
+            raw = previous[key]
+            candidate = raw if raw in ("on", "off") else number(previous, key, zero=True)
+            if candidate is not None and candidate in options.get(key, ()):
+                keep[key] = candidate
     keep.update(values)
     keep["equipment_profile_id"] = row["id"]
     keep["equipment_profile_fields"] = list(values)

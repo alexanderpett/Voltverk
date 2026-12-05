@@ -5,7 +5,8 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_ICONS = ("assets/voltverk-16.png", "assets/voltverk-32.png", "assets/voltverk.ico", "assets/voltverk.svg")
-PUBLIC_PROJECTS = ("examples/AB-fordeling.voltverk",)
+GUIDE_SCREENSHOTS = ("docs/vernkoordinering.png", "docs/vernvalg.png")
+PUBLIC_PROJECTS = ("examples/AB-fordeling.voltverk", "examples/Selektivitet.voltverk")
 PUBLIC_TESTS = (
     "tests/test_engine.py",
     "tests/test_ac_fault.py",
@@ -24,6 +25,13 @@ PUBLIC_TESTS = (
     "tests/test_mcp_revisions.py",
     "tests/test_ups_operation.py",
     "tests/test_upstream_course.py",
+    "tests/test_coordination_exports.py",
+    "tests/test_coordination_tables.py",
+    "tests/test_coordination_ui.py",
+    "tests/test_protection_characteristics.py",
+    "tests/test_protection_curves.py",
+    "tests/test_protection_study.py",
+    "tests/test_selectivity_example.py",
 )
 
 
@@ -40,6 +48,7 @@ def app_files(root=ROOT):
             "fonts/DejaVuSans-Bold.ttf",
             "fonts/LICENSE.txt",
             *APPLICATION_ICONS,
+            *GUIDE_SCREENSHOTS,
             *PUBLIC_PROJECTS,
             *PUBLIC_TESTS,
         )

@@ -1,7 +1,7 @@
 """Build a portable Windows x64 package with a relocatable native GUI launcher.
 
 Usage: python packaging/build_windows.py [-o Voltverk-Windows-x64.zip]
-       [--runtime python-runtime.tar.gz | --from-release Voltverk-2.4-Windows-x64.zip]
+       [--runtime python-runtime.tar.gz | --from-release Voltverk-2.5-Windows-x64.zip]
 
 The build machine may run Windows, Linux or macOS. End users need only Windows.
 """
@@ -16,7 +16,7 @@ from pathlib import Path
 import tarfile
 import tempfile
 from launcher_icon import with_icon
-from release_files import APPLICATION_ICONS, PUBLIC_PROJECTS, PUBLIC_TESTS, app_files
+from release_files import APPLICATION_ICONS, GUIDE_SCREENSHOTS, PUBLIC_PROJECTS, PUBLIC_TESTS, app_files
 from urllib.request import urlopen
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -32,21 +32,23 @@ BASE_RELEASE_HASHES = {
     "925169d20b007ef9ade1f46dacc4fa686f84407c4951dd19f5a07ed71d7bda1a",  # 2.2
     "ece8ac7d368f705476c60029a580cb29f774c691687352f4e8a224ae26799c30",  # 2.3
     "c7f36df0d3c19a49cd8bec373fc4e7f5b9fb66737f46ccc0c82a921b20d9a8bd",  # 2.4
+    "9b10505df2d6c7cdfda804a8fe12bc13bd4f1a4a2713b78d309ba71a6b429064",  # 2.5
 }
 
 # Only distributable code belongs in the Windows package. This excludes local
 # engineering fixtures, debug tools, customer data and temporary helper scripts.
 MODULES = frozenset("""
 ac_fault cable_catalog cable_table circuit_editor circuit_fields coupled_sources
+coordination_export coordination_plot coordination_tables coordination_ui
 diagram_symbols drawing editor_actions engine engineering equipment_library equipment_types field_guidance
 inspector main mcp_server native_layout phase_loads project project_options project_history_ui project_sessions protection_picker
-protective_catalog remedies report report_print result_values special_checks
+protection_characteristics protection_curves protection_study protective_catalog remedies report report_print result_values special_checks
 spreadsheet table_import time_current upstream ups_operation
 """.split())
 PUBLIC_DATA = (
     "Brukerveiledning.md", "Faggrunnlag.html", "README.md", "CONTRIBUTING.md", "THIRD_PARTY.md", "LICENSE", "cable_catalog_data.csv",
     "fonts/DejaVuSans.ttf", "fonts/DejaVuSans-Bold.ttf", "fonts/LICENSE.txt",
-    *APPLICATION_ICONS, *PUBLIC_PROJECTS, *PUBLIC_TESTS,
+    *APPLICATION_ICONS, *GUIDE_SCREENSHOTS, *PUBLIC_PROJECTS, *PUBLIC_TESTS,
 )
 PACKAGING = (
     "Tcl-8.6.15.txt", "build_windows.py", "launcher_icon.py", "release_files.py", "pdf-dependencies.json",
@@ -70,12 +72,12 @@ except Exception:
     ctypes.windll.user32.MessageBoxW(None, traceback.format_exc(), 'Voltverk', 16)
     raise SystemExit(1)
 """
-INSTRUCTIONS = """Voltverk 2.5 for Windows x64
+INSTRUCTIONS = """Voltverk 2.6 for Windows x64
 
 Velg «Pakk ut alle» på ZIP-filen, åpne mappen Voltverk og dobbeltklikk
 Voltverk.exe. Hele mappen kan flyttes samlet. Programmet kjører lokalt.
 
-Ved oppgradering lagrer du åpne tegninger, avslutter Voltverk og pakker ut 2.5
+Ved oppgradering lagrer du åpne tegninger, avslutter Voltverk og pakker ut 2.6
 i en ny mappe. Åpne en eksisterende .voltverk-fil fra Fil-menyen. Last ned og
 ta vare på sikkerhetskopier av eventuelle dokumenter som ligger i den gamle
 programmappen før du fjerner den. Utstyrsbiblioteket følger brukerprofilen.
@@ -137,7 +139,7 @@ def pack_from_release(base: Path, output: Path) -> None:
         raise ValueError("Choose a new path for the output package")
     with base.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() not in BASE_RELEASE_HASHES:
-            raise ValueError("Unexpected base release. Supply a verified Voltverk 2.2, 2.3 or 2.4 Windows x64 ZIP.")
+            raise ValueError("Unexpected base release. Supply a verified Voltverk 2.2, 2.3, 2.4 or 2.5 Windows x64 ZIP.")
         stream.seek(0)
         output.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=output.parent) as stage:
@@ -245,7 +247,7 @@ if __name__ == "__main__":
     )
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--runtime", type=Path)
-    source.add_argument("--from-release", type=Path, help="Reuse the verified 2.2, 2.3 or 2.4 Windows runtime offline")
+    source.add_argument("--from-release", type=Path, help="Reuse the verified 2.2, 2.3, 2.4 or 2.5 Windows runtime offline")
     args = parser.parse_args()
     if args.from_release:
         pack_from_release(args.from_release, args.output)

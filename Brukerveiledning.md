@@ -97,7 +97,17 @@ Hjelp → Faggrunnlag inneholder kildehenvisninger, sammenligning med FEBDOKs br
 
 ## Velg vern i en kurs
 
-Åpne et vern og velg «Velg vern…». Begrens listen etter blant annet fabrikat, poltall og karakteristikk eller utløsere. For hver kandidat vises utkoblingstid, motorstart og dimensjonerende strøm IB. Marker en rad for å lese tallgrunnlaget og hvilke data som mangler. En manglende kurve, startvarighet, feilstrøm eller angitt tidsgrense kan gi uavklart vurdering. En beregning på et dokumentert vern gjelder den konkrete verninnstillingen.
+Dobbeltklikk på vernet i enlinjeskjemaet og åpne **Velg vern…**. Bruk søk eller filtrer på bryterklasse, fabrikat, utløser, karakteristikk, poltall og merkestrøm. Dimensjoneringsgrunnlaget øverst følger den valgte kursen i aktivt driftsscenario. Hver kandidat viser belastning, startforløp, utkobling og bryteevne. Velg en rad for å se grunnlaget for en vurdering som er uavklart.
+
+**Sammenlign og juster…** åpner strøm–tid-diagrammet mens du prøver en kandidat. For et montert vern kan du åpne samme visning direkte fra **Kontroll → Strøm–tid og selektivitet…**. Vernene følger den aktive mateveien på samme spenningsnivå. En åpen bryter, en omformingsgrense eller flere mulige mateveier avgrenser sammenligningen.
+
+Velg vernet du vil justere. I et støttet MicroLogic 5.0-vern kan du endre langtidsinnstillingene Ir og tr, korttidsinnstillingene Isd og tsd, I²t og momentanutløseren Ii. Listene viser trinnene for den monterte utløseren. Diagram og tabell følger endringene umiddelbart. Oppgi faktiske innstillinger fra anlegget eller velg eksplisitt å prøve forslagene. **Bruk innstillinger** tar med endringene fra alle justerte vern. **Avbryt** forkaster utkastet. Hvis du åpnet visningen fra kursdata, fullfører du også kursdialogen med **OK**.
+
+Velg **Avlesningsstrøm** eller klikk i diagrammet. I fanen **Selektivitet** er Δt tidligste oppstrøms tid minus seneste nedstrøms tid ved samme strøm. Positive verdier viser hvor mye tid som skiller båndene ved avlesningen. Null betyr berøring. Ved negativ verdi viser tabellen om båndene overlapper eller om oppstrømsvernet har raskest bånd. Åpne **Grunnlag for vernpar…** for å se hvilke tidsgrenser, kilder og innstillinger som ligger bak. Kurveavsnitt kan mangle når produsenten bare har dokumentert en terskel, én grense eller enkelte strømområder. Fanen **Kurvegrunnlag og last** viser slike vilkår.
+
+Kolonnen **Produsenttabell** gjelder nabovern med dokumentert parkombinasjon. Lokal Ik maks ved det nedstrøms vernet sammenholdes med produsentens grense for aktuell spenning, frekvens og verninnstilling. Et eksempel er Eaton NZMB1-A63 foran FAZ-C16/3 ved 400 V AC. Ir må være 63 A og momentaninnstillingen 630 A. Den registrerte grensen er 1,5 kA. Ved nøyaktig tabellgrense står resultatet uavklart fordi kilden angir strøm under grensen. For strøm over grensen kreves annet dokumentert grunnlag for å bekrefte selektiviteten.
+
+**Ctrl+P → Vernkoordinering og selektivitetsgrenser** tar med nabopar som ligger i rapportutvalget. Velg en felles avlesningsstrøm, eller la hvert par bruke lokal Ik maks. Rapporten viser tider, differanse, innstillinger og kildegrunnlag. Det lokale MCP-verktøyet `protection_pair_readout` leser de samme størrelsene.
 
 ## Finn en kurs og kontroller fase og vern
 

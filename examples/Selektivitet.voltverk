@@ -1,0 +1,517 @@
+{
+  "version": 2,
+  "name": "Øvingsanlegg · tre vern i serie",
+  "nodes": [
+    {
+      "kind": "source",
+      "id": "S1",
+      "name": "Foranliggende nett",
+      "x": 125,
+      "y": 100,
+      "data": {
+        "tag": "S1",
+        "system": "AC3",
+        "voltage": 400.0,
+        "earthing": "TN-S",
+        "network_ground": "neutral",
+        "network_secondary": "Y",
+        "network_neutral": "N",
+        "source_type": "network",
+        "network_profile": "400 V TN-S · 3L + N + PE",
+        "frequency": 50,
+        "ac_fault_ref": "Syntetisk prøvegrunnlag · 400 V, én kilde, ingen tilbakemating.",
+        "ac_fault_mode": "single_source",
+        "ac_source_un": 400.0,
+        "ac_cmax": 1.05,
+        "ac_r_min": 0.0035025916330837297,
+        "ac_x_min": 0.013008202540448597,
+        "ac_cmin": 0.95,
+        "ac_r_max": 0.009214510296266427,
+        "ac_x_max": 0.019910452866103608,
+        "source_studies": {
+          "3P": {
+            "reference": "Syntetisk prøvegrunnlag · 400 V, én kilde, ingen tilbakemating.",
+            "voltage": 400.0,
+            "max": {
+              "mode": "ik",
+              "c": 1.05,
+              "ik": 18.0,
+              "pf": 0.26
+            },
+            "min": {
+              "mode": "ik",
+              "c": 0.95,
+              "ik": 10.0,
+              "pf": 0.42
+            }
+          }
+        }
+      }
+    },
+    {
+      "kind": "breaker",
+      "id": "Q1",
+      "name": "Inntaksvern",
+      "x": 125,
+      "y": 220,
+      "data": {
+        "tag": "Q1",
+        "manufacturer": "Schneider Electric",
+        "model": "ComPacT NS1000N · MicroLogic 5.0",
+        "order_code": "C100N350FM",
+        "device_class": "Effektbryter",
+        "equipment_ref": "https://www.se.com/ww/en/product/C100N350FM/",
+        "rating": 1000.0,
+        "poles": 3,
+        "operating_system": "AC",
+        "product_standard": "IEC 60947-2",
+        "frame_iu_a": 1000,
+        "trip_unit": "MicroLogic 5.0",
+        "trip_class": "Elektronisk · LSI",
+        "adjustable_ir": true,
+        "thermal_setting_range_a": [
+          400.0,
+          1000
+        ],
+        "short_pickup_ir_range": [
+          1.5,
+          10
+        ],
+        "short_delay_range_s": [
+          0,
+          0.4
+        ],
+        "protection_model": "micrologic_5_0_ns_standard",
+        "rating_plug": "C33542",
+        "breaking_designation": "N",
+        "icu_ratings": [
+          {
+            "min_v": 380,
+            "max_v": 415,
+            "ka": 50
+          },
+          {
+            "min_v": 440,
+            "max_v": 440,
+            "ka": 50
+          },
+          {
+            "min_v": 500,
+            "max_v": 525,
+            "ka": 40
+          },
+          {
+            "min_v": 660,
+            "max_v": 690,
+            "ka": 30
+          }
+        ],
+        "icu_frequencies_hz": [
+          50,
+          60
+        ],
+        "icu_ka": 50,
+        "icu_voltage": "380–415 V AC, 50/60 Hz",
+        "icu_standard": "IEC 60947-2",
+        "icu_ref": "https://www.se.com/ww/en/product/C100N350FM/",
+        "curve_ref": "Schneider Electric DOCA0217EN-00 s. 16–21. https://productinfo.se.com/compactnsmicrologic/doca0217-compact-ns-micrologic-trip-unit-basic/English/DOCA0217EN.pdf",
+        "curve_conditions": "Kald 50/60 Hz AC. Standard langtidsplugg C33542. Velg Ir, tr, Isd, I²t, tsd og Ii fra vernets front.",
+        "description": "Fast 3P effektbryter med elektronisk LSI. Sensor In = 1000 A.",
+        "equipment_profile_id": "Schneider Electric-C100N350FM",
+        "equipment_profile_fields": [
+          "manufacturer",
+          "model",
+          "order_code",
+          "device_class",
+          "equipment_ref",
+          "rating",
+          "poles",
+          "operating_system",
+          "product_standard",
+          "frame_iu_a",
+          "trip_unit",
+          "trip_class",
+          "adjustable_ir",
+          "thermal_setting_range_a",
+          "short_pickup_ir_range",
+          "short_delay_range_s",
+          "protection_model",
+          "rating_plug",
+          "breaking_designation",
+          "icu_ratings",
+          "icu_frequencies_hz",
+          "icu_ka",
+          "icu_voltage",
+          "icu_standard",
+          "icu_ref",
+          "curve_ref",
+          "curve_conditions",
+          "description"
+        ],
+        "ir_a": 1000,
+        "tr_s": 16,
+        "isd_a": 8000,
+        "short_delay_s": 0.3,
+        "short_i2t": "off",
+        "ii_a": "off"
+      }
+    },
+    {
+      "kind": "board",
+      "id": "T1",
+      "name": "Hovedfordeling",
+      "x": 125,
+      "y": 345,
+      "data": {
+        "tag": "T1",
+        "capacity": 1250,
+        "existing_a": 0
+      }
+    },
+    {
+      "kind": "breaker",
+      "id": "Q2",
+      "name": "Matevern",
+      "x": 390,
+      "y": 345,
+      "data": {
+        "tag": "Q2",
+        "manufacturer": "Schneider Electric",
+        "model": "ComPacT NS800N · MicroLogic 5.0",
+        "order_code": "C080N350FM",
+        "device_class": "Effektbryter",
+        "equipment_ref": "https://www.se.com/ww/en/product/C080N350FM/",
+        "rating": 800.0,
+        "poles": 3,
+        "operating_system": "AC",
+        "product_standard": "IEC 60947-2",
+        "frame_iu_a": 800,
+        "trip_unit": "MicroLogic 5.0",
+        "trip_class": "Elektronisk · LSI",
+        "adjustable_ir": true,
+        "thermal_setting_range_a": [
+          320.0,
+          800
+        ],
+        "short_pickup_ir_range": [
+          1.5,
+          10
+        ],
+        "short_delay_range_s": [
+          0,
+          0.4
+        ],
+        "protection_model": "micrologic_5_0_ns_standard",
+        "rating_plug": "C33542",
+        "breaking_designation": "N",
+        "icu_ratings": [
+          {
+            "min_v": 380,
+            "max_v": 415,
+            "ka": 50
+          },
+          {
+            "min_v": 440,
+            "max_v": 440,
+            "ka": 50
+          },
+          {
+            "min_v": 500,
+            "max_v": 525,
+            "ka": 40
+          },
+          {
+            "min_v": 660,
+            "max_v": 690,
+            "ka": 30
+          }
+        ],
+        "icu_frequencies_hz": [
+          50,
+          60
+        ],
+        "icu_ka": 50,
+        "icu_voltage": "380–415 V AC, 50/60 Hz",
+        "icu_standard": "IEC 60947-2",
+        "icu_ref": "https://www.se.com/ww/en/product/C080N350FM/",
+        "curve_ref": "Schneider Electric DOCA0217EN-00 s. 16–21. https://productinfo.se.com/compactnsmicrologic/doca0217-compact-ns-micrologic-trip-unit-basic/English/DOCA0217EN.pdf",
+        "curve_conditions": "Kald 50/60 Hz AC. Standard langtidsplugg C33542. Velg Ir, tr, Isd, I²t, tsd og Ii fra vernets front.",
+        "description": "Fast 3P effektbryter med elektronisk LSI. Sensor In = 800 A.",
+        "equipment_profile_id": "Schneider Electric-C080N350FM",
+        "equipment_profile_fields": [
+          "manufacturer",
+          "model",
+          "order_code",
+          "device_class",
+          "equipment_ref",
+          "rating",
+          "poles",
+          "operating_system",
+          "product_standard",
+          "frame_iu_a",
+          "trip_unit",
+          "trip_class",
+          "adjustable_ir",
+          "thermal_setting_range_a",
+          "short_pickup_ir_range",
+          "short_delay_range_s",
+          "protection_model",
+          "rating_plug",
+          "breaking_designation",
+          "icu_ratings",
+          "icu_frequencies_hz",
+          "icu_ka",
+          "icu_voltage",
+          "icu_standard",
+          "icu_ref",
+          "curve_ref",
+          "curve_conditions",
+          "description"
+        ],
+        "ir_a": 800,
+        "tr_s": 8,
+        "isd_a": 4000,
+        "short_delay_s": 0.2,
+        "short_i2t": "off",
+        "ii_a": "off"
+      }
+    },
+    {
+      "kind": "board",
+      "id": "T2",
+      "name": "Underfordeling",
+      "x": 665,
+      "y": 345,
+      "data": {
+        "tag": "T2",
+        "capacity": 800,
+        "existing_a": 0
+      }
+    },
+    {
+      "kind": "breaker",
+      "id": "Q3",
+      "name": "Avgangsvern",
+      "x": 665,
+      "y": 485,
+      "data": {
+        "tag": "Q3",
+        "manufacturer": "Schneider Electric",
+        "model": "ComPacT NS630bN · MicroLogic 5.0",
+        "order_code": "C063N350FM",
+        "device_class": "Effektbryter",
+        "equipment_ref": "https://www.se.com/ww/en/product/C063N350FM/",
+        "rating": 630.0,
+        "poles": 3,
+        "operating_system": "AC",
+        "product_standard": "IEC 60947-2",
+        "frame_iu_a": 630,
+        "trip_unit": "MicroLogic 5.0",
+        "trip_class": "Elektronisk · LSI",
+        "adjustable_ir": true,
+        "thermal_setting_range_a": [
+          252.0,
+          630
+        ],
+        "short_pickup_ir_range": [
+          1.5,
+          10
+        ],
+        "short_delay_range_s": [
+          0,
+          0.4
+        ],
+        "protection_model": "micrologic_5_0_ns_standard",
+        "rating_plug": "C33542",
+        "breaking_designation": "N",
+        "icu_ratings": [
+          {
+            "min_v": 380,
+            "max_v": 415,
+            "ka": 50
+          },
+          {
+            "min_v": 440,
+            "max_v": 440,
+            "ka": 50
+          },
+          {
+            "min_v": 500,
+            "max_v": 525,
+            "ka": 40
+          },
+          {
+            "min_v": 660,
+            "max_v": 690,
+            "ka": 30
+          }
+        ],
+        "icu_frequencies_hz": [
+          50,
+          60
+        ],
+        "icu_ka": 50,
+        "icu_voltage": "380–415 V AC, 50/60 Hz",
+        "icu_standard": "IEC 60947-2",
+        "icu_ref": "https://www.se.com/ww/en/product/C063N350FM/",
+        "curve_ref": "Schneider Electric DOCA0217EN-00 s. 16–21. https://productinfo.se.com/compactnsmicrologic/doca0217-compact-ns-micrologic-trip-unit-basic/English/DOCA0217EN.pdf",
+        "curve_conditions": "Kald 50/60 Hz AC. Standard langtidsplugg C33542. Velg Ir, tr, Isd, I²t, tsd og Ii fra vernets front.",
+        "description": "Fast 3P effektbryter med elektronisk LSI. Sensor In = 630 A.",
+        "equipment_profile_id": "Schneider Electric-C063N350FM",
+        "equipment_profile_fields": [
+          "manufacturer",
+          "model",
+          "order_code",
+          "device_class",
+          "equipment_ref",
+          "rating",
+          "poles",
+          "operating_system",
+          "product_standard",
+          "frame_iu_a",
+          "trip_unit",
+          "trip_class",
+          "adjustable_ir",
+          "thermal_setting_range_a",
+          "short_pickup_ir_range",
+          "short_delay_range_s",
+          "protection_model",
+          "rating_plug",
+          "breaking_designation",
+          "icu_ratings",
+          "icu_frequencies_hz",
+          "icu_ka",
+          "icu_voltage",
+          "icu_standard",
+          "icu_ref",
+          "curve_ref",
+          "curve_conditions",
+          "description"
+        ],
+        "ir_a": 630,
+        "tr_s": 4,
+        "isd_a": 1890,
+        "short_delay_s": 0.1,
+        "short_i2t": "off",
+        "ii_a": 5040
+      }
+    },
+    {
+      "kind": "load",
+      "id": "L1",
+      "name": "Lastgruppe",
+      "x": 665,
+      "y": 625,
+      "data": {
+        "tag": "L1",
+        "kw": 260,
+        "pf": 0.93,
+        "start_current_a": 1950,
+        "start_duration_s": 1.5,
+        "start_case": "Kontrolltilfelle",
+        "start_ref": "Syntetisk startpunkt · samlet lastgruppe."
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "S1-Q1",
+      "source": "S1",
+      "target": "Q1",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "W1",
+      "name": "W1",
+      "source": "Q1",
+      "target": "T1",
+      "data": {
+        "tag": "W1",
+        "kind": "cable",
+        "length": 15,
+        "area": 600,
+        "iz": 1050,
+        "rho": 0.0225,
+        "x_ohm_km": 0.07,
+        "ac_r_cold": 0.031,
+        "ac_r_hot": 0.04,
+        "ac_cable_ref": "Øvingsdata W1 · ekvivalent overføring per fase ved 50 Hz.",
+        "drop_ref": "Øving · samlet spenningsfallsgrense 4 %",
+        "drop_limit": 4,
+        "description": "Øvingsdata W1 · ekvivalent overføring per fase ved 50 Hz."
+      }
+    },
+    {
+      "id": "T1-Q2",
+      "source": "T1",
+      "target": "Q2",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "W2",
+      "name": "W2",
+      "source": "Q2",
+      "target": "T2",
+      "data": {
+        "tag": "W2",
+        "kind": "cable",
+        "length": 35,
+        "area": 480,
+        "iz": 850,
+        "rho": 0.0225,
+        "x_ohm_km": 0.075,
+        "ac_r_cold": 0.04,
+        "ac_r_hot": 0.05,
+        "ac_cable_ref": "Øvingsdata W2 · ekvivalent overføring per fase ved 50 Hz.",
+        "drop_ref": "Øving · samlet spenningsfallsgrense 4 %",
+        "drop_limit": 4,
+        "description": "Øvingsdata W2 · ekvivalent overføring per fase ved 50 Hz."
+      }
+    },
+    {
+      "id": "T2-Q3",
+      "source": "T2",
+      "target": "Q3",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "W3",
+      "name": "W3",
+      "source": "Q3",
+      "target": "L1",
+      "data": {
+        "tag": "W3",
+        "kind": "cable",
+        "length": 50,
+        "area": 300,
+        "iz": 650,
+        "rho": 0.0225,
+        "x_ohm_km": 0.08,
+        "ac_r_cold": 0.063,
+        "ac_r_hot": 0.08,
+        "ac_cable_ref": "Øvingsdata W3 · ekvivalent overføring per fase ved 50 Hz.",
+        "drop_ref": "Øving · samlet spenningsfallsgrense 4 %",
+        "drop_limit": 4,
+        "description": "Øvingsdata W3 · ekvivalent overføring per fase ved 50 Hz."
+      }
+    }
+  ],
+  "settings": {
+    "scenario": "Kontrolltilfelle",
+    "scenarios": {
+      "Kontrolltilfelle": {}
+    },
+    "import_notes": [
+      "Syntetisk øvingsanlegg. Strømmer, kabler, belastning og verninnstillinger er valgt for å vise vernkoordinering.",
+      "Velg Q3 og åpne Strøm–tid. Q2 og Q1 er oppstrømsvern. Undersøk rekkefølgen mellom kurvebåndene ved samme strøm.",
+      "Ved 10 000 A er de grafiske tidsmarginene mellom nabovern 0,06 s (Q2/Q3) og 0,03 s (Q1/Q2). Ved å redusere Q2 sin tsd til 0 s kan du se båndene skifte rekkefølge. Et tegnet gap alene bekrefter ikke selektivitet.",
+      "Alle elektriske størrelser viser et konstruert driftstilfelle. Nettreferansen omfatter kun trefaset feil fra én kilde."
+    ]
+  }
+}

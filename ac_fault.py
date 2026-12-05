@@ -160,10 +160,22 @@ class ACChecks(Checks):
             node = self.nodes[here]
             if node["kind"] == "breaker":
                 current, detail = _current(high_current_path, voltage, supply, True)
+                minimum, _ = _current(low_current_path, voltage, supply, False)
+                # The network calculation is independent of the breaker's published capacity.
+                terminal = {"min": minimum * 1000 if minimum is not None else None,
+                            "max": current * 1000 if current is not None else None}
                 rating = number(node["data"], "ac_breaking_ka")
                 doc = ref(node["data"], "ac_breaking_ref")
-                if current is None:
-                    self.put(node, KEY, BREAKER_TITLE, "pending", detail)
+                operating_system = ref(node["data"], "operating_system").upper()
+                if operating_system in ("DC", "AC1"):
+                    self.put(
+                        node, KEY, BREAKER_TITLE, "fail",
+                        detail + f" Vernets angitte spenningssystem er {operating_system}. "
+                        "Trefaset AC-bryteevne kan ikke godkjennes for dette vernet.",
+                        actual=current, fault_bounds_a=terminal,
+                    )
+                elif current is None:
+                    self.put(node, KEY, BREAKER_TITLE, "pending", detail, fault_bounds_a=terminal)
                 elif rating is None or not doc:
                     self.put(
                         node,
@@ -172,6 +184,7 @@ class ACChecks(Checks):
                         "pending",
                         detail
                         + " Angi dokumentert AC-bryteevne ved aktuell spenning og driftsbetingelser.",
+                        fault_bounds_a=terminal,
                     )
                 else:
                     detail += (
@@ -186,6 +199,7 @@ class ACChecks(Checks):
                         detail,
                         prospective_ka=current,
                         breaking_ka=rating,
+                        fault_bounds_a=terminal,
                     )
             for edge in self.children[here]:
                 maximum = _add_cable(high_current_path, edge, True)

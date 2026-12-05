@@ -738,16 +738,18 @@ class CircuitEditor(tk.Toplevel):
                 child.destroy()
 
             def action(title, callback):
-                ttk.Button(self.actions, text=title, command=callback).pack(
-                    side="left", padx=(4, 0)
-                )
+                button = ttk.Button(self.actions, text=title, command=callback)
+                button.pack(side="left", padx=(4, 0))
+                return button
 
+            coordination = None
             if self.key[0] == "edge":
                 if obj["data"].get("kind", "cable") == "cable":
                     action("Velg kabel…", self.pick_cable)
             else:
                 if obj["kind"] in ("breaker", "motor_protection"):
                     action("Velg vern…", self.pick_equipment)
+                    coordination = action("Strøm–tid / selektivitet…", self.adjust_protection)
                 else:
                     action("Utstyrsbibliotek…", self.pick_equipment)
             action("Flere felt…", self.advanced)
@@ -787,6 +789,8 @@ class CircuitEditor(tk.Toplevel):
                 from project_history_ui import disable_inputs
                 for frame in (self.identity, self.actions, self.body):
                     disable_inputs(frame)
+                if coordination is not None:
+                    coordination.state(["!disabled"])
                 self._note("Lesetilgang · Viser de lagrede kursdataene som gjaldt ved åpning.")
             else:
                 self._note(self.pending_message)
@@ -1065,8 +1069,29 @@ class CircuitEditor(tk.Toplevel):
 
         self._picker(choose)
 
+    def adopt_protection_draft(self, project):
+        if project is None or self.read_only or project == self.session.project:
+            return False
+        # Keep the course dialog's original checkpoint for its outer OK/Cancel.
+        original = self.session.original
+        self.session = CircuitDraft(project)
+        self.session.original = original
+        self.strip.draft = self.session
+        return True
+
+    def adjust_protection(self):
+        from equipment_library import available_profiles
+        from time_current import edit_coordination
+        if self.read_only:
+            return edit_coordination(self, self.session.project, self.key, available_profiles(), read_only=True)
+        self._picker(lambda: self.adopt_protection_draft(
+            edit_coordination(self, self.session.project, self.key, available_profiles(), self.results)))
+
     def pick_equipment(self):
-        from equipment_library import apply_equipment, choose_equipment
+        from equipment_library import apply_equipment, choose_equipment, choose_protection
+        if self.obj["kind"] in ("breaker", "motor_protection"):
+            self._picker(lambda: self.adopt_protection_draft(choose_protection(self, self.session.project, self.obj)))
+            return
 
         def choose():
             amps = next(

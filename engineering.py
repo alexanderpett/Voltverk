@@ -197,6 +197,9 @@ def _active(project, coupled=None):
                         "Aktiv matevei",
                         "skipped" if off else "pending",
                         reason,
+                        study_topology="coupled" if roots and (
+                            len(roots) > 1 or len(subset) >= len(group)
+                        ) else "unavailable",
                     )
                 )
         else:

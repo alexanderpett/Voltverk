@@ -1,5 +1,7 @@
 """Source-attributed device records. Published settings and curve samples are metadata."""
 
+from coordination_tables import eu_faz_profiles
+
 EATON = (
     "https://www.eaton.com/content/dam/eaton/products/"
     "low-voltage-power-distribution-controls-systems/"
@@ -362,6 +364,33 @@ def _siemens_mccb():
     )
 
 
+def _schneider_micrologic():
+    from protection_characteristics import GUIDE, MODEL, PRODUCTS
+
+    for sku, (frame, rating) in PRODUCTS.items():
+        product = f"https://www.se.com/ww/en/product/{sku}/"
+        yield _profile(
+            "Schneider Electric", f"ComPacT {frame} · MicroLogic 5.0", sku,
+            "breaker", "Effektbryter", product,
+            rating=rating, poles=3, operating_system="AC", product_standard=IEC_BREAKER,
+            frame_iu_a=rating, trip_unit="MicroLogic 5.0", trip_class="Elektronisk · LSI",
+            adjustable_ir=True, thermal_setting_range_a=[.4 * rating, rating],
+            short_pickup_ir_range=[1.5, 10], short_delay_range_s=[0, .4],
+            protection_model=MODEL, rating_plug="C33542", breaking_designation="N",
+            icu_ratings=[
+                {"min_v": lo, "max_v": hi, "ka": ka}
+                for lo, hi, ka in ((380, 415, 50), (440, 440, 50),
+                                   (500, 525, 40), (660, 690, 30))
+            ],
+            icu_frequencies_hz=[50, 60],
+            icu_ka=50, icu_voltage="380–415 V AC, 50/60 Hz", icu_standard=IEC_BREAKER,
+            icu_ref=product, curve_ref=f"Schneider Electric DOCA0217EN-00 s. 16–21. {GUIDE}",
+            curve_conditions="Kald 50/60 Hz AC. Standard langtidsplugg C33542. "
+                             "Velg Ir, tr, Isd, I²t, tsd og Ii fra vernets front.",
+            description=f"Fast 3P effektbryter med elektronisk LSI. Sensor In = {rating} A.",
+        )
+
+
 def _tesys_motors():
     # TeSys 2026, August edition, B6/14: do not merge with older product tables.
     # None denotes a blank tabular entry or a "greater than" figure, not an exact Icu.
@@ -425,9 +454,11 @@ def additional_profiles():
     """Independent records suitable for installation-free use and local SQLite selection."""
     return [
         *_eaton_ac(),
+        *eu_faz_profiles(),
         *_eaton_dc(),
         *_eaton_mccb(),
         *_siemens_rcbo(),
         *_siemens_mccb(),
+        *_schneider_micrologic(),
         *_tesys_motors(),
     ]

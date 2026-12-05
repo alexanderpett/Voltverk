@@ -1,15 +1,14 @@
 """Candidate screening in the active, electrically continuous installation section."""
 
 from copy import deepcopy
-from collections import defaultdict
+import re
 from dataclasses import dataclass
 
 from engine import protection_current
 from equipment_types import object_data_sets
-from engineering import active_edges, evaluate
+from engineering import evaluate
+from protection_study import study_context
 from time_current import (
-    band_at,
-    circuit_context,
     compatible_data,
     no,
     positive,
@@ -18,7 +17,6 @@ from time_current import (
 
 PENDING_TIME = "Beregner…"
 PROTECTIVE = {"breaker", "motor_protection"}
-CONVERSION = {"vfd", "ups", "inverter", "transformer"}
 IDENTITY = (
     "manufacturer",
     "model",
@@ -31,6 +29,10 @@ IDENTITY = (
     "ir_a",
     "trip_unit",
     "characteristic",
+    "protection_model",
+    "rating_plug",
+    "tr_s",
+    "short_i2t",
     "isd_a",
     "ii_a",
     "short_delay_s",
@@ -39,6 +41,7 @@ IDENTITY = (
     "curve_ref",
     "curve_points",
     "curve_conditions",
+    "curve_invalidated_by",
     "curve_setting_a",
     "trip_a",
     "trip_s",
@@ -55,20 +58,44 @@ def changed_protection(before, after):
 
 def invalidate_replaced_time_bindings(project, node, new_data):
     """Detach project-specific time evidence from an altered device; preserve the actual report."""
-    if (
-        not node
-        or node.get("kind") not in PROTECTIVE
-        or not changed_protection(node["data"], new_data)
-    ):
+    if not node or node.get("kind") not in PROTECTIVE:
         return
+    old = node["data"]
+    bound_fields = ("bound_i_min", "bound_i_max", "bound_t_s", "bound_ref", "bound_conditions",
+                    "bound_setting_a", "bound_system", "bound_fault_kind", "bound_voltage", "bound_hz")
+    new_bound = any(old.get(k) != new_data.get(k) for k in bound_fields)
+    rebound = new_data.get("bound_device_id") == node["id"] and not old.get("bound_device_id")
+    if new_bound or rebound:
+        new_data.pop("bound_invalidated_by", None)
+    if not changed_protection(old, new_data):
+        return
+    setpoint_changed = any(old.get(k) != new_data.get(k) for k in
+                           ("ir_a", "isd_a", "tr_s", "short_delay_s", "ii_a", "short_i2t", "magnetic_setting_a"))
+    if setpoint_changed:
+        # Only detach inherited evidence. Newly supplied evidence remains available
+        # for a deliberate rebind to the new setting and operating case.
+        if not new_bound:
+            new_data.pop("bound_device_id", None)
+            if new_data.get("bound_ref"):
+                new_data["bound_invalidated_by"] = "Utløserinnstilling endret"
+        altered = [k for k in ("tr_s", "isd_a", "short_delay_s", "ii_a", "short_i2t", "magnetic_setting_a")
+                   if old.get(k) != new_data.get(k)]
+        if (altered and not new_data.get("protection_model") and
+            any(new_data.get(k) for k in ("curve_points", "instantaneous_a")) and
+            all(old.get(k) == new_data.get(k) for k in ("curve_points", "instantaneous_a", "curve_ref"))):
+            new_data["curve_invalidated_by"] = altered
+        point = ("trip_a", "trip_s", "trip_ref")
+        if all(new_data.get(k) for k in point) and all(old.get(k) == new_data.get(k) for k in point):
+            new_data["previous_trip_evidence"] = {k: new_data.pop(k) for k in point}
     for edge in project.get("edges", []):
         data = edge["data"]
         if data.get("time_device_id") == node["id"]:
             data.pop("time_device_id")
     for load in project.get("nodes", []):
         for data in object_data_sets(load):
-            if data.get("ext_fault_protection_id") == node["id"]:
-                data.pop("ext_fault_protection_id")
+            for key in ("ext_fault_protection_id", "ex_protection_id"):
+                if data.get(key) == node["id"]:
+                    data.pop(key)
 
 
 @dataclass(frozen=True)
@@ -77,50 +104,149 @@ class Result:
     reason: str
 
 
+def capacity_applies(condition, voltage, system, frequency, poles):
+    """Match the catalogue voltage/frequency notation, retaining wiring caveats."""
+    match = re.fullmatch(
+        r"\s*(\d+(?:[.,]\d+)?)(?:\s*([–−/\-])\s*(\d+(?:[.,]\d+)?))?\s*V\s*(AC|DC)"
+        r"(?:,\s*(\d+)(?:/(\d+))?\s*Hz)?\s*", condition, flags=re.IGNORECASE)
+    if not match or match[4].upper() != ("DC" if system == "DC" else "AC"):
+        return False
+    a, b = positive(match[1]), positive(match[3])
+    if not a or not voltage:
+        return False
+    if b is None:
+        compatible = voltage == a
+    elif match[2] == "/":
+        compatible = voltage in (a, b)
+        # 230/400 V is a phase-to-neutral/line-to-line application, not two
+        # independent 1-pole breaking ratings at those voltages.
+        if b / a > 1.5:
+            compatible = voltage == a and system == "AC1" or voltage == b and system == "AC3" and str(poles) in ("3", "4")
+    else:
+        compatible = a <= voltage <= b
+    if not match[5] and system in ("AC1", "AC3") and frequency not in (50, 60):
+        return False
+    if match[5] and frequency not in {positive(match[5]), positive(match[6])} - {None}:
+        return False
+    return compatible
+
+
+def characteristic_data(data, context):
+    """Check recorded apparatus application conditions before plotting at this bus."""
+    result = dict(data)
+    bus = context.get("system")
+    apparatus = str(data.get("operating_system") or "").upper()
+    voltage, hz = context.get("voltage_v"), context.get("frequency_hz")
+    if hz is not None:
+        result["frequency"] = hz
+    reason = ""
+    if bus not in ("AC1", "AC3", "DC") or apparatus not in ("AC1", "AC3", "AC", "DC"):
+        reason = "Strømart må være dokumentert for både kurs og vern."
+    elif apparatus not in (bus, "AC" if bus.startswith("AC") else "DC"):
+        reason = "Vernets oppgitte strømart eller fasetall avviker fra kursen."
+    elif bus in ("AC1", "AC3"):
+        ranges = data.get("icu_ratings")
+        conditions = [str(data[k]) for k in ("icn_voltage", "icu_voltage") if data.get(k)]
+        if ranges and isinstance(ranges, list):
+            supported = voltage is not None and any(
+                isinstance(r, dict) and positive(r.get("min_v")) and positive(r.get("max_v"))
+                and positive(r["min_v"]) <= voltage <= positive(r["max_v"]) for r in ranges)
+            if not supported or hz not in (data.get("icu_frequencies_hz") or ()):
+                reason = "Spenningsområde eller frekvens for vernets dokumenterte anvendelse avviker."
+        elif conditions and not any(capacity_applies(v, voltage, bus, hz, data.get("poles")) for v in conditions):
+            reason = "Vernets dokumenterte spenningsområde og frekvens må samsvare med kursen."
+        elif hz not in (50, 60) and (
+            data.get("protection_model") or "60898" in str(data.get("icn_standard") or "")):
+            reason = "Denne utløsekarakteristikken krever dokumentert 50/60 Hz AC."
+    if reason:
+        for k in ("protection_model", "curve_points", "instantaneous_a", "trip_ref", "bound_ref"):
+            result.pop(k, None)
+        result["_curve_warning"] = reason
+    for k in ("curve_ref", "trip_ref", "bound_ref", "bound_conditions"):
+        if k in result:
+            result[k] = str(result[k] or "").strip()
+    return result
+
+
 class Screening:
     def __init__(self, project, installed, rows=None):
         self.project = project
         self.installed = installed
         self.rows = evaluate(project) if rows is None else rows
-        self.context = circuit_context(project, ("node", installed["id"]), self.rows)
-        by_id = {n["id"]: n for n in project["nodes"]}
-        children = defaultdict(list)
-        edges = active_edges(project)
-        for edge in edges:
-            children[edge["source"]].append(edge)
-        self.active = any(
-            e["target"] == installed["id"] or e["source"] == installed["id"]
-            for e in edges
-        )
-        self.coupled = bool(self.context.get("coupled"))
-        self.cables = []
-        self.motors = []
-        # The protected cable zone ends at the next protective device. All
-        # loads on the same voltage level still draw current through this one.
-        stack = [(installed["id"], True)]
-        visited = set()
-        while stack:
-            ident, protected = stack.pop()
-            if ident in visited:
-                self.coupled = True
-                self.cables.clear()
-                self.motors.clear()
-                break
-            visited.add(ident)
-            for e in children.get(ident, []):
-                n = by_id[e["target"]]
-                if protected and e["data"].get("kind", "cable") != "wire":
-                    self.cables.append(e["id"])
-                if n["kind"] in CONVERSION:
-                    continue
-                if n["kind"] == "motor" or any(
-                    k in n["data"] for k in ("start_trace", "start_current_a")
-                ):
-                    self.motors.append(n["id"])
-                stack.append((n["id"], protected and n["kind"] not in PROTECTIVE))
+        self.context = study_context(project, ("node", installed["id"]), self.rows)
+        self.active = self.context["active"]
+        self.coupled = self.context["coupled"]
+        self.cables = self.context["protected_cables"]
+        self.motors = self.context["motor_ids"]
         self.time_results = self._time_rows(self.rows)
         self.cache = {}
         self.installed_curve = None
+
+    def criteria_summary(self):
+        ctx = self.context
+        def show(key, unit, divisor=1):
+            value = ctx.get(key)
+            return f"{no(value / divisor)} {unit}" if value is not None else "Uavklart"
+        return "      ".join((
+            "IB  " + show("load_a", "A"),
+            "Laveste Iz  " + show("iz_a", "A"),
+            "Ik min, vernesone  " + show("ik_min_a", "kA", 1000),
+            "Ik maks ved vern  " + show("ik_max_a", "kA", 1000),
+        ))
+
+    def breaking(self, row):
+        data = self.candidate(row)
+        ctx = self.context
+        if not self.active or self.coupled:
+            return Result("Uavklart", "Krever en entydig, aktiv matevei og prospektiv feilstrøm ved vernet.")
+        system = ctx.get("system")
+        device_system = data.get("operating_system")
+        if system not in ("AC1", "AC3", "DC") or device_system not in ("AC", "DC", "AC1", "AC3"):
+            return Result("Uavklart", "Strømart må være dokumentert for både vern og kurs.")
+        if device_system not in (system, "AC" if system.startswith("AC") else "DC"):
+            return Result("Feil system", "Den oppgitte bryteevnen gjelder en annen strømart.")
+        former = self.installed["data"].get("poles")
+        if former is not None and str(former) != str(data.get("poles")):
+            return Result("Sjekk poltall", "Poltallet avviker fra eller mangler i forhold til montert vern.")
+        fault = ctx.get("ik_max_a")
+        if not ctx.get("ik_max_for_breaking") or not fault:
+            return Result("Mangler Ik", "Maksimal prospektiv kortslutningsstrøm med relevant feiltype ved vernets monteringssted mangler.")
+        voltage = ctx.get("voltage_v")
+        if not voltage:
+            return Result("Mangler Un", "Nominell spenning ved vernet mangler.")
+        details = []
+        for key in ("icn", "icu"):
+            name = {"icn": "Icn", "icu": "Icu"}[key]
+            rating = positive(data.get(key + "_ka"))
+            condition = str(data.get(key + "_voltage") or "")
+            source = str(data.get(key + "_ref") or "").strip()
+            standard = str(data.get(key + "_standard") or "").strip()
+            if key == "icu" and data.get("icu_ratings"):
+                compiled = data["icu_ratings"]
+                valid_hz = ctx.get("frequency_hz") in (data.get("icu_frequencies_hz") or ())
+                matches = [r for r in compiled if isinstance(r, dict)
+                           and positive(r.get("min_v")) and positive(r.get("max_v")) and positive(r.get("ka"))
+                           and positive(r["min_v"]) <= voltage <= positive(r["max_v"])] if isinstance(compiled, list) else []
+                if len(matches) != 1 or not valid_hz or system != "AC3" or str(data.get("poles")) != "3":
+                    details.append(f"Icu-tabellens polkobling, spenningsområde og nettfrekvens må samsvare. {source or ''}".strip())
+                    continue
+                match = matches[0]
+                rating = positive(match["ka"])
+                condition = f"{positive(match['min_v']):g}–{positive(match['max_v']):g} V AC"
+            if rating is None or not source or not standard or not condition:
+                continue
+            text = f"{name} {no(rating)} kA ved {condition} ({standard}). Ik maks {no(fault / 1000)} kA ved {no(voltage)} V. {source}"
+            # Free-form entries can include a series connection or other caveat. A
+            # positive result requires an explicitly recognized application envelope.
+            if not capacity_applies(condition, voltage, system, ctx.get("frequency_hz"), data.get("poles")):
+                details.append(text)
+                continue
+            if rating * 1000 < fault:
+                return Result(f"{no(rating)} kA · for lav", text)
+            return Result(f"{no(rating)} kA · OK", text)
+        if details:
+            return Result("Sjekk vilkår", "\n".join(details))
+        return Result("Uavklart", "Dokumentert Icn eller Icu med driftsspenning, standard og kilde mangler.")
 
     def set_catalogue(self, profiles):
         from time_current import resolve_device
@@ -158,15 +284,6 @@ class Screening:
         data = self.candidate(row)
         system = self.context.get("system")
         candidate_system = str(data.get("operating_system") or "").upper()
-        conflict = (candidate_system == "DC" and system in ("AC1", "AC3")) or (
-            candidate_system.startswith("AC") and system == "DC"
-        )
-        if conflict:
-            entry = Result(
-                "Feil system",
-                f"Krets {system}. Apparatets oppgitte system er {candidate_system}.",
-            )
-            return (entry, entry, entry)
         if self.coupled:
             entry = Result(
                 "Koblet nett",
@@ -177,6 +294,16 @@ class Screening:
             entry = Result(
                 "Inaktiv",
                 "Ingen aktiv radiell matevei til dette vernet i valgt driftsbilde.",
+            )
+            return (entry, entry, entry)
+        if system not in ("AC1", "AC3", "DC") or candidate_system not in ("AC", "AC1", "AC3", "DC"):
+            entry = Result("Uavklart", "Strømart må være dokumentert for både vern og kurs.")
+            return (entry, entry, entry)
+        conflict = candidate_system not in (system, "AC" if system.startswith("AC") else "DC")
+        if conflict:
+            entry = Result(
+                "Feil system",
+                f"Krets {system}. Apparatets oppgitte system er {candidate_system}.",
             )
             return (entry, entry, entry)
         former = self.installed["data"]
@@ -192,8 +319,6 @@ class Screening:
             )
             return (entry, entry, entry)
         application = ""
-        if not system or not candidate_system:
-            application = "Bekreft i databladet at vernet kan brukes med kretsens strømart."
         if not row.get("installed") and former.get("poles") and not data.get("poles"):
             application += " Kandidatens poltall er uavklart."
         if not row.get("installed"):
@@ -215,7 +340,11 @@ class Screening:
             if row.get("installed") and self.installed_curve
             else data
         )
-        motor = self._motor(compatible_data(curve, system))
+        evidence = characteristic_data({**data, **curve}, self.context)
+        if evidence.get("_curve_warning"):
+            result = Result("Sjekk vilkår", evidence["_curve_warning"])
+            return result, result, result
+        motor = self._motor(compatible_data(evidence, system))
         drift = self._load(data)
         if application:
             # Existing time evidence may itself attest the mounted apparatus.
@@ -257,12 +386,16 @@ class Screening:
                 + ", ".join(self.motors)
                 + ".",
             )
-        points, zone, _, _ = sources_for_plot(data)
+        from protection_curves import curve_evidence
+        curve = curve_evidence(data, self.context.get("system"))
+        _, zone, _, _ = sources_for_plot(data)
+        if data.get("curve_invalidated_by"):
+            zone = None
         details, labels = [], set()
         for motor in known:
             samples = motor["points"]
             for t, a in samples:
-                band = band_at(data, a) if points else None
+                band = curve.band_at(a)
                 if zone and a >= zone[0]:
                     label = (
                         "Ved magn. terskel" if a <= zone[1] else "Over magn. terskel"
@@ -277,7 +410,7 @@ class Screening:
                 else:
                     label, detail = (
                         "Uavklart",
-                        "Ingen termisk kurvedekning for dette punktet og valgt innstilling.",
+                        "Ingen kurvedekning for dette punktet og valgt innstilling.",
                     )
                 labels.add(label)
                 details.append(f"{motor['name']}: {no(a)} A / {no(t)} s. {detail}")

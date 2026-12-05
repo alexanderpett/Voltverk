@@ -95,6 +95,20 @@ def definitions(writable):
             },
         }
     )
+    tools.append({
+        "name": "protection_pair_readout",
+        "description": "Les tidsmargin og produsentgrense for det valgte vernet og nærmeste aktive oppstrømsvern. "
+                       "Uten avlesningsstrøm brukes lokal Ik maks.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "downstream_id": {"type": "string"},
+                "current_a": {"type": "number", "exclusiveMinimum": 0},
+            },
+            "required": ["downstream_id"],
+            "additionalProperties": False,
+        },
+    })
     tools.extend([
         {"name": "revision_list", "description": "List navngitte prosjektrevisjoner med bruker og tid.", "inputSchema": base},
         {"name": "revision_compare", "description": "Vis feltendringer fra en navngitt revisjon til innlest prosjekt.",
@@ -190,7 +204,7 @@ def handle(msg, model, out, history=None):
             {
                 "protocolVersion": requested if requested in PROTOCOLS else PROTOCOLS[0],
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "voltverk-local", "version": "2.5"},
+                "serverInfo": {"name": "voltverk-local", "version": "2.6"},
             }
         )
     if method == "ping":
@@ -205,6 +219,13 @@ def handle(msg, model, out, history=None):
     try:
         if name == "project_read":
             value = {"project": model, "base_sha256": fingerprint(model)}
+        elif name == "protection_pair_readout":
+            from coordination_export import pair_readout
+            from protection_study import PROTECTION
+            ident = args["downstream_id"]
+            if not any(n["id"] == ident and n["kind"] in PROTECTION for n in model["nodes"]):
+                raise ValueError("Velg objekt-ID for et vern i den innleste modellen.")
+            value = pair_readout(model, ident, args.get("current_a"))
         elif name == "revision_list":
             revisions = (history or blank_history())["revisions"]
             value = [{key: item[key] for key in ("label", "at", "by")} for item in revisions]

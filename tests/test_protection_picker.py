@@ -157,17 +157,68 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(
             set(labels(Screening(p, q).assess(installed))), {"Koblet nett"}
         )
-        # Also guard traversal when another graph provider delivers oriented loops.
+        # The real scenario traversal must terminate safely on an oriented cycle.
         p["edges"][-1].update(source="load", target="q")
-        with (
-            patch("engineering.active_edges", return_value=p["edges"]),
-            patch("protection_picker.active_edges", return_value=p["edges"]),
-        ):
-            self.assertTrue(circuit_context(p, ("node", "q"), rows=[])["coupled"])
-            self.assertEqual(
-                Screening(p, q, rows=[]).assess(installed)[0].label, "Koblet nett"
-            )
+        self.assertTrue(circuit_context(p, ("node", "q"), rows=[])["coupled"])
+        self.assertEqual(Screening(p, q, rows=[]).assess(installed)[0].label, "Koblet nett")
 
+
+    def test_breaking_capacity_matches_conditions_and_fault_type(self):
+        from protection_picker import capacity_applies
+        self.assertTrue(capacity_applies("380–415 V AC, 50/60 Hz", 400, "AC3", 60, 3))
+        self.assertFalse(capacity_applies("380–415 V AC, 50/60 Hz", 400, "AC3", None, 3))
+        self.assertTrue(capacity_applies("230/400 V AC", 230, "AC1", 50, 1))
+        self.assertFalse(capacity_applies("230/400 V AC", 400, "AC1", 50, 1))
+        self.assertFalse(capacity_applies("250 V DC, kobling iht. s. 66", 250, "DC", None, 2))
+        p, q, _, installed, _ = fixture()
+        screen = Screening(p, q)
+        screen.context.update(ik_max_for_breaking=True, ik_max_a=6000, voltage_v=400)
+        self.assertEqual(screen.breaking(installed).label, "6 kA · OK")
+        screen.context["ik_max_a"] = 7000
+        self.assertEqual(screen.breaking(installed).label, "6 kA · for lav")
+        electronic = next(r for r in supplied_profiles() if r["data"].get("icu_ratings"))
+        screen.context.update(ik_max_a=33000, voltage_v=690, frequency_hz=60)
+        self.assertEqual(screen.breaking(electronic).label, "30 kA · for lav")
+        screen.context["voltage_v"] = 400
+        self.assertEqual(screen.breaking(electronic).label, "50 kA · OK")
+        screen.context["frequency_hz"] = 400
+        self.assertEqual(screen.breaking(electronic).label, "Sjekk vilkår")
+        screen.context["ik_max_for_breaking"] = False
+        self.assertEqual(screen.breaking(installed).label, "Mangler Ik")
+
+    def test_catalogue_conditions_and_sources_for_screening(self):
+        p, q, _, installed, _ = fixture()
+        for hz, volts, operating, expected in (
+            (400, 400, "AC", "Sjekk vilkår"), (50, 690, "AC", "Sjekk vilkår"),
+            (50, 400, "AC1", "Feil system"), (50, 400, "?", "Uavklart"),
+        ):
+            screen = Screening(p, q)
+            q["data"]["operating_system"] = operating
+            screen.context.update(system="AC3", frequency_hz=hz, voltage_v=volts, ik_max_a=5000, ik_max_for_breaking=True)
+            self.assertEqual(screen.assess(installed)[1].label, expected)
+            self.assertEqual(screen.breaking(installed).label, expected)
+        q["data"].update(operating_system="AC", icn_ref="  ", curve_ref="  ")
+        screen = Screening(p, q)
+        screen.context.update(ik_max_a=5000, ik_max_for_breaking=True)
+        self.assertEqual(screen.breaking(installed).label, "Uavklart")
+        self.assertEqual(screen.assess(installed)[1].label, "Uavklart")
+
+    def test_delay_change_detaches_old_time_evidence(self):
+        p, q, cable, installed, _ = fixture()
+        q["data"].update(tr_s=1, trip_a=300, trip_s=0.2, trip_ref="DC-prøve", bound_device_id=q["id"],
+                         bound_ref="Tid ved innstilling én", bound_t_s=.2)
+        p["nodes"][-1]["data"]["ex_protection_id"] = q["id"]
+        changed = dict(q["data"], tr_s=4)
+        invalidate_replaced_time_bindings(p, q, changed)
+        self.assertNotIn("bound_device_id", changed)
+        self.assertIn("bound_invalidated_by", changed)
+        rebound = {**changed, "bound_device_id": q["id"]}
+        invalidate_replaced_time_bindings(p, {**q, "data": changed}, rebound)
+        self.assertNotIn("bound_invalidated_by", rebound)
+        self.assertNotIn("trip_s", changed)
+        self.assertEqual(changed["previous_trip_evidence"]["trip_ref"], "DC-prøve")
+        self.assertNotIn("ex_protection_id", p["nodes"][-1]["data"])
+        self.assertNotIn("time_device_id", cable)
 
 @unittest.skipUnless(
     os.name == "nt" or os.environ.get("DISPLAY"), "native Tk display required"
@@ -185,8 +236,12 @@ class PickerViewTests(unittest.TestCase):
                 root, Library(Path(tmp) / "test.sqlite"), "breaker", q, None, True, p
             )
             root.update()
+            ui.win.geometry("1200x585")
+            root.update()
+            self.assertGreaterEqual(ui.use_button.winfo_height(), ui.use_button.winfo_reqheight())
             self.assertEqual(
-                tuple(ui.tree["columns"]), ("make", "amp", "time", "motor", "drift")
+                tuple(ui.tree["columns"]),
+                ("make", "class", "unit", "poles", "amp", "drift", "motor", "time", "breaking")
             )
             self.assertEqual(ui.tree.set(ui.current()["id"], "time"), "Innen krav")
             ui.filters["poles"].set("3")
@@ -200,6 +255,70 @@ class PickerViewTests(unittest.TestCase):
             ui.use()
             self.assertEqual(ui.result["id"], "ABB-S203-C6")
             self.assertEqual(p, before)
+
+    def test_cascading_filters_and_cancellable_coordination_draft(self):
+        import tkinter as tk
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        p, q, _, _, _ = fixture()
+        before = deepcopy(p)
+        with tempfile.TemporaryDirectory() as tmp:
+            ui = EquipmentDialog(root, Library(Path(tmp) / "test.sqlite"), "breaker", q, None, True, p)
+            ui.filters["device_class"].set("Effektbryter")
+            self.assertNotIn("ABB", tuple(ui.facet_widgets["make"]["values"]))
+            ui.reset_filters()
+            ui.filters["make"].set("ABB")
+            ui.filters["model"].set("S203-C6")
+            root.update()
+            candidate = ui.current()
+            self.assertEqual(candidate["id"], "ABB-S203-C6")
+            preview = ui.candidate_project(candidate)
+            self.assertEqual(preview["nodes"][1]["data"]["rating"], 6)
+            preview["nodes"][1]["data"]["description"] = "Nytt utkast"
+            with patch("time_current.edit_coordination", return_value=preview):
+                ui.coordinate()
+            self.assertEqual(p, before)
+            ui.win.destroy()
+            self.assertIsNone(ui.project_result)
+            self.assertEqual(p, before)
+
+    def test_course_cancel_and_desktop_undo_restore_upstream_adjustment(self):
+        import tkinter as tk
+        from coordination_ui import CoordinationWindow
+        from circuit_editor import CircuitEditor
+        from main import App
+        from project import load_project
+
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        project = load_project(Path(__file__).resolve().parents[1] / "examples" / "Selektivitet.voltverk")
+        app = App(root)
+        app.switch(deepcopy(project))
+        app.select(("node", "Q3"))
+        editor = CircuitEditor(root, app.project, ("node", "Q3"))
+        root.update()
+        def set_upstream(parent):
+            dialog = next(w for w in parent.winfo_children() if isinstance(w, CoordinationWindow))
+            try:
+                dialog._focus_index(1)
+                dialog.change_setting("short_delay_s", 0)
+                dialog.accept()
+            finally:
+                if dialog.winfo_exists():
+                    dialog.cancel()
+        def tsd(p):
+            return next(n for n in p["nodes"] if n["id"] == "Q2")["data"]["short_delay_s"]
+        root.after(80, lambda: set_upstream(editor))
+        editor.adjust_protection()
+        self.assertEqual(tsd(editor.session.project), 0)
+        editor.cancel()
+        self.assertEqual(app.project, project)
+        root.after(80, lambda: set_upstream(root))
+        app.current_chart()
+        self.assertEqual(tsd(app.project), 0)
+        self.assertEqual(len(app.history), 1)
+        app.undo()
+        self.assertEqual(app.project, project)
 
     def test_documented_rows_update_without_selection_and_cancel_on_filter_close(self):
         import time

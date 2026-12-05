@@ -616,7 +616,7 @@ class Inspector(ttk.Frame):
         self._fields = {}
         self._skips = {}
         self._edited = set()
-        self.on_cable_table = self.on_equipment = self.on_upstream = None
+        self.on_coordination = self.on_cable_table = self.on_equipment = self.on_upstream = None
         self._tooltips_enabled = True
         self._tip = self._tip_after = None
         self._groups_by_field = {}
@@ -1143,6 +1143,8 @@ class Inspector(ttk.Frame):
         self._mark()
 
     def curve(self):
+        if self.on_coordination:
+            return self.on_coordination()
         from equipment_library import Library, supplied_profiles
         from time_current import open_circuit_chart
         import sqlite3

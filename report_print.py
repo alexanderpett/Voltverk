@@ -20,6 +20,7 @@ SECTIONS = {
     "sources": "Foranliggende nett og oppgitte feilstrømmer",
     "schedule": "Kursfortegnelse med kabeldata og spenningsfall",
     "checks": "Verifikasjon og beregnede verdier",
+    "coordination": "Vernkoordinering og selektivitetsgrenser",
     "inputs": "Registrerte objekt- og kabeldata",
 }
 
@@ -272,6 +273,9 @@ def circuit_schedule(edges, checks, labels):
         if row["scope"] == "edge" and row["status"] != "skipped":
             results[row["id"]][row["key"]] = row
 
+    def amps(value):
+        return format(value, ".5g").replace(".", ",") if isinstance(value, (int, float)) else present(value)
+
     def drop(values, prefix):
         volts, percent = (values.get(f"{prefix}_drop_{unit}") for unit in ("v", "pct"))
         if volts is None and percent is None:
@@ -295,12 +299,12 @@ def circuit_schedule(edges, checks, labels):
             cable = (cable or "Kabeltype uoppgitt") + "\n" + present(data["length"]) + " m"
         yield (
             edge.get("name") or edge["id"], labels[edge["source"]] + " → " + labels[edge["target"]],
-            cable or "—", present(capacity.get("actual")), present(capacity.get("limit")),
+            cable or "—", amps(capacity.get("actual")), amps(capacity.get("limit")),
             drop(voltage, "segment"), drop(voltage, "total"),
         )
 
 
-def pdf_report(path, project, rows, items, sections, scope_title):
+def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=None):
     from reportlab.lib import colors
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.platypus import (
@@ -582,6 +586,47 @@ def pdf_report(path, project, rows, items, sections, scope_title):
             story.append(table(cells, [60, 113, 81, 43, 43, 85, 86]))
         else:
             story.append(p("Ingen kabelstrekninger i dette utvalget.", "small"))
+    if "coordination" in sections:
+        from coordination_export import pair_readout, setting_text
+        from equipment_library import supplied_profiles
+        from protection_study import PROTECTION
+
+        story.extend([CondPageBreak(100), p("Vernkoordinering", "section"),
+                      p("Avlesning ved valgt strøm" if probe_a is not None else
+                        "Avlesning ved Ik maks på nedstrømsvernets tilkoblingspunkt", "heading")])
+        story.append(p("Tidsmarginen er tidligste oppstrøms tid minus seneste nedstrøms tid. "
+                       "En produsentgrense gjelder det oppgitte vernparet, innstillingene og driftsforholdene.", "small"))
+        in_scope = {n["id"] for n in ns}
+        profiles, count = supplied_profiles(), 0
+        def shown(value, unit):
+            return "—" if value is None else f"{value:.5g} {unit}".replace(".", ",")
+        for node in ns:
+            if node["kind"] not in PROTECTION:
+                continue
+            pair = pair_readout(project, node["id"], probe_a, rows=rows, profiles=profiles)
+            if "margin" not in pair or pair["chain_ids"][1] not in in_scope:
+                continue
+            count += 1
+            down, up = pair["devices"]
+            story.extend([CondPageBreak(100), p(f"{up['name']} → {down['name']}", "heading")])
+            margin, criterion = pair["margin"], pair["table"]
+            for dev in (up, down):
+                settings = ", ".join(setting_text(k, v) for k, v in dev["settings"].items())
+                story.append(p(" · ".join(v for v in (dev["name"], dev["model"], settings) if v), "small"))
+            headings = ("Strøm", "Tidligst oppstrøms", "Senest nedstrøms", "Tidsmargin", "Ik maks", "Tabellgrense Is")
+            readings = (shown(pair["current_a"], "A"), shown(margin["upstream_min_s"], "s"),
+                        shown(margin["downstream_max_s"], "s"), shown(margin["delta_s"], "s"),
+                        shown(pair["ik_max_a"], "A"), shown(criterion["limit_a"], "A"))
+            story.append(table([[p(col, "label") for col in headings],
+                                [p(v, "small") for v in readings]], [74, 88, 88, 75, 84, 102]))
+            story.append(p(margin["reason"], "small"))
+            story.append(p(criterion["reason"], "small"))
+            references = [ref for dev in (up, down) for ref in dev["references"]]
+            for ref in dict.fromkeys(references + [criterion["reference"]]):
+                if ref:
+                    story.append(p(ref, "small"))
+        if not count:
+            story.append(p("Ingen sammenhengende vernpar i rapportutvalget for dette driftsscenarioet.", "small"))
     if "checks" in sections:
         story.append(p("Verifikasjon per objekt", "section"))
         objrows = defaultdict(list)
@@ -747,8 +792,20 @@ def report_dialog(app):
     ttk.Separator(panel).pack(fill="x", pady=8)
     options = {}
     for k, label in SECTIONS.items():
-        options[k] = tk.BooleanVar(value=True)
+        options[k] = tk.BooleanVar(value=k != "coordination")
         ttk.Checkbutton(panel, variable=options[k], text=label).pack(anchor="w")
+
+    probe = tk.StringVar()
+    probe_panel = ttk.Frame(panel)
+    probe_panel.pack(fill="x", pady=4)
+    ttk.Label(probe_panel, text="Avlesningsstrøm (A)").pack(side="left")
+    probe_input = ttk.Combobox(probe_panel, textvariable=probe, values=("Ik maks ved hvert vernpar",), width=24)
+    probe_input.current(0)
+    probe_input.pack(side="left", padx=6)
+    def toggle_probe(*_):
+        probe_input.configure(state="normal" if options["coordination"].get() else "disabled")
+    options["coordination"].trace_add("write", toggle_probe)
+    toggle_probe()
 
     def create(preview=False):
         items = chosen()
@@ -757,6 +814,13 @@ def report_dialog(app):
             messagebox.showinfo(
                 "Rapport", "Velg minst ett objekt og én rapportdel.", parent=win
             )
+            return
+        from coordination_export import read_current
+        try:
+            default_probe = probe_input.current() == 0 or not probe.get().strip()
+            current = read_current(probe.get()) if "coordination" in sections and not default_probe else None
+        except ValueError as exc:
+            messagebox.showerror("Avlesningsstrøm", str(exc), parent=win)
             return
         if preview:
             fd, temp = tempfile.mkstemp(suffix=".pdf", prefix="Voltverk-")
@@ -779,7 +843,7 @@ def report_dialog(app):
             fd, temp = tempfile.mkstemp(dir=path.parent, suffix=".pdf")
             os.close(fd)
             try:
-                pdf_report(temp, app.project, app.calculate(), items, sections, title)
+                pdf_report(temp, app.project, app.calculate(), items, sections, title, probe_a=current)
                 os.replace(temp, path)
             finally:
                 Path(temp).unlink(missing_ok=True)
