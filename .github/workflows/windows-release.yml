@@ -1,0 +1,78 @@
+name: Windows release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing source tag (v2.5.0 or v2.6.0-rc.1)
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    steps:
+      - name: Validate version
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ($env:TAG -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$') { throw 'Invalid release tag' }
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build and test the portable Windows package
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = 'Voltverk-' + $env:TAG.Substring(1) + '-Windows-x64.zip'
+          python packaging/build_windows.py -o $name
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Expand-Archive -LiteralPath $name -DestinationPath pakket
+          $app = (Resolve-Path pakket/Voltverk).Path
+          $env:TEMP = $env:RUNNER_TEMP
+          $env:TMP = $env:RUNNER_TEMP
+          Push-Location "$app/program"
+          & "$app/runtime/python.exe" -m unittest discover -s tests
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+          $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath SHA256SUMS.txt -Value "$hash  $name" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-windows
+          path: |
+            Voltverk-*-Windows-x64.zip
+            SHA256SUMS.txt
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-windows
+      - name: Publish verified binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS.txt
+          flags=(--latest)
+          if [[ "$TAG" == *-rc.* ]]; then flags=(--prerelease --latest=false); fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Voltverk-*.zip SHA256SUMS.txt
+          else
+            gh release create "$TAG" Voltverk-*.zip SHA256SUMS.txt --verify-tag --title "Voltverk ${TAG#v}" --generate-notes "${flags[@]}"
+          fi

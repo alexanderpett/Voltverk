@@ -180,7 +180,7 @@ class DesktopSessionTests(unittest.TestCase):
         self.addCleanup(config.stop)
         self.app = App(self.root)
         self.app.error = lambda error: self.fail(str(error))
-        self.path = Path(self.folder.name) / "Anlegg.voltverk"
+        self.path = Path(self.folder.name).resolve() / "Anlegg.voltverk"
         save_project(example_project(), self.path)
         self.root.update()
 
