@@ -102,6 +102,19 @@ class CandidateTests(unittest.TestCase):
         undocumented = dict(curve_points=[[2, 1, 5], [4, .4, 1]], curve_ref=" ", rating=5)
         self.assertEqual(curve_bases(undocumented), ("Uavklart",))
 
+    def test_replacement_clears_archived_curve_definition_even_without_profile_field_list(self):
+        from protection_curves import curve_evidence
+        _, node, _, _, profiles = fixture()
+        # Older drawings may lack the record of fields inherited from a product profile.
+        node["data"] = {**profiles["SE-A9F74116"]["data"], "tag": "Q51",
+                        "i5_a": 156, "i5_ref": "Prøvebevis for tidligere vern"}
+        self.assertEqual(node["data"]["curve_time_kind"], "clearing")
+        data = apply_equipment(node, profiles["ABB-S203-C40"])
+        self.assertEqual(data["tag"], "Q51")
+        self.assertNotIn("i5_ref", data)
+        self.assertEqual(data.get("product_standard"), profiles["ABB-S203-C40"]["data"].get("product_standard"))
+        self.assertEqual(curve_evidence(data, "AC3").bands[0].kind, "trip")
+
     def test_published_coverage_matches_supplied_profiles(self):
         from collections import Counter, defaultdict
         from equipment_library import device_class
@@ -210,7 +223,7 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(screen.breaking(installed).label, "6 kA · OK")
         screen.context["ik_max_a"] = 7000
         self.assertEqual(screen.breaking(installed).label, "6 kA · for lav")
-        electronic = next(r for r in supplied_profiles() if r["data"].get("icu_ratings"))
+        electronic = next(r for r in supplied_profiles() if r["data"].get("order_code") == "C063N350FM")
         screen.context.update(ik_max_a=33000, voltage_v=690, frequency_hz=60)
         self.assertEqual(screen.breaking(electronic).label, "30 kA · for lav")
         screen.context["voltage_v"] = 400
@@ -307,8 +320,8 @@ class PickerViewTests(unittest.TestCase):
         before = deepcopy(p)
         with tempfile.TemporaryDirectory() as tmp:
             ui = EquipmentDialog(root, Library(Path(tmp) / "test.sqlite"), "breaker", q, None, True, p)
-            ui.filters["device_class"].set("Effektbryter")
-            self.assertNotIn("ABB", tuple(ui.facet_widgets["make"]["values"]))
+            ui.filters["device_class"].set("Automatsikring DC")
+            self.assertEqual(tuple(ui.facet_widgets["make"]["values"]), ("Alle", "Eaton"))
             ui.reset_filters()
             ui.filters["make"].set("ABB")
             ui.filters["model"].set("S203-C6")

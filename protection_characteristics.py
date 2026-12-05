@@ -61,6 +61,18 @@ def _eaton(data):
             and _number(data.get("rating")) == 63 and data.get("operating_system") == "AC")
 
 
+def _xt1_current(data):
+    from protective_catalog import ABB_XT1_TRIPS
+
+    if data.get("manufacturer") != "ABB" or data.get("trip_unit") != "TMD":
+        return None
+    part = ABB_XT1_TRIPS.get(str(data.get("order_code", "")))
+    if (part and _number(data.get("rating")) == part[0] and _number(data.get("poles")) == 3
+            and data.get("operating_system") == "AC3"):
+        return part[0]
+    return None
+
+
 def _multiples(base, factors):
     return tuple(round(base * v, 6) for v in factors)
 
@@ -80,6 +92,9 @@ def setting_options(data, system=None):
         return nsx.options(data)
     if _eaton(data):
         return {"ir_a": (50, 63), "magnetic_setting_a": (378, 630)}
+    xt1 = _xt1_current(data)
+    if xt1:
+        return {"ir_a": _multiples(xt1, (.7, .85, 1))} if system != "AC1" else {}
     if not _supported(data):
         return {}
     amps = _number(data.get("rating"))
@@ -99,6 +114,9 @@ def setting_defaults(data):
         return {"ir_a": 630, "isd_a": 3150}
     if _eaton(data):
         return {"ir_a": 63, "magnetic_setting_a": 630}
+    xt1 = _xt1_current(data)
+    if xt1:
+        return {"ir_a": xt1}
     if not _supported(data):
         return {}
     amps = _number(data.get("rating"))

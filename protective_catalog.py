@@ -27,6 +27,13 @@ VL160_ES = (
     "SIEMENS%20INTERRUPTORES%20AUTOMATICOS%20PARA%20CORRIENTE%20ALTERNA.pdf"
 )
 IEC_BREAKER = "IEC 60947-2"
+# ABB SACE Tmax XT1N 3P TMD, trip-unit In and fixed magnetic pickup I3 (A).
+ABB_XT1_TRIPS = {
+    "1SDA067411R1": (32, 450), "1SDA067412R1": (40, 450),
+    "1SDA067413R1": (50, 500), "1SDA067414R1": (63, 630),
+    "1SDA067415R1": (80, 800), "1SDA067416R1": (100, 1000),
+    "1SDA067417R1": (125, 1250), "1SDA067418R1": (160, 1600),
+}
 
 
 def _profile(make, model, sku, kind, device_class, reference, **fields):
@@ -49,6 +56,43 @@ def _thermal_samples(amps, points):
     return [
         [round(multiple * amps, 3), lower, upper] for multiple, lower, upper in points
     ]
+
+
+def _abb_tmax_xt1():
+    catalogue = ("https://library.e.abb.com/public/946efedf6071472681c39488ef6b2f12/"
+                 "1SDC210100D0206_Tmax%20XT_IEC_EN_08_2024.pdf")
+    curve = ("https://library.e.abb.com/public/3690268915324a179858bc85b3a3e9af/"
+             "Tmax%20XT_IEC_TECHNICAL%20CHARACTERISTICS_2020_1SDC210099D0205.pdf#page=28")
+    # Blue (cold) trip bands on the two XT1 panels of print p.1/24. Log-axis
+    # readings, rounded to two significant figures. Axes and initial state are
+    # defined on p.1/21. End below the magnetic region, even at the lowest I3.
+    low_range = ((1.5, 100, 470), (2, 34, 130), (2.5, 19, 71),
+                 (3, 14, 48), (4, 7.8, 27), (6, 3.9, 13))
+    high_range = ((1.5, 130, 710), (2, 35, 150), (2.5, 17, 66),
+                  (3, 9.8, 37), (4, 4.2, 15), (6, 1.3, 4.6))
+    # Catalogue 3/20 gives I1 and fixed I3. These are ABB's thermal and
+    # magnetic trip settings. Neither is an IEC 60898-1 type-test result.
+    for sku, (amps, i3) in ABB_XT1_TRIPS.items():
+        yield _profile(
+            "ABB", f"SACE Tmax XT1N 160 TMD {amps}-{i3} 3P F F", sku,
+            "breaker", "Effektbryter", f"https://empower.abb.com/ecatalog/ec/EN_NA/p/{sku}",
+            rating=amps, poles=3, operating_system="AC3", product_standard=IEC_BREAKER,
+            frame_iu_a=160, trip_unit="TMD", trip_class="Termomagnetisk", breaking_designation="N",
+            adjustable_ir=True, thermal_setting_range_a=[round(.7 * amps, 2), amps],
+            magnetic_setting_a=i3, curve_setting_a=amps, curve_time_kind="trip",
+            curve_points=_thermal_samples(amps, low_range if amps <= 63 else high_range),
+            curve_ref=curve, curve_conditions="ABB 1SDC210099D0205, s. 1/21 og 1/24. Kaldt vern, "
+            "40 °C, symmetrisk trefaseoverlast. Termiske tider er avlest ved Ir = In. "
+            "Magnetisk brytetid og terskeltoleranse er ikke registrert.",
+            icu_ka=36, icu_voltage="380–415 V AC, 50/60 Hz", icu_standard=IEC_BREAKER,
+            icu_ref=catalogue + "#page=24", icu_frequencies_hz=[50, 60],
+            icu_ratings=[{"min_v": v1, "max_v": v2, "ka": ka} for v1, v2, ka in
+                         ((220, 240, 65), (380, 415, 36), (440, 440, 36), (500, 500, 30),
+                          (525, 525, 22), (690, 690, 6))],
+            description=f"ABBs I1 er termisk innstilling Ir, med merkene {amps * .7:g}, "
+                        f"{amps * .85:g} og {amps} A. I3 er fast magnetisk innstilling {i3} A. "
+                        f"Typeprøvene I1–I5 gjelder automatsikringer. ABB-katalog s. 3/20. {catalogue}#page=58",
+        )
 
 
 def _eaton_ac():
@@ -472,6 +516,7 @@ def _tesys_motors():
 def additional_profiles():
     """Independent records suitable for installation-free use and local SQLite selection."""
     return [
+        *_abb_tmax_xt1(),
         *_eaton_ac(),
         *eu_faz_profiles(),
         *_eaton_dc(),

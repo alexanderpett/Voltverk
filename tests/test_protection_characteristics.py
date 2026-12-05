@@ -162,3 +162,44 @@ class TripUnitTests(unittest.TestCase):
         self.assertFalse(discrete_ir_steps(d))
         self.assertEqual(setting_options(d)["magnetic_setting_a"], (378, 630))
         self.assertIsNone(setting_characteristic(d, "AC3"))
+
+    def test_abb_xt1_product_records_distinguish_frame_and_fixed_magnetic_setting(self):
+        from mcb_characteristic import test_points
+        from protective_catalog import ABB_XT1_TRIPS
+
+        catalogue = {p["data"].get("order_code"): p for p in supplied_profiles()}
+        self.assertEqual(len(ABB_XT1_TRIPS), 8)
+        for sku, (rating, pickup) in ABB_XT1_TRIPS.items():
+            p = catalogue[sku]
+            d = apply_equipment({"kind": "breaker", "data": {}}, p)
+            self.assertEqual((d["manufacturer"], d["trip_unit"], d["device_class"]),
+                             ("ABB", "TMD", "Effektbryter"))
+            self.assertEqual((d["rating"], d["frame_iu_a"], d["magnetic_setting_a"]),
+                             (rating, 160, pickup))
+            self.assertIn(sku, d["equipment_ref"])
+            self.assertEqual((d["icu_ka"], d["icu_standard"]), (36, "IEC 60947-2"))
+            self.assertIn({"min_v": 690, "max_v": 690, "ka": 6}, d["icu_ratings"])
+            self.assertEqual(d["curve_setting_a"], rating)
+            self.assertNotIn("ir_a", d)
+            self.assertNotIn("instantaneous_a", d)
+            self.assertFalse(test_points(d))
+
+    def test_abb_xt1_thermal_band_requires_matching_reference_setting(self):
+        from protection_curves import curve_evidence
+
+        profiles = {p["data"].get("order_code"): p["data"] for p in supplied_profiles()}
+        for sku, expected in (("1SDA067414R1", (34, 130)), ("1SDA067416R1", (35, 150))):
+            d = profiles[sku]
+            rated = d["rating"]
+            marks = setting_options(d, "AC3")["ir_a"]
+            self.assertEqual(marks, tuple(round(rated * f, 6) for f in (.7, .85, 1)))
+            self.assertFalse(curve_evidence(d, "AC3").bands)
+            self.assertFalse(curve_evidence(apply_setting(d, "ir_a", marks[1]), "AC3").bands)
+            configured = apply_setting(d, "ir_a", rated)
+            curve = curve_evidence(configured, "AC3")
+            self.assertEqual(curve.band_at(2 * rated), expected)
+            self.assertFalse(curve.band_at(d["magnetic_setting_a"]))
+            self.assertFalse(curve_evidence(configured, "AC1").bands)
+            self.assertFalse(curve_evidence(configured, "DC").bands)
+            self.assertEqual(setting_defaults(d), {"ir_a": rated})
+            self.assertEqual(setting_options({**d, "order_code": "annen"}), {})
