@@ -146,6 +146,155 @@
           80.0,
           160.0
         ],
+        "curve_graphics": [
+          {
+            "name": "Termisk område · opptil 60 min",
+            "points": [
+              [
+                18.08,
+                2140,
+                3600
+              ],
+              [
+                18.4,
+                1210,
+                3600
+              ],
+              [
+                19.04,
+                620,
+                3600
+              ],
+              [
+                20.0,
+                300,
+                3600
+              ],
+              [
+                21.28,
+                165,
+                3600
+              ],
+              [
+                21.76,
+                140,
+                3600
+              ],
+              [
+                22.24,
+                117,
+                3100
+              ],
+              [
+                22.656,
+                98,
+                2300
+              ],
+              [
+                23.152,
+                85,
+                1640
+              ],
+              [
+                24.0,
+                58,
+                1200
+              ]
+            ],
+            "conditions": "Avlest grafikk ved 30 °C, 50/60 Hz AC. Figuren er avgrenset ved 60 min og 10 ms. Hjørnene er omtrentlige."
+          },
+          {
+            "name": "Magnetisk utløseområde",
+            "points": [
+              [
+                76.8,
+                1.5,
+                10.5
+              ],
+              [
+                79.84,
+                1.4,
+                8.8
+              ],
+              [
+                80.16,
+                1.36,
+                8.8
+              ],
+              [
+                80.48,
+                0.0173,
+                8.8
+              ],
+              [
+                83.04,
+                0.0134,
+                8.2
+              ],
+              [
+                86.56,
+                0.012,
+                7.5
+              ],
+              [
+                92.8,
+                0.0109,
+                6.6
+              ],
+              [
+                97.6,
+                0.01,
+                6
+              ],
+              [
+                112,
+                0.01,
+                4.7
+              ],
+              [
+                128,
+                0.01,
+                3.7
+              ],
+              [
+                144,
+                0.01,
+                2.77
+              ],
+              [
+                158.4,
+                0.01,
+                2.2
+              ],
+              [
+                159.2,
+                0.01,
+                0.017
+              ],
+              [
+                163.04,
+                0.01,
+                0.0146
+              ],
+              [
+                172.8,
+                0.01,
+                0.012
+              ],
+              [
+                184.0,
+                0.01,
+                0.0112
+              ],
+              [
+                193.92,
+                0.01,
+                0.0106
+              ]
+            ],
+            "conditions": "Avlest grafikk ved 30 °C, 50/60 Hz AC. Figuren er avgrenset ved 60 min og 10 ms. Hjørnene er omtrentlige."
+          }
+        ],
         "equipment_profile_id": "Siemens-5SL6316-7",
         "equipment_profile_fields": [
           "manufacturer",
@@ -166,7 +315,8 @@
           "curve_conditions",
           "curve_time_kind",
           "curve_points",
-          "instantaneous_a"
+          "instantaneous_a",
+          "curve_graphics"
         ]
       }
     },

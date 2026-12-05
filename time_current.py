@@ -31,6 +31,7 @@ def fields_for_curve(data):
         "curve_ref",
         "curve_conditions",
         "curve_time_kind",
+        "curve_graphics",
         "curve_invalidated_by",
         "bound_invalidated_by",
         "curve_points",
@@ -417,6 +418,7 @@ def compatible_data(data, system):
     )
     for key, independent in (
         ("curve_points", "curve_ir_independent"),
+        ("curve_graphics", "curve_ir_independent"),
         ("instantaneous_a", "instantaneous_ir_independent"),
     ):
         if key in result and (
@@ -431,6 +433,7 @@ def compatible_data(data, system):
     if data.get("curve_invalidated_by"):
         result.pop("curve_points", None)
         result.pop("instantaneous_a", None)
+        result.pop("curve_graphics", None)
         result["_curve_warning"] = "Den tidligere karakteristikken gjelder en annen innstilling."
     if system == "DC" or mismatch or data.get("bound_invalidated_by"):
         result.pop("bound_ref", None)

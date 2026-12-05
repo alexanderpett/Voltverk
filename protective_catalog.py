@@ -374,7 +374,11 @@ def _nsx630n():
                     adjustable_ir=True, thermal_setting_range_a=[225, 630], short_pickup_ir_range=[1.5, 10],
                     tr_s=16, ii_a=6930, protection_model=nsx.MODEL, breaking_designation="N",
                     icu_ka=50, icu_voltage="380–415 V AC, 50/60 Hz", icu_standard=IEC_BREAKER,
-                    icu_ref=nsx.PRODUCT, curve_ref=nsx.PLOT, curve_conditions="NSX630N 3P3D, 50/60 Hz AC. "
+                    icu_ratings=[{"min_v": lo, "max_v": hi, "ka": ka}
+                                 for lo, hi, ka in ((220, 240, 85), (380, 415, 50), (440, 440, 42),
+                                                    (500, 500, 30), (525, 525, 22), (660, 690, 10))],
+                    icu_frequencies_hz=[50, 60], icu_ref="https://www.proface.com/en/product/spec/C63N32D630",
+                    curve_ref=nsx.PLOT, curve_conditions="NSX630N 3P3D, 50/60 Hz AC. "
                     "Fast Ii og tidsforsinkelse. Still Ir og Isd etter merkingen på vernet.",
                     description="Ir = Io × fininnstilling. Stillinger på utløseren finnes i " + nsx.DIALS)
 

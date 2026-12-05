@@ -64,7 +64,7 @@ def supplied_profiles():
             description=f"S200 · {poles}P · {char}",
             equipment_ref=ABB_PRODUCTS,
             curve_ref=f"ABB MCBs technical details, 1/7. {ABB_CURVES}",
-            curve_conditions="AC, 30 °C. Termisk toleransebånd avlest fra kaldstartkurven. Magnetisk terskel i AC.",
+            curve_conditions="AC, 30 °C. Termisk familiekurve for flere merkestrømmer, avlest ved kaldstart. Magnetisk terskel i AC.",
             curve_points=[
                 [round(x * amps, 3), lo, hi] for x, lo, hi in ABB_SAMPLES[char]
             ],
@@ -167,6 +167,16 @@ def validate_profile(profile):
     data = deepcopy(data)
     if data.get("curve_points"):
         data["curve_points"] = checked_points(data["curve_points"])
+    if "curve_graphics" in data:
+        graphics = data["curve_graphics"]
+        if not isinstance(graphics, list):
+            raise ValueError("Grafiske kurvedeler må oppgis som en liste.")
+        for segment in graphics:
+            if not isinstance(segment, dict) or not isinstance(segment.get("points"), list):
+                raise ValueError("En grafisk kurvedel mangler avlesningspunkter.")
+            segment["points"] = checked_points(segment["points"])
+            if len(segment["points"]) < 2:
+                raise ValueError("Hver grafisk kurvedel trenger minst to avlesningspunkter.")
     if "instantaneous_a" in data:
         values = data["instantaneous_a"]
         if not isinstance(values, (list, tuple)) or len(values) != 2:
@@ -177,7 +187,7 @@ def validate_profile(profile):
                 "Magnetiske terskler må være positive og i stigende rekkefølge."
             )
         data["instantaneous_a"] = [lower, upper]
-    if (data.get("instantaneous_a") or data.get("curve_points")) and not data.get(
+    if (data.get("instantaneous_a") or data.get("curve_points") or data.get("curve_graphics")) and not data.get(
         "curve_ref", ""
     ).strip():
         raise ValueError("Vernkurve og terskler trenger dokumentreferanse.")
@@ -1430,6 +1440,8 @@ def apply_equipment(node, profile):
         "poles",
         "curve_ref",
         "curve_points",
+        "curve_graphics",
+        "curve_time_kind",
         "curve_conditions",
         "curve_setting_a",
         "curve_ir_independent",
@@ -1498,7 +1510,9 @@ def apply_equipment(node, profile):
             (
                 "trip_unit",
                 "characteristic",
+                "product_standard",
                 "i5_a",
+                "i5_ref",
                 "isd_a",
                 "ii_a",
                 "rcd_ma",

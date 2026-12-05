@@ -2,7 +2,7 @@
 
 Rows are (multiples of rated current, lower visible time, upper visible time).
 Only the interval common to both readable edges is represented. Time bounds
-were widened by at least 7% at each anchor as described in docs/kurveavlesning.md.
+for quantitative bands were widened by at least 7% at each anchor as described in docs/kurveavlesning.md.
 No graph reading is a certified time bound or selectivity limit.
 """
 
@@ -41,6 +41,31 @@ SIEMENS_THERMAL = {
     "C": ((1.5, 58, 1200), (1.6, 40, 540), (1.75, 25, 240), (2, 15, 110),
           (2.25, 10, 68), (2.55, 7.2, 49), (3, 4.8, 32), (3.5, 3.2, 21),
           (4, 2.4, 16), (4.5, 1.8, 13), (4.8, 1.5, 10.5)),
+}
+# Display-only adjoining parts of the two original Siemens figures. Their drawn
+# upper and lower edges are clipped at 3600 s and 0.01 s. The very close x
+# values retain the nearly vertical pickup edges at the source resolution.
+SIEMENS_GRAPHICS = {
+    "B": (
+        ((1.13, 880, 3600), (1.15, 670, 3600), (1.20, 360, 3600), (1.25, 215, 3600),
+         (1.33, 130, 3600), (1.34, 126, 3440), (1.37, 102, 2080), (1.4, 91, 1450),
+         (1.45, 71, 850), (1.5, 52, 660)),
+        ((2.9, 3.5, 31), (2.916, 3.4, 27), (2.93, .017, 27), (3, .014, 25),
+         (3.2, .0113, 21), (3.5, .01, 16), (4, .01, 12.3), (4.9, .01, 8.1),
+         (5.13, .01, 7), (5.15, .01, .018), (5.20, .01, .0159), (5.5, .01, .0117),
+         (5.96, .01, .0106)),
+    ),
+    "C": (
+        ((1.13, 2140, 3600), (1.15, 1210, 3600), (1.19, 620, 3600), (1.25, 300, 3600),
+         (1.33, 165, 3600), (1.36, 140, 3600), (1.39, 117, 3100),
+         (1.416, 98, 2300), (1.447, 85, 1640), (1.5, 58, 1200)),
+        ((4.8, 1.5, 10.5), (4.99, 1.40, 8.8), (5.01, 1.36, 8.8),
+         (5.03, .0173, 8.8), (5.19, .0134, 8.2), (5.41, .012, 7.5),
+         (5.8, .0109, 6.6), (6.1, .01, 6), (7, .01, 4.7), (8, .01, 3.7),
+         (9, .01, 2.77), (9.90, .01, 2.2), (9.95, .01, .017),
+         (10.19, .01, .0146), (10.8, .01, .012), (11.5, .01, .0112),
+         (12.12, .01, .0106)),
+    ),
 }
 # ABB S200 (2022), printed 1/7, upper right D figure. Solid AC curves.
 ABB_D_THERMAL = (
@@ -81,7 +106,7 @@ def graphical_mcb_profiles():
             for letter, suffix, threshold, page in (("B", 6, (3, 5), 69), ("C", 7, (5, 10), 70)):
                 sku = f"5SL6{poles}{amps:02d}-{suffix}"
                 ref = f"Siemens L1V30914799-01, s. {page-2}. {SIEMENS_MANUAL}#page={page}"
-                yield _mcb(
+                item = _mcb(
                     "Siemens-" + sku, "Siemens", f"5SL6 {poles}P {letter}{amps} · {sku}", sku,
                     amps, poles, letter, SIEMENS_THERMAL[letter], threshold, SIEMENS_CATALOG,
                     SIEMENS_CATALOG, ref,
@@ -89,13 +114,22 @@ def graphical_mcb_profiles():
                     "Magnetområdet viser terskler, uten oppgitt total brytetid.",
                 )
 
+                names = ("Termisk område · opptil 60 min", "Magnetisk utløseområde")
+                item["data"]["curve_graphics"] = [
+                    {"name": name, "points": [[round(x * amps, 4), lo, hi] for x, lo, hi in rows],
+                     "conditions": "Avlest grafikk ved 30 °C, 50/60 Hz AC. Figuren er avgrenset "
+                                   "ved 60 min og 10 ms. Hjørnene er omtrentlige."}
+                    for name, rows in zip(names, SIEMENS_GRAPHICS[letter])
+                ]
+                yield item
+
             model = f"S20{poles}-D{amps}"
             sku = f"2CDS25{poles}001R{amps:03d}1"
             yield _mcb(
                 "ABB-" + model, "ABB", model, sku, amps, poles, "D", ABB_D_THERMAL, (10, 20),
                 ABB_PRODUCTS + "#page=16", ABB_CERTIFICATE + ("#page=3" if poles == 1 else "#page=9"),
                 "ABB MCBs technical details, s. 1/7, D. " + ABB_CURVES + "#page=7",
-                "S200, D, 30 °C, kaldt vern. Grafisk avlest fra de heltrukne AC-kurvene. "
+                "S200, D, 30 °C, kaldt vern. Felleskurve for flere merkestrømmer. Avlest fra heltrukne AC-kurver. "
                 "Magnetområdet angir utløsestrøm.",
             )
 

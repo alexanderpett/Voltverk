@@ -186,6 +186,20 @@ def curve_evidence(data, system=None):
                 band = Band(band.name, tuple(cropped), band.kind, ref, conditions)
             if band.points:
                 bands.append(band)
+        graphics = effective.get("curve_graphics")
+        if isinstance(graphics, list) and ref and not effective.get("_curve_warning"):
+            for graphic in graphics:
+                if not isinstance(graphic, dict):
+                    continue
+                try:
+                    points = tuple(thermal_points(graphic.get("points")))
+                except ValueError as exc:
+                    notes.append(str(exc))
+                    continue
+                if points:
+                    transitions.append(Transition(str(graphic.get("name") or "Grafisk avlesning"),
+                                                   points, ref, str(graphic.get("conditions") or conditions),
+                                                   "graphic"))
     if not bus:
         notes.append("Strømart ved vernestedet er ikke angitt.")
     if not bands:

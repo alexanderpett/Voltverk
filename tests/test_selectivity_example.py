@@ -29,6 +29,10 @@ class SelectivityExampleTests(unittest.TestCase):
         curve = curve_evidence(dict(data, frequency=case["frequency_hz"]), case["system"])
         self.assertEqual([round(point.current_a, 2) for point in curve.mcb_tests],
                          [18.08, 23.2, 40.8, 80, 160])
+        self.assertEqual(len(curve.transitions), 2)
+        self.assertIsNone(curve.band_at(19.2))
+        self.assertEqual(curve.band_at(40.8), (7.2, 49.0))
+        self.assertIsNone(curve.band_at(100))
         self.assertAlmostEqual(case["load_a"], 10.58475, places=4)
         self.assertEqual(case["iz_a"], 24)
         self.assertEqual(len(case["motors"][0]["points"]), 5)

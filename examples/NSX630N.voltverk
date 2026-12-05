@@ -84,7 +84,43 @@
         "icu_ka": 50,
         "icu_voltage": "380–415 V AC, 50/60 Hz",
         "icu_standard": "IEC 60947-2",
-        "icu_ref": "https://www.se.com/ww/en/product/C63N32D630/",
+        "icu_ratings": [
+          {
+            "min_v": 220,
+            "max_v": 240,
+            "ka": 85
+          },
+          {
+            "min_v": 380,
+            "max_v": 415,
+            "ka": 50
+          },
+          {
+            "min_v": 440,
+            "max_v": 440,
+            "ka": 42
+          },
+          {
+            "min_v": 500,
+            "max_v": 500,
+            "ka": 30
+          },
+          {
+            "min_v": 525,
+            "max_v": 525,
+            "ka": 22
+          },
+          {
+            "min_v": 660,
+            "max_v": 690,
+            "ka": 10
+          }
+        ],
+        "icu_frequencies_hz": [
+          50,
+          60
+        ],
+        "icu_ref": "https://www.proface.com/en/product/spec/C63N32D630",
         "curve_ref": "https://productinfo.se.com/compactnsxuserguide/doca0187-compact-nsx-user-guide/English/DOCA0187EN-04.pdf#page=243",
         "curve_conditions": "NSX630N 3P3D, 50/60 Hz AC. Fast Ii og tidsforsinkelse. Still Ir og Isd etter merkingen på vernet.",
         "description": "Ir = Io × fininnstilling. Stillinger på utløseren finnes i https://www.se.com/ww/en/download/document/NNZ4765307/",
@@ -112,6 +148,8 @@
           "icu_ka",
           "icu_voltage",
           "icu_standard",
+          "icu_ratings",
+          "icu_frequencies_hz",
           "icu_ref",
           "curve_ref",
           "curve_conditions",

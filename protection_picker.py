@@ -40,6 +40,8 @@ IDENTITY = (
     "magnetic_setting_a",
     "curve_ref",
     "curve_points",
+    "curve_graphics",
+    "curve_time_kind",
     "curve_conditions",
     "curve_invalidated_by",
     "curve_setting_a",
@@ -81,8 +83,8 @@ def invalidate_replaced_time_bindings(project, node, new_data):
         altered = [k for k in ("tr_s", "isd_a", "short_delay_s", "ii_a", "short_i2t", "magnetic_setting_a")
                    if old.get(k) != new_data.get(k)]
         if (altered and not new_data.get("protection_model") and
-            any(new_data.get(k) for k in ("curve_points", "instantaneous_a")) and
-            all(old.get(k) == new_data.get(k) for k in ("curve_points", "instantaneous_a", "curve_ref"))):
+            any(new_data.get(k) for k in ("curve_points", "curve_graphics", "instantaneous_a")) and
+            all(old.get(k) == new_data.get(k) for k in ("curve_points", "curve_graphics", "instantaneous_a", "curve_ref"))):
             new_data["curve_invalidated_by"] = altered
         point = ("trip_a", "trip_s", "trip_ref")
         if all(new_data.get(k) for k in point) and all(old.get(k) == new_data.get(k) for k in point):
@@ -162,7 +164,7 @@ def characteristic_data(data, context):
                                                 for k in ("icn_standard", "product_standard"))):
             reason = "Denne utløsekarakteristikken krever dokumentert 50/60 Hz AC."
     if reason:
-        for k in ("protection_model", "curve_points", "instantaneous_a", "trip_ref", "bound_ref"):
+        for k in ("protection_model", "curve_points", "curve_graphics", "instantaneous_a", "trip_ref", "bound_ref"):
             result.pop(k, None)
         result["_curve_warning"] = reason
     for k in ("curve_ref", "trip_ref", "bound_ref", "bound_conditions"):
