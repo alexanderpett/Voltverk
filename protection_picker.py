@@ -139,6 +139,8 @@ def characteristic_data(data, context):
     voltage, hz = context.get("voltage_v"), context.get("frequency_hz")
     if hz is not None:
         result["frequency"] = hz
+    if voltage is not None:
+        result["voltage_v"] = voltage
     reason = ""
     if bus not in ("AC1", "AC3", "DC") or apparatus not in ("AC1", "AC3", "AC", "DC"):
         reason = "Strømart må være dokumentert for både kurs og vern."
@@ -156,7 +158,8 @@ def characteristic_data(data, context):
         elif conditions and not any(capacity_applies(v, voltage, bus, hz, data.get("poles")) for v in conditions):
             reason = "Vernets dokumenterte spenningsområde og frekvens må samsvare med kursen."
         elif hz not in (50, 60) and (
-            data.get("protection_model") or "60898" in str(data.get("icn_standard") or "")):
+            data.get("protection_model") or any("60898" in str(data.get(k) or "")
+                                                for k in ("icn_standard", "product_standard"))):
             reason = "Denne utløsekarakteristikken krever dokumentert 50/60 Hz AC."
     if reason:
         for k in ("protection_model", "curve_points", "instantaneous_a", "trip_ref", "bound_ref"):

@@ -109,6 +109,14 @@ Kolonnen **Produsenttabell** gjelder nabovern med dokumentert parkombinasjon. Lo
 
 **Ctrl+P → Vernkoordinering og selektivitetsgrenser** tar med nabopar som ligger i rapportutvalget. Velg en felles avlesningsstrøm, eller la hvert par bruke lokal Ik maks. Rapporten viser tider, differanse, innstillinger og kildegrunnlag. Det lokale MCP-verktøyet `protection_pair_readout` leser de samme størrelsene.
 
+### Automatsikringer og effektbrytere i diagrammet
+
+Bruk **Bare valgt** for å lese ett vern, eller **Hele vernkjeden** for å sammenligne vern i serie. Tegnforklaringen viser produkt, belastningsstrøm, strømføringsevne og tilgjengelige kortslutningsstrømmer. Diagonalene for faseleder og PE følger t = (kS/I)² fra 0,1 til 5 s. Strømmen er strømmen i den enkelte lederen. Linjene krever registrert materiale-/temperaturfaktor k, tverrsnitt S og dokumentreferanse på kabelen. PE krever også at kabelens PE-funksjon er angitt. Ved svært korte brytetider trengs vernets gjennomslupne I²t for kontroll av lederens tåleevne.
+
+For automatsikringer med identifisert IEC/EN 60898-1-grunnlag viser fanen **Prøvestrømmer I1–I5** de anvendelige typeprøvene. I₁ og I₂ er konvensjonell ikke-utløsestrøm og konvensjonell utløsestrøm. I₃ har et tidsintervall. I₄ og I₅ gjelder det magnetiske utløseområdet. For C16 er strømverdiene 18,08 A, 23,20 A, 40,80 A, 80 A og 160 A. Les tilstand og tidsvilkår på den enkelte raden. Den tilhørende produsentkurven viser hvordan et konkret produkt oppfører seg over et strømområde.
+
+For **ComPacT NSX630N med MicroLogic 2.3** gjelder de to fysiske innstillingene Ir og Isd. Ii er fast ved 6 930 A og langtidsforsinkelsen er fast ved 16 s for 6 × Ir. Langtidskurven i diagrammet er avlest fra produsentens figur for 630 A. Terskelsonene er markert. Et tidsbånd eller en dokumentert øvre tidsgrense har egen tegning og kilde. Dette gjør det mulig å se forløpet og samtidig lese hvilke tider som har grunnlag for tallfestet sammenligning. [Schneider Electric, figur på s. 243](https://productinfo.se.com/compactnsxuserguide/doca0187-compact-nsx-user-guide/English/DOCA0187EN-04.pdf#page=243)
+
 ## Finn en kurs og kontroller fase og vern
 
 **Ctrl+F** åpner søk etter tag, kursnummer, navn eller fordeling. Velg et treff for å sentrere tegningen. I en stor modell kan du også velge en kontrollrad for å finne objektet det gjelder.

@@ -364,6 +364,21 @@ def _siemens_mccb():
     )
 
 
+def _nsx630n():
+    import nsx630_characteristic as nsx
+
+    return _profile("Schneider Electric", "ComPacT NSX630N · MicroLogic 2.3", nsx.SKU,
+                    "breaker", "Effektbryter", nsx.PRODUCT,
+                    rating=630, poles=3, operating_system="AC", product_standard=IEC_BREAKER,
+                    frame_iu_a=630, trip_unit="MicroLogic 2.3", trip_class="Elektronisk · LSoI",
+                    adjustable_ir=True, thermal_setting_range_a=[225, 630], short_pickup_ir_range=[1.5, 10],
+                    tr_s=16, ii_a=6930, protection_model=nsx.MODEL, breaking_designation="N",
+                    icu_ka=50, icu_voltage="380–415 V AC, 50/60 Hz", icu_standard=IEC_BREAKER,
+                    icu_ref=nsx.PRODUCT, curve_ref=nsx.PLOT, curve_conditions="NSX630N 3P3D, 50/60 Hz AC. "
+                    "Fast Ii og tidsforsinkelse. Still Ir og Isd etter merkingen på vernet.",
+                    description="Ir = Io × fininnstilling. Stillinger på utløseren finnes i " + nsx.DIALS)
+
+
 def _schneider_micrologic():
     from protection_characteristics import GUIDE, MODEL, PRODUCTS
 
@@ -460,5 +475,6 @@ def additional_profiles():
         *_siemens_rcbo(),
         *_siemens_mccb(),
         *_schneider_micrologic(),
+        _nsx630n(),
         *_tesys_motors(),
     ]

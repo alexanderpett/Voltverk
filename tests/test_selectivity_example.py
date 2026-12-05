@@ -19,3 +19,18 @@ class SelectivityExampleTests(unittest.TestCase):
         self.assertAlmostEqual(margin_at(upstream, middle, 10000).delta_s, .030)
         adjusted = curve_evidence(dict(study["chain"][1]["data"], short_delay_s=0), "AC3")
         self.assertAlmostEqual(margin_at(adjusted, downstream, 10000).delta_s, -.060)
+
+    def test_c16_example_load_start_thresholds_and_separate_pe(self):
+        path = Path(__file__).resolve().parents[1] / "examples" / "Automatsikring-C16.voltverk"
+        case = study_context(load_project(path), ("node", "Q1"))
+        self.assertEqual([device["id"] for device in case["chain"]], ["Q1"])
+        data = case["device"]["data"]
+        self.assertEqual(data["order_code"], "5SL6316-7")
+        curve = curve_evidence(dict(data, frequency=case["frequency_hz"]), case["system"])
+        self.assertEqual([round(point.current_a, 2) for point in curve.mcb_tests],
+                         [18.08, 23.2, 40.8, 80, 160])
+        self.assertAlmostEqual(case["load_a"], 10.58475, places=4)
+        self.assertEqual(case["iz_a"], 24)
+        self.assertEqual(len(case["motors"][0]["points"]), 5)
+        self.assertEqual({c["role"]: c["ks_a_sqrt_s"] for c in case["conductor_limits"]},
+                         {"phase": 572., "pe": 440.})

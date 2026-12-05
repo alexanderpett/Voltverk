@@ -22,7 +22,7 @@ def _positive(value):
 
 
 def _ac_dc(system):
-    system = str(system or "").upper()
+    system = str(system or "").strip().upper()
     if system in ("AC", "AC1", "AC3"):
         return "AC"
     if system == "DC":
@@ -71,12 +71,24 @@ class Limit:
 
 
 @dataclass(frozen=True)
+class Transition:
+    """Display-only region: a transition guide or a digitised graphic."""
+    name: str
+    points: tuple
+    reference: str
+    conditions: str
+    kind: str = "transition"
+
+
+@dataclass(frozen=True)
 class Curve:
     bands: tuple
     thresholds: tuple
     limits: tuple
     notes: tuple
     system: str
+    transitions: tuple = ()
+    mcb_tests: tuple = ()
 
     def band_at(self, current_a):
         """Drawing bounds (s). Includes all applicable bands if their domains overlap."""
@@ -93,11 +105,13 @@ def curve_evidence(data, system=None):
     """Resolve documented, compatible bands without turning pickup values into trip times."""
     from time_current import compatible_data, sources_for_plot, thermal_points
     from protection_characteristics import setting_characteristic
+    from mcb_characteristic import test_points
 
     bus = _ac_dc(system)
     family = _ac_dc(data.get("operating_system"))
-    if bus and family and bus != family:
-        return Curve((), (), (), ("Vernet har kurvedata for en annen strømart.",), family)
+    declared = str(data.get("operating_system") or "").strip().upper()
+    if (bus and family and bus != family) or {declared, str(system or "").upper()} == {"AC1", "AC3"}:
+        return Curve((), (), (), ("Vernet har kurvedata for en annen strømart eller et annet fasetall.",), family)
 
     effective = compatible_data(data, system)
     old_points, old_zone, old_bounds, errors = sources_for_plot(effective)
@@ -105,7 +119,7 @@ def curve_evidence(data, system=None):
     for start, end, seconds, name in old_bounds:
         ref = effective.get("trip_ref" if "DC" in name else "bound_ref")
         limits.append(Limit(name, start, end, seconds, ref))
-    bands, thresholds, notes = [], [], list(errors)
+    bands, thresholds, transitions, notes = [], [], [], list(errors)
     ref = str(data.get("curve_ref") or "").strip()
     conditions = str(data.get("curve_conditions") or "")
     characteristic = setting_characteristic(data, system)
@@ -114,7 +128,7 @@ def curve_evidence(data, system=None):
         warnings = characteristic.get("warnings") or ()
         notes.extend([warnings] if isinstance(warnings, str) else warnings)
         for row in characteristic.get("bands", ()):
-            reference = row.get("reference") or characteristic.get("reference")
+            reference = str(row.get("reference") or characteristic.get("reference") or "").strip()
             kind = row.get("kind")
             if not reference or kind not in ("trip", "clearing", "trip_to_clearing"):
                 notes.append("Kurveseksjonen mangler tidsdefinisjon eller kilde.")
@@ -130,9 +144,25 @@ def curve_evidence(data, system=None):
                                   tuple(row.get("anchor_currents_a", ()))))
         for row in characteristic.get("thresholds", ()):
             low, high = _positive(row.get("lo_a")), _positive(row.get("hi_a"))
-            reference = row.get("reference") or characteristic.get("reference")
+            reference = str(row.get("reference") or characteristic.get("reference") or "").strip()
             if low and high and low <= high and reference:
                 thresholds.append(Threshold(row["name"], low, high, reference))
+        for row in characteristic.get("limits", ()):
+            low, high, max_s = (_positive(row.get(key)) for key in ("low_a", "high_a", "max_s"))
+            reference = str(row.get("reference") or characteristic.get("reference") or "").strip()
+            if low and high and low <= high and max_s and reference:
+                limits.append(Limit(row["name"], low, high, max_s, reference))
+        for row in characteristic.get("transitions", ()):
+            reference = str(row.get("reference") or characteristic.get("reference") or "").strip()
+            try:
+                points = tuple(thermal_points(row.get("points")))
+            except ValueError as exc:
+                notes.append(str(exc))
+                continue
+            if reference and points:
+                transitions.append(Transition(row["name"], points, reference,
+                                              row.get("conditions") or characteristic.get("conditions") or "",
+                                              "graphic" if row.get("kind") == "graphic" else "transition"))
     else:
         if data.get("curve_invalidated_by"):
             old_points, old_zone = (), ()
@@ -142,7 +172,9 @@ def curve_evidence(data, system=None):
         if old_zone:
             thresholds.append(Threshold("Magnetisk utløseområde", *old_zone, ref))
         if old_points:
-            band = Band("Termisk utløsebånd", tuple(old_points), "trip", ref, conditions)
+            kind = "clearing" if data.get("curve_time_kind") == "clearing" else "trip"
+            name = "Brytetidsbånd · termisk område" if kind == "clearing" else "Termisk utløsebånd"
+            band = Band(name, tuple(old_points), kind, ref, conditions)
             # Thermal-only legacy data ceases to bound the first trip once the
             # magnetic release may pick up. Do not bridge the unknown transition.
             if old_zone and old_zone[0] <= old_points[-1][0]:
@@ -158,7 +190,11 @@ def curve_evidence(data, system=None):
         notes.append("Strømart ved vernestedet er ikke angitt.")
     if not bands:
         notes.append("Ingen dokumentert tidskurve ved de valgte innstillingene.")
-    return Curve(tuple(bands), tuple(thresholds), tuple(limits), tuple(dict.fromkeys(notes)), bus or family)
+    mcb_tests = test_points(data, system)
+    if mcb_tests and mcb_tests[-1].label == "I4":
+        notes.append("I5 for D-karakteristikk avhenger av utførelsen. Oppgi produsentens øvre magnetiske prøvestrøm.")
+    return Curve(tuple(bands), tuple(thresholds), tuple(limits), tuple(dict.fromkeys(notes)),
+                 bus or family, tuple(transitions), mcb_tests)
 
 
 @dataclass(frozen=True)
@@ -304,8 +340,10 @@ def table_assessment(up_data, down_data, context, records=None):
                 if alias in settings and _value_matches(device[key], settings[alias]):
                     continue
                 missing.append(f"{label} {symbol} avviker fra tabellgrunnlaget")
-            if _ac_dc(device.get("operating_system")) and _ac_dc(device["operating_system"]) != _ac_dc(context.get("system")):
-                missing.append(label + " strømart")
+            declared = str(device.get("operating_system") or "").strip().upper()
+            actual = str(context.get("system") or "").strip().upper()
+            if (_ac_dc(declared) and _ac_dc(declared) != _ac_dc(actual)) or {declared, actual} == {"AC1", "AC3"}:
+                missing.append(label + " strømart/fasetall")
             for key, expected in settings.items():
                 if not _value_matches(device.get(key), expected):
                     missing.append(f"{label} {names.get(key, key)} = {expected}")

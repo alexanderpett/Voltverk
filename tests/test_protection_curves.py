@@ -49,11 +49,19 @@ class CurveComparisons(unittest.TestCase):
         self.assertFalse(curve_evidence(dict(d, ir_a=80), "AC3").bands)
         self.assertFalse(curve_evidence(d, "DC").bands)
         self.assertFalse(curve_evidence(dict(d, curve_ref=""), "AC3").bands)
+        uncited = curve_evidence(dict(d, curve_ref="  ", bound_ref="  "), "AC3")
+        self.assertFalse(uncited.bands or uncited.thresholds or uncited.limits)
+        wrong_phase = curve_evidence(dict(d, operating_system="AC1"), "AC3")
+        self.assertFalse(wrong_phase.bands or wrong_phase.thresholds or wrong_phase.limits)
         stale = curve_evidence(dict(d, curve_invalidated_by=["short_delay_s"]), "AC3")
         self.assertFalse(stale.bands)
         self.assertFalse(stale.thresholds)
         self.assertIsNone(q.band_at(550))
         self.assertIsNone(q.band_at(float("nan")))
+        clearing = curve_evidence(dict(d, curve_time_kind="clearing"), "AC3")
+        self.assertEqual(clearing.bands[0].kind, "clearing")
+        self.assertIn("Brytetid", clearing.bands[0].name)
+        self.assertNotIn("utløsertid", margin_at(clearing, clearing, 250).reason)
 
     def test_disjoint_sections_have_no_invented_time(self):
         from protection_characteristics import setting_defaults, apply_setting
@@ -97,6 +105,7 @@ class PairTables(unittest.TestCase):
         self.assertIsNone(self.assess(down=dict(self.down, ir_a=40)).limit_a)
         self.assertIsNone(self.assess(up=dict(self.up, ir_a=90, isd_a=280)).limit_a)
         self.assertIsNone(self.assess(down=dict(self.down, operating_system="DC")).limit_a)
+        self.assertIsNone(self.assess(down=dict(self.down, operating_system="AC1")).limit_a)
         self.assertEqual(self.assess(dict(self.ctx, ik_max_for_breaking=False)).status, "pending")
         self.assertEqual(self.assess(dict(self.ctx, ik_max_for_breaking=False)).limit_a, 1000)
         self.assertEqual(self.assess(dict(self.ctx, ik_max_a=math.inf)).status, "pending")

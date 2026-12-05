@@ -5,8 +5,10 @@ skipped evidence stays None. Terminal fault current in a coupled network is
 not the current seen by any one breaker.
 """
 from collections import defaultdict
+from math import isfinite
 
-from engine import number
+from engine import number, ref
+from special_checks import _roles
 from engineering import CONVERTERS, LOADS, _active, _basis, evaluate
 
 PROTECTION = {"breaker", "motor_protection"}
@@ -74,6 +76,28 @@ def _point_values(index, scope, obj):
         if r.get("fault_type") == "DC":
             add("DC", "min_a", number(r, "actual"))
     return list(by_kind.values())
+
+
+def conductor_limits(cables):
+    """Thermal limit of each individual conductor, independent of breaker let-through."""
+    result = []
+    for edge in cables:
+        data = edge["data"]
+        for role, label, area_key, k_key, ref_key in (
+            ("phase", "Fase", "area", "adiabatic_k", "adiabatic_ref"),
+            ("pe", "PE", "pe_area", "pe_k", "pe_thermal_ref"),
+        ):
+            if role == "pe" and "PE" not in _roles(data.get("earth_roles")):
+                continue
+            area, k, doc = number(data, area_key), number(data, k_key), ref(data, ref_key)
+            if not area or not k or not doc:
+                continue
+            ks = k * area
+            if not isfinite(ks * ks):
+                continue
+            result.append({"role": role, "label": f"{label} · {_name(edge)}",
+                           "ks_a_sqrt_s": ks, "reference": doc})
+    return result
 
 
 def _terminal_context(node, basis, index):
@@ -148,7 +172,7 @@ def study_context(project, selection, rows=None):
     ctx = dict(device=None, chain=[], active=False, coupled=False, loads=[], motors=[], motor_ids=[],
                protected_cables=[], notes=[], load_a=None, system=None, frequency_hz=None, voltage_v=None,
                iz_a=None, ik_min_a=None, ik_max_a=None, ik_min_kind=None, ik_max_kind=None, ik_min_id=None,
-               ik_max_for_breaking=False, fault_points=[], terminal_by_device={}, scenario=project.get("settings", {}).get("scenario") or "Normal")
+               ik_max_for_breaking=False, fault_points=[], conductor_limits=[], terminal_by_device={}, scenario=project.get("settings", {}).get("scenario") or "Normal")
     if not selection:
         ctx["notes"].append("Velg et vern eller en kurs i tegningen.")
         return ctx
@@ -230,6 +254,7 @@ def study_context(project, selection, rows=None):
             downstream.append(child)
             pending.append((child["id"], protected and child["kind"] not in PROTECTION))
     ctx["protected_cables"] = [e["id"] for e in cables]
+    ctx["conductor_limits"] = conductor_limits(cables)
     _operating_points(ctx, device, downstream, index)
     _design_limits(ctx, device, cables, index)
     ctx["notes"] = list(dict.fromkeys(ctx["notes"]))

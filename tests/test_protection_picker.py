@@ -8,6 +8,8 @@ from unittest.mock import patch
 
 from equipment_library import (
     EquipmentDialog,
+    curve_bases,
+    curve_basis_text,
     Library,
     apply_equipment,
     filter_profiles,
@@ -85,6 +87,38 @@ class CandidateTests(unittest.TestCase):
             labels(Screening(p, q).assess(installed)),
             ("Uavklart", "Mangler start", "Innen grense"),
         )
+
+    def test_curve_basis_distinguishes_models_bands_and_type_test_points(self):
+        _, _, _, _, profiles = fixture()
+        row = profiles["ABB-S203-C40"]
+        self.assertEqual(curve_bases(row["data"])[0], "Produktkurve")
+        self.assertIn("Prøvepunkter I1–I5", curve_bases(row["data"]))
+        self.assertEqual([row], filter_profiles([row], basis="Prøvepunkter I1–I5"))
+        text = curve_basis_text(row["data"])
+        self.assertTrue(all(mark in text for mark in ("I1", "I2", "I3", "I4", "I5", "Kilder", " A", " s")))
+        model = profiles["Schneider Electric-C063N350FM"]["data"]
+        self.assertEqual(curve_bases(model)[0], "Innstillingsmodell")
+        self.assertNotIn("Innstillingsmodell", curve_bases(dict(model, order_code="UKJENT")))
+        undocumented = dict(curve_points=[[2, 1, 5], [4, .4, 1]], curve_ref=" ", rating=5)
+        self.assertEqual(curve_bases(undocumented), ("Uavklart",))
+
+    def test_published_coverage_matches_supplied_profiles(self):
+        from collections import Counter, defaultdict
+        from equipment_library import device_class
+        counts = defaultdict(Counter)
+        for row in supplied_profiles():
+            if row["kind"] not in ("breaker", "motor_protection"):
+                continue
+            bases = curve_bases(row["data"])
+            total = counts[row["data"]["manufacturer"], device_class(row)]
+            total["profiles"] += 1
+            total[bases[0]] += 1
+            total["tests"] += int("Prøvepunkter I1–I5" in bases)
+        guide = (Path(__file__).resolve().parents[1] / "docs" / "verndekning.md").read_text(encoding="utf-8")
+        fields = ("profiles", "Produktkurve", "Innstillingsmodell", "Prøvepunkter I1–I5",
+                  "Utløseterskler", "Merkedata", "tests")
+        for family, count in counts.items():
+            self.assertIn("| " + " | ".join([*family, *(str(count[k]) for k in fields)]) + " |", guide)
 
     def test_original_and_stricter_criteria_and_invalidation(self):
         p, q, c, installed, profiles = fixture()
@@ -241,7 +275,7 @@ class PickerViewTests(unittest.TestCase):
             self.assertGreaterEqual(ui.use_button.winfo_height(), ui.use_button.winfo_reqheight())
             self.assertEqual(
                 tuple(ui.tree["columns"]),
-                ("make", "class", "unit", "poles", "amp", "drift", "motor", "time", "breaking")
+                ("make", "basis", "class", "unit", "poles", "amp", "drift", "motor", "time", "breaking")
             )
             self.assertEqual(ui.tree.set(ui.current()["id"], "time"), "Innen krav")
             ui.filters["poles"].set("3")
@@ -252,6 +286,15 @@ class PickerViewTests(unittest.TestCase):
             self.assertEqual(list(ui.rows), ["ABB-S203-C6"])
             self.assertEqual(ui.tree.set(ui.current()["id"], "drift"), "For liten")
             self.assertIn("16", ui.info.get("1.0", "end"))
+            ui.filters["basis"].set("Prøvepunkter I1–I5")
+            ui.pages.select(2)
+            root.update()
+            self.assertEqual(list(ui.rows), ["ABB-S203-C6"])
+            self.assertEqual(ui.tree.set("ABB-S203-C6", "basis"), "Produktkurve")
+            self.assertEqual(len(ui.test_table.get_children()), 5)
+            ui.test_table.selection_set(ui.test_table.get_children()[-1])
+            root.update()
+            self.assertIn("I5", ui.basis_view.get("1.0", "end"))
             ui.use()
             self.assertEqual(ui.result["id"], "ABB-S203-C6")
             self.assertEqual(p, before)

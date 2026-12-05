@@ -97,6 +97,66 @@ class TripUnitTests(unittest.TestCase):
         for key in ("tr_s", "isd_a", "short_delay_s", "short_i2t", "ii_a", "ir_a"):
             self.assertNotIn(key, other)
 
+    def test_pickup_without_other_dials_has_current_bounds_only(self):
+        d = {**sample()["data"], "ir_a": 800}
+        result = setting_characteristic(d, "AC3")
+        self.assertEqual(result["bands"], [])
+        self.assertEqual(result["transitions"], [])
+        self.assertEqual(len(result["thresholds"]), 1)
+        threshold = result["thresholds"][0]
+        self.assertEqual((threshold["name"], threshold["lo_a"], threshold["hi_a"]), ("Ir", 840, 960))
+        self.assertIn("SCDOC1689", threshold["reference"])
+        self.assertNotIn(5000, setting_options(d)["ii_a"])
+        self.assertFalse(setting_characteristic({**d, "frequency": 25}, "AC3")["thresholds"])
+
+    def test_qualitative_l_bend_and_separate_stage_transitions(self):
+        p = sample()["data"]
+        d = {**p, **setting_defaults(p)}
+        result = setting_characteristic(d, "AC3")
+        bend, ls, si = result["transitions"]
+        self.assertEqual(bend["points"][0], (1050, 10000, 10000))
+        self.assertEqual(bend["points"][-1], result["bands"][0]["points"][0])
+        self.assertTrue(all(a < b for (a, *_), (b, *_) in zip(bend["points"], bend["points"][1:])))
+        self.assertEqual((ls["points"][0][0], ls["points"][-1][0]), (4500, 5500))
+        self.assertEqual((si["points"][0][0], si["points"][-1][0]), (9000, 11000))
+        self.assertTrue(all(row["conditions"] and "#page=33" in row["reference"]
+                            for row in result["transitions"]))
+        for a in (1150, 1300, 5000, 10000):
+            self.assertFalse(any(b["points"][0][0] <= a <= b["points"][-1][0] for b in result["bands"]))
+        self.assertEqual(setting_characteristic({**d, "tr_s": 4}, "AC3")["transitions"][0]
+                         ["points"][-1], (1500, 70, 100))
+
+    def test_transition_stops_at_first_active_stage_and_preserves_unknown_regions(self):
+        p = sample()["data"]
+        d = {**p, **setting_defaults(p), "isd_a": 1500, "ii_a": "off"}
+        cut = setting_characteristic(d, "AC3")
+        self.assertEqual(cut["transitions"][0]["points"][-1][0], 1350)
+        self.assertEqual(len(cut["transitions"]), 2)
+        self.assertFalse(any(row["kind"] == "trip" for row in cut["bands"]))
+        # The thermal table ends at 7.2 Ir, leaving a gap before Isd=10 Ir.
+        out = setting_characteristic({**d, "isd_a": 10000}, "AC3")
+        self.assertEqual(len(out["transitions"]), 1)
+        with_early_i = setting_characteristic({**d, "isd_a": 8000, "ii_a": 2000}, "AC3")
+        self.assertEqual(with_early_i["transitions"][-1]["name"], "L → I · terskelområde")
+        with_overlap = setting_characteristic({**d, "isd_a": 2000, "ii_a": 2000}, "AC3")
+        self.assertEqual(len(with_overlap["transitions"]), 1)
+
+    def test_inverse_short_time_sketch_stops_at_knee_or_instantaneous_pickup(self):
+        p = sample()["data"]
+        d = {**p, **setting_defaults(p), "short_i2t": "on", "ii_a": "off", "isd_a": 2000}
+        result = setting_characteristic(d, "AC3")
+        inverse = next(t for t in result["transitions"] if "I²t" in t["name"])
+        short = result["bands"][1]
+        self.assertEqual(inverse["points"][-1], short["points"][0])
+        self.assertEqual(inverse["points"][-1], (10000, .08, .14))
+        self.assertGreater(inverse["points"][0][1], .08)
+        self.assertFalse(any(b["points"][0][0] <= 5000 <= b["points"][-1][0] for b in result["bands"]))
+        early = setting_characteristic({**d, "ii_a": 6000}, "AC3")
+        inverse = next(t for t in early["transitions"] if "I²t" in t["name"])
+        self.assertLess(inverse["points"][-1][0], 5400)
+        self.assertTrue(any("S → I" in row["name"] for row in early["transitions"]))
+        self.assertFalse(any(row["name"].startswith("S") for row in early["bands"]))
+
     def test_continuous_ir_is_not_turned_into_a_stepped_validation(self):
         d = next(p["data"] for p in supplied_profiles() if p["data"].get("order_code")=="259077")
         self.assertFalse(discrete_ir_steps(d))

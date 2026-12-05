@@ -1,0 +1,191 @@
+{
+  "version": 2,
+  "name": "Øvingsanlegg · NSX630N med MicroLogic 2.3",
+  "nodes": [
+    {
+      "kind": "source",
+      "id": "S1",
+      "name": "Foranliggende nett",
+      "x": 215,
+      "y": 125,
+      "data": {
+        "tag": "S1",
+        "system": "AC3",
+        "voltage": 400.0,
+        "earthing": "TN-S",
+        "network_ground": "neutral",
+        "network_secondary": "Y",
+        "network_neutral": "N",
+        "source_type": "network",
+        "network_profile": "400 V TN-S · 3L + N + PE",
+        "frequency": 50,
+        "ac_fault_ref": "Syntetisk prøvegrunnlag · 400 V, én kilde, ingen tilbakemating.",
+        "ac_fault_mode": "single_source",
+        "ac_source_un": 400.0,
+        "ac_cmax": 1.05,
+        "ac_r_min": 0.0035025916330837297,
+        "ac_x_min": 0.013008202540448597,
+        "ac_cmin": 0.95,
+        "ac_r_max": 0.009214510296266427,
+        "ac_x_max": 0.019910452866103608,
+        "source_studies": {
+          "3P": {
+            "reference": "Syntetisk prøvegrunnlag · 400 V, én kilde, ingen tilbakemating.",
+            "voltage": 400.0,
+            "max": {
+              "mode": "ik",
+              "c": 1.05,
+              "ik": 18.0,
+              "pf": 0.26
+            },
+            "min": {
+              "mode": "ik",
+              "c": 0.95,
+              "ik": 10.0,
+              "pf": 0.42
+            }
+          }
+        }
+      }
+    },
+    {
+      "kind": "breaker",
+      "id": "Q3",
+      "name": "Avgangsvern",
+      "x": 215,
+      "y": 275,
+      "data": {
+        "tag": "Q3",
+        "manufacturer": "Schneider Electric",
+        "model": "ComPacT NSX630N · MicroLogic 2.3",
+        "order_code": "C63N32D630",
+        "device_class": "Effektbryter",
+        "equipment_ref": "https://www.se.com/ww/en/product/C63N32D630/",
+        "rating": 630.0,
+        "poles": 3,
+        "operating_system": "AC",
+        "product_standard": "IEC 60947-2",
+        "frame_iu_a": 630,
+        "trip_unit": "MicroLogic 2.3",
+        "trip_class": "Elektronisk · LSoI",
+        "adjustable_ir": true,
+        "thermal_setting_range_a": [
+          225,
+          630
+        ],
+        "short_pickup_ir_range": [
+          1.5,
+          10
+        ],
+        "tr_s": 16,
+        "ii_a": 6930,
+        "protection_model": "nsx630n_micrologic_2_3",
+        "breaking_designation": "N",
+        "icu_ka": 50,
+        "icu_voltage": "380–415 V AC, 50/60 Hz",
+        "icu_standard": "IEC 60947-2",
+        "icu_ref": "https://www.se.com/ww/en/product/C63N32D630/",
+        "curve_ref": "https://productinfo.se.com/compactnsxuserguide/doca0187-compact-nsx-user-guide/English/DOCA0187EN-04.pdf#page=243",
+        "curve_conditions": "NSX630N 3P3D, 50/60 Hz AC. Fast Ii og tidsforsinkelse. Still Ir og Isd etter merkingen på vernet.",
+        "description": "Ir = Io × fininnstilling. Stillinger på utløseren finnes i https://www.se.com/ww/en/download/document/NNZ4765307/",
+        "equipment_profile_id": "Schneider Electric-C63N32D630",
+        "equipment_profile_fields": [
+          "manufacturer",
+          "model",
+          "order_code",
+          "device_class",
+          "equipment_ref",
+          "rating",
+          "poles",
+          "operating_system",
+          "product_standard",
+          "frame_iu_a",
+          "trip_unit",
+          "trip_class",
+          "adjustable_ir",
+          "thermal_setting_range_a",
+          "short_pickup_ir_range",
+          "tr_s",
+          "ii_a",
+          "protection_model",
+          "breaking_designation",
+          "icu_ka",
+          "icu_voltage",
+          "icu_standard",
+          "icu_ref",
+          "curve_ref",
+          "curve_conditions",
+          "description"
+        ],
+        "ir_a": 630,
+        "isd_a": 3150
+      }
+    },
+    {
+      "kind": "load",
+      "id": "L1",
+      "name": "Lastgruppe",
+      "x": 415,
+      "y": 425,
+      "data": {
+        "tag": "L1",
+        "kw": 260,
+        "pf": 0.93,
+        "start_current_a": 1950,
+        "start_duration_s": 1.5,
+        "start_case": "Kontrolltilfelle",
+        "start_ref": "Syntetisk startpunkt · samlet lastgruppe."
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "S1-Q3",
+      "source": "S1",
+      "target": "Q3",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "W3",
+      "name": "W3",
+      "source": "Q3",
+      "target": "L1",
+      "data": {
+        "tag": "W3",
+        "kind": "cable",
+        "length": 50,
+        "area": 300,
+        "iz": 650,
+        "rho": 0.0225,
+        "x_ohm_km": 0.08,
+        "ac_r_cold": 0.063,
+        "ac_r_hot": 0.08,
+        "ac_cable_ref": "Øvingsdata W3 · ekvivalent overføring per fase ved 50 Hz.",
+        "drop_ref": "Øving · samlet spenningsfallsgrense 4 %",
+        "drop_limit": 4,
+        "description": "Øvingsdata W3 · ekvivalent overføring per fase ved 50 Hz.",
+        "adiabatic_k": 143,
+        "adiabatic_ref": "Syntetisk øvingskabel. Cu, XLPE, starttemperatur 90 °C og sluttemperatur 250 °C. Faseleder 300 mm². Schneider Electric, Electrical Installation Guide, figur G52.",
+        "earth_roles": [
+          "PE"
+        ],
+        "pe_area": 150,
+        "pe_k": 143,
+        "pe_thermal_ref": "Syntetisk øvingskabel. Cu, XLPE, starttemperatur 90 °C og sluttemperatur 250 °C. PE-leder 150 mm² i flerlederkabel. Schneider Electric, Electrical Installation Guide, figur G60."
+      }
+    }
+  ],
+  "settings": {
+    "scenario": "Kontrolltilfelle",
+    "scenarios": {
+      "Kontrolltilfelle": {}
+    },
+    "import_notes": [
+      "Syntetisk kurs for sammenligning med Schneiders ComPacT NSX630N og MicroLogic 2.3 ved 400 V og 50 Hz. Velg Q3 og åpne Kontroll → Strøm–tid og selektivitet.",
+      "Ir = 630 A og Isd = 3150 A. Tr og Ii er faste. Diagonaler for W3 angir termisk tåleevne for strømmen i hver leder (0,1–5 s).",
+      "Produsentens dokumentasjon gir 20 ms ikke-utløsning og 80 ms maksimal brytetid på korttidstrinnet. Langtidsformen og terskelovergangene er grafiske avlesninger."
+    ]
+  }
+}

@@ -53,10 +53,11 @@ def protection_current(data):
         return None
     if data.get("protection_model"):
         from protection_characteristics import MODEL, discrete_ir_steps
+        from nsx630_characteristic import MODEL as NSX_MODEL
 
         # The named MicroLogic release has physical detents. An imported
         # numerical setting can be inside the range without being selectable.
-        if data["protection_model"] == MODEL and (
+        if data["protection_model"] in (MODEL, NSX_MODEL) and (
             not isinstance(data.get("order_code"), str) or setting not in discrete_ir_steps(data)
         ):
             return None

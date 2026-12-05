@@ -1,10 +1,16 @@
 """Physical trip-unit dials and setting-dependent evidence, in amperes and seconds."""
 
+import nsx630_characteristic as nsx
+
 from math import exp, isclose, isfinite, log, nextafter
 
 GUIDE = (
     "https://productinfo.se.com/compactnsmicrologic/"
     "doca0217-compact-ns-micrologic-trip-unit-basic/English/DOCA0217EN.pdf"
+)
+PICKUP_REFERENCE = (
+    "Schneider Electric, ComPacT NS, SCDOC1689 s. 15. "
+    "https://download.se.com/files?p_Doc_Ref=SCDOC1689#page=17"
 )
 MODEL = "micrologic_5_0_ns_standard"
 PRODUCTS = {
@@ -16,7 +22,9 @@ PRODUCTS = {
 }
 IR_STEPS = (.4, .5, .6, .7, .8, .9, .95, .98, 1)
 ISD_STEPS = (1.5, 2, 2.5, 3, 4, 5, 6, 8, 10)
-II_STEPS = (2, 3, 4, 5, 6, 8, 10, 12, 15)
+# The actual front dial (guide p.21) and both catalogues (SCDOC1689 p.15,
+# LVPED211021EN p.A-9) omit 5 × In, despite the prose below the dial.
+II_STEPS = (2, 3, 4, 6, 8, 10, 12, 15)
 # DOCA0217EN-00 p.17. Columns correspond to tr. The first column has two
 # exceptions to both the displayed time and the usual tolerance.
 TR_STEPS = (.5, 1, 2, 4, 8, 12, 16, 20, 24)
@@ -59,6 +67,8 @@ def _multiples(base, factors):
 
 def discrete_ir_steps(data):
     """Only stepped dials, never endpoints of continuous ranges."""
+    if nsx.supported(data):
+        return nsx.IR
     return _multiples(_number(data.get("rating")), IR_STEPS) if _supported(data) else ()
 
 
@@ -66,6 +76,8 @@ def setting_options(data, system=None):
     """Documented dial positions. The two Eaton fields list documented endpoints only."""
     if system not in (None, "", "AC", "AC1", "AC3"):
         return {}
+    if nsx.supported(data):
+        return nsx.options(data)
     if _eaton(data):
         return {"ir_a": (50, 63), "magnetic_setting_a": (378, 630)}
     if not _supported(data):
@@ -83,6 +95,8 @@ def setting_options(data, system=None):
 
 def setting_defaults(data):
     """Trial settings for an explicit user action. Not unverified installed settings."""
+    if nsx.supported(data):
+        return {"ir_a": 630, "isd_a": 3150}
     if _eaton(data):
         return {"ir_a": 63, "magnetic_setting_a": 630}
     if not _supported(data):
@@ -105,12 +119,12 @@ def apply_setting(data, key, value):
     if value not in values:
         raise ValueError("Verdien finnes ikke blant innstillingene for denne utløseren.")
     result = dict(data)
-    if key == "ir_a" and _supported(data) and "isd_a" in data:
+    if key == "ir_a" and (_supported(data) or nsx.supported(data)) and "isd_a" in data:
         old_ir = _number(data.get("ir_a"))
         old_values = setting_options(data)["isd_a"]
         old_isd = _number(data["isd_a"])
         if old_ir and old_isd in old_values:
-            result["isd_a"] = round(value * ISD_STEPS[old_values.index(old_isd)], 6)
+            result["isd_a"] = round(value * old_isd / old_ir, 6)
         else:
             result.pop("isd_a", None)
     if key == "short_i2t" and value == "on" and result.get("short_delay_s") == 0:
@@ -139,13 +153,61 @@ def _thermal_points(ir, delay, stop):
     return points, anchors
 
 
+def _pickup_sketch(ir, tr, stop):
+    """Drawing only. Approximate shape of the L bend, anchored at the 1.5 Ir table point."""
+    # DOCA0217EN-00 p.33: the two extreme tr curves have the same shape
+    # on the logarithmic plot. Sample each edge relative to its own ordinate
+    # at 1.5 Ir. The guide does not tabulate times here for each dial.
+    # Before the upper pickup limit the top is the figure's ceiling, not a
+    # maximum trip time. The actual pickup range is separately sourced.
+    t_high = 25 * tr
+    t_low = .7 * t_high
+    ceiling = 10000
+    points = [(1.05 * ir, ceiling, ceiling), (1.1 * ir, 3.9 * t_low, ceiling),
+              (1.2 * ir, 2.2 * t_low, ceiling)]
+    for multiple, low_factor, high_factor in (
+            (1.21, 2.11, 3.74), (1.25, 1.83, 2.66), (1.3, 1.57, 1.99),
+            (1.4, 1.22, 1.33), (1.5, 1, 1)):
+        points.append((multiple * ir, low_factor * t_low, high_factor * t_high))
+    # A lower S or I pickup can interrupt the sketch before 1.5 Ir.
+    for i, (a, lo, hi) in enumerate(points):
+        if a > stop:
+            x, lo0, hi0 = points[i - 1]
+            if stop <= x:
+                return points[:i]
+            part = log(stop / x) / log(a / x)
+            return [*points[:i], (stop, lo0 * (lo / lo0) ** part, hi0 * (hi / hi0) ** part)]
+    return points
+
+
+def _stage_transition(out, label, pickup, left, right):
+    """Hatch the pickup uncertainty only when both adjacent sections exist."""
+    if not left or not right:
+        return
+    low, high = .9 * pickup, 1.1 * pickup
+    x_before, lo_before, hi_before = left[-1]
+    x_after, lo_after, hi_after = right[0]
+    if not (isclose(x_before, low) and isclose(x_after, high)):
+        return
+    lower = min(lo_before, lo_after)
+    upper = max(hi_before, hi_after)
+    out["transitions"].append({
+        "name": label, "points": [(low, lower, upper), (high, lower, upper)],
+        "reference": f"{GUIDE}#page=33",
+        "conditions": "Skravuren forbinder nabotrinnene innenfor terskeltoleransen. "
+                      "Utløsertid og tidsmargin kan ikke avleses i overgangen.",
+    })
+
+
 def setting_characteristic(data, system=None):
     """Return only covered operating sections. Pickup tolerance gaps are intentional."""
+    if nsx.supported(data):
+        return nsx.characteristic(data, system)
     if not _supported(data):
         return None
     common = "50/60 Hz AC, kaldt vern, sammenhengende overstrøm, standard innstillingsplugg C33542."
     reference = f"Schneider Electric DOCA0217EN-00, s. 16–21, 33 og 35. {GUIDE}"
-    out = {"bands": [], "thresholds": [], "reference": reference, "conditions": common,
+    out = {"bands": [], "thresholds": [], "transitions": [], "reference": reference, "conditions": common,
            "status": "missing", "warnings": []}
     if system not in (None, "", "AC", "AC1", "AC3") or (
             data.get("frequency") not in (None, "") and _number(data.get("frequency")) not in (50, 60)):
@@ -154,6 +216,15 @@ def setting_characteristic(data, system=None):
     options = setting_options(data, system)
     settings = {k: data.get(k) if data.get(k) in ("on", "off") else _number(data.get(k))
                 for k in SETTING_KEYS}
+    # A known current threshold still exists while other dials are unset.
+    for key, name, low, high, ref in (
+            ("isd_a", "Isd", .9, 1.1, f"{GUIDE}#page=19"),
+            ("ii_a", "Ii", .9, 1.1, f"{GUIDE}#page=21"),
+            ("ir_a", "Ir", 1.05, 1.20, PICKUP_REFERENCE)):
+        value = settings[key]
+        if value in options[key] and value != "off":
+            out["thresholds"].append({"name": name, "lo_a": low * value,
+                                      "hi_a": high * value, "reference": ref})
     missing = [k for k in SETTING_KEYS if settings[k] not in options[k]]
     if missing:
         names = dict(zip(SETTING_KEYS, ("Ir", "tr", "Isd", "I²t", "tsd", "Ii")))
@@ -164,32 +235,58 @@ def setting_characteristic(data, system=None):
     # for one second on each included 3P N frame. Figure p.33 ends at 30 ×In.
     upper = min(19200, 30 * _number(data.get("rating")))
     instant_start = .9 * ii if ii != "off" else float("inf")
-    def threshold(name, pickup, page):
-        out["thresholds"].append({"name": name, "lo_a": .9 * pickup, "hi_a": 1.1 * pickup,
-                                  "reference": f"{GUIDE}#page={page}"})
     def band(name, points, kind, page, **extra):
         out["bands"].append({"name": name, "kind": kind, "points": points,
                              "reference": f"{GUIDE}#page={page}", "conditions": common, **extra})
-    threshold("Isd", isd, 19)
-    if ii != "off":
-        threshold("Ii", ii, 21)
-    points, anchors = _thermal_points(ir, tr, min(.9 * isd, instant_start))
+    stop = min(.9 * isd, instant_start)
+    sketch = _pickup_sketch(ir, tr, stop)
+    out["transitions"].append({
+        "name": "L · terskelområde ved Ir", "points": sketch,
+        "reference": f"{GUIDE}#page=33",
+        "conditions": "Kurveform nær Ir, skalert til valgt tr fra figuren og tabellen ved 1,5 × Ir. "
+                      "10 000 s er figurens tegnegrense. Skravuren gir ingen beregnet utløsertid.",
+    })
+    points, anchors = _thermal_points(ir, tr, stop)
     if points:
         band("L · kald utløsertid", points, "trip", 17, interpolated=True, anchor_currents_a=anchors)
     short_start = nextafter(1.1 * isd, float("inf"))
-    if i2t == "on":
-        short_start = max(short_start, 10 * ir)
-        out["warnings"].append("S med I²t på har invers del under 10 × Ir. Tidsbåndet vises fra 10 × Ir.")
     short_end = min(nextafter(instant_start, 0), upper)
+    short_sketch = []
+    lo, hi = SHORT_TIMES[tsd]
+    if i2t == "on":
+        knee = 10 * ir
+        inverse_end = min(knee, short_end)
+        if short_start < inverse_end:
+            # Figure p.33 shows the I²t slope. The reset and break tolerances
+            # on p.19 are tabulated at 10 Ir; neither defines an absolute
+            # numerical tolerance at smaller currents.
+            short_sketch = [(a, lo * (knee / a) ** 2, hi * (knee / a) ** 2)
+                            for a in (short_start, inverse_end)]
+            out["transitions"].append({
+                "name": "S · invers I²t-del", "points": short_sketch,
+                "reference": f"{GUIDE}#page=18",
+                "conditions": "Skjematisk I²t-form under 10 × Ir, skalert fra tidsgrensene ved kneet. "
+                              "Produsenten oppgir ingen tidsgrenser her i tabellen.",
+            })
+            out["warnings"].append("S med I²t på har en skjematisk invers del under 10 × Ir. "
+                                   "Skravuren gir ingen tidsmargin.")
+        short_start = max(short_start, knee)
+    short_points = []
     if short_end > short_start:
-        lo, hi = SHORT_TIMES[tsd]
-        band("S · korttidsforsinket", [(short_start, lo, hi), (short_end, lo, hi)],
+        short_points = [(short_start, lo, hi), (short_end, lo, hi)]
+        band("S · korttidsforsinket", short_points,
              "trip_to_clearing", 19, absolute_lower_bound=True)
+    _stage_transition(out, "L → S · terskelområde", isd, points or sketch, short_sketch or short_points)
     if ii != "off":
         instant_begin = nextafter(1.1 * ii, float("inf"))
         if instant_begin < upper:
-            band("I · momentant", [(instant_begin, .020, .080), (upper, .020, .080)],
+            inst_points = [(instant_begin, .020, .080), (upper, .020, .080)]
+            band("I · momentant", inst_points,
                  "trip_to_clearing", 21, absolute_lower_bound=True)
+            if short_points or short_sketch:
+                _stage_transition(out, "S → I · terskelområde", ii, short_points or short_sketch, inst_points)
+            elif 1.1 * ii <= .9 * isd:
+                _stage_transition(out, "L → I · terskelområde", ii, points or sketch, inst_points)
     out["warnings"].append("L er kald utløsertid. S/I viser maksimal resetterbar tid og maksimal brytetid. "
                            "Mellom terskelgrensene er aktivt trinn uavklart.")
     out["status"] = "available"

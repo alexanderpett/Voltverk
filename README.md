@@ -13,6 +13,15 @@ python main.py
 
 Dobbeltklikk på et objekt eller en forbindelse for å åpne kursen. F5 beregner gjeldende driftsscenario. Ctrl+P åpner rapportdialogen. Se [brukerveiledningen](Brukerveiledning.md) og [faggrunnlaget](Faggrunnlag.html) for beregningsforutsetninger, datagrunnlag og dekningsgrenser.
 
+## Les strøm–tid-diagrammet
+
+Velg **Fil → Åpne beregningseksempel…**. To korte eksempler viser hvordan du leser ulike vern.
+
+- **NSX630N.voltverk** har Schneider ComPacT NSX630N med MicroLogic 2.3. Marker Q3 og åpne **Kontroll → Strøm–tid og selektivitet…**. Trykk **Bare valgt**. Sett avlesningsstrømmen til 5 000 A med Ir på 630 A og Isd på 3 150 A. Korttidstrinnet har 20 ms ikke-utløsningstid og 80 ms maksimal brytetid. Ved 3 150 A befinner avlesningen seg i selve terskelområdet. [Se diagrammet](docs/nsx630n.png)
+- **Automatsikring-C16.voltverk** har en trepolet C16. Åpne vernet og velg **Prøvestrømmer I1–I5** i strøm–tid-vinduet. Tabellen angir prøvestrøm, tidsvilkår og starttilstand for hver prøve. I₂ prøves med varmt vern etter I₁. [Se C16-eksemplet](docs/automatsikring-C16.png)
+
+I vernvelgeren kan du filtrere på **Kurvegrunnlag**. Hver katalograd viser om produktet har innstillingsmodell, produsentkurve, prøvepunkter, terskler eller merkedata. [Dekning per fabrikant og produktgruppe](docs/verndekning.md)
+
 ## Prøv vernkoordinering på tre effektbrytere
 
 Velg **Fil → Åpne beregningseksempel… → Selektivitet.voltverk**. Marker Q3 i tegningen og velg **Kontroll → Strøm–tid og selektivitet…**. Sett avlesningsstrømmen til **10 000 A**. Q2 har da tidligste oppstrøms tid 0,14 s og Q3 har seneste nedstrøms tid 0,08 s. Velg Q2 under **Juster vern** og endre korttidsforsinkelsen tsd fra 0,2 s til 0 s. Tidsmarginen går fra +0,06 s til −0,06 s. **Avbryt** lar deg gjenta forsøket med de opprinnelige innstillingene.

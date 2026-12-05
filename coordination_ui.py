@@ -5,7 +5,13 @@ from copy import deepcopy
 from math import isfinite
 from tkinter import ttk
 
-from coordination_plot import PENS, device_letter, plot
+from coordination_plot import (
+    PENS,
+    VISUAL_LABELS,
+    device_letter,
+    engineering_value,
+    plot,
+)
 from native_layout import ScrollableForm, place_dialog, ui_font, wrap_at_width
 from time_current import (
     no,
@@ -117,6 +123,7 @@ class CoordinationWindow(tk.Toplevel):
         self.pointer = tk.StringVar(self)
         self.cut = tk.StringVar(self)
         self.show_load = tk.BooleanVar(self, True)
+        self.view_mode = tk.StringVar(self, "series")
         self._make_widgets()
         self._load_context(rows)
         self.protocol("WM_DELETE_WINDOW", self.cancel)
@@ -165,24 +172,34 @@ class CoordinationWindow(tk.Toplevel):
         ttk.Label(sidebar, text="Vern i mateveien", font=("TkDefaultFont", 10, "bold")).grid(
             row=0, sticky="w", padx=7, pady=(5, 3)
         )
+        controls = ttk.Frame(sidebar)
+        controls.grid(row=1, sticky="ew", padx=4)
+        for title, mode in (("Hele vernkjeden", "series"), ("Bare valgt", "single")):
+            ttk.Radiobutton(
+                controls,
+                text=title,
+                variable=self.view_mode,
+                value=mode,
+                command=lambda m=mode: self.change_view(m),
+            ).pack(side="left")
         self.chain_frame = ttk.Frame(sidebar)
-        self.chain_frame.grid(row=1, sticky="ew", padx=7)
-        ttk.Separator(sidebar).grid(row=2, sticky="ew", pady=8)
+        self.chain_frame.grid(row=2, sticky="ew", padx=7)
+        ttk.Separator(sidebar).grid(row=3, sticky="ew", pady=8)
         ttk.Label(
             sidebar,
             text="Juster vern" if not self.read_only else "Verninnstillinger",
             font=("TkDefaultFont", 10, "bold"),
-        ).grid(row=3, sticky="w", padx=7)
+        ).grid(row=4, sticky="w", padx=7)
         self.device_picker = ttk.Combobox(sidebar, state="readonly", width=24)
-        self.device_picker.grid(row=4, sticky="ew", padx=7, pady=4)
+        self.device_picker.grid(row=5, sticky="ew", padx=7, pady=4)
         self.device_picker.bind("<<ComboboxSelected>>", self._select_device)
         self.device_spec = ttk.Label(sidebar, wraplength=245, justify="left")
-        self.device_spec.grid(row=5, sticky="ew", padx=7, pady=(0, 5))
+        self.device_spec.grid(row=6, sticky="ew", padx=7, pady=(0, 5))
         self.setting_box = ttk.Frame(sidebar)
-        self.setting_box.grid(row=6, sticky="ew", padx=7)
+        self.setting_box.grid(row=7, sticky="ew", padx=7)
         self.setting_box.columnconfigure(1, weight=1)
         self.setting_hint = ttk.Label(sidebar, wraplength=236, justify="left", foreground="#50606c")
-        self.setting_hint.grid(row=7, sticky="ew", padx=7, pady=(4, 8))
+        self.setting_hint.grid(row=8, sticky="ew", padx=7, pady=(4, 8))
         self.right = ttk.Panedwindow(outer, orient="vertical")
         outer.add(self.right, weight=1)
         chart = ttk.Frame(self.right)
@@ -196,6 +213,10 @@ class CoordinationWindow(tk.Toplevel):
         self.motor_picker.pack(side="left", padx=4)
         self.motor_picker.bind("<<ComboboxSelected>>", lambda _: self.schedule_draw())
         ttk.Label(tools, textvariable=self.pointer, anchor="e").pack(side="right", fill="x", expand=True)
+        self.probe_result = tk.StringVar(self)
+        result = ttk.Label(chart, textvariable=self.probe_result, anchor="w", foreground="#234753")
+        result.pack(side="bottom", fill="x", padx=6, pady=(2, 0))
+        wrap_at_width(result, chart, 1, 12)
         self.canvas = tk.Canvas(
             chart,
             width=400,
@@ -206,9 +227,6 @@ class CoordinationWindow(tk.Toplevel):
             takefocus=True,
         )
         self.canvas.pack(fill="both", expand=True)
-        self.electrical = ttk.Label(chart, anchor="w", foreground="#344b57")
-        self.electrical.pack(fill="x", padx=4, pady=(3, 2))
-        wrap_at_width(self.electrical, chart, 1, 12)
         self.canvas.bind("<Configure>", lambda _: self.schedule_draw())
 
         book = ttk.Notebook(self.right, height=166)
@@ -243,6 +261,33 @@ class CoordinationWindow(tk.Toplevel):
         book.add(source_page, text="Kurvegrunnlag og last")
         book.bind("<<NotebookTabChanged>>", self._describe_pair)
         self.source_text = browse_text(source_page)
+        self.test_page = ttk.Frame(book, padding=3)
+        self.test_table = ttk.Treeview(
+            self.test_page,
+            columns=("test", "amp", "time", "outcome"),
+            show="headings",
+            height=4,
+            selectmode="browse",
+        )
+        for key, name, width in (
+            ("test", "Prøve", 58),
+            ("amp", "Prøvestrøm [A]", 108),
+            ("time", "Tidsvilkår [s]", 122),
+            ("outcome", "Respons", 140),
+        ):
+            self.test_table.heading(key, text=name, anchor="w")
+            self.test_table.column(key, width=width, minwidth=45, anchor="w")
+        self.test_detail = ttk.Label(self.test_page, justify="left", foreground="#344b57")
+        self.test_detail.pack(side="bottom", fill="x", pady=2)
+        wrap_at_width(self.test_detail, self.test_page, 1, 12)
+        test_scroll = ttk.Scrollbar(self.test_page, command=self.test_table.yview)
+        self.test_table.configure(yscrollcommand=test_scroll.set)
+        test_scroll.pack(side="right", fill="y")
+        self.test_table.pack(fill="both", expand=True)
+        self.test_table.bind("<<TreeviewSelect>>", self._test_detail)
+        for seq in ("<Double-1>", "<Return>"):
+            self.test_table.bind(seq, self._read_test)
+        self.tests = {}
         probe = ttk.Frame(grid)
         probe.pack(fill="x", pady=2)
         ttk.Label(probe, text="Avlesningsstrøm").pack(side="left")
@@ -356,19 +401,12 @@ class CoordinationWindow(tk.Toplevel):
             )
         ]
         marked = [title + " · " + self._fmt_current(a) + " A" for title, a in prefixes if positive(a)]
-        labels = [
-            f"{title}  {no(a / 1000)} kA"
-            if title.startswith("Ik") and a is not None
-            else f"{title}  {no(a)} A"
-            for title, a in prefixes
-        ]
-        self.electrical.configure(text="     ".join(labels))
         self.current_input.configure(values=[*marked, *[self._fmt_current(v) for v in options[:120]]])
         initial = positive(self.context.get("ik_max_a")) or (
             options[len(options) // 2] if options else None
         )
         self.cut.set(self._fmt_current(initial) if initial else "")
-        self._draw_device_list()
+        self.change_view(self.view_mode.get())
         self._select_device()
         self._probe_update()
         self.update_status()
@@ -402,6 +440,15 @@ class CoordinationWindow(tk.Toplevel):
             )
             self.origins.append(origin)
 
+    def change_view(self, mode):
+        self.view_mode.set(mode)
+        if mode == "single":
+            self.hidden = {n["id"] for n in self.devices if n["id"] != self.focus_device}
+        elif mode == "series":
+            self.hidden.clear()
+        self._draw_device_list()
+        self.schedule_draw()
+
     def _draw_device_list(self):
         for child in self.chain_frame.winfo_children():
             child.destroy()
@@ -419,10 +466,11 @@ class CoordinationWindow(tk.Toplevel):
                     self.hidden.discard(key)
                 else:
                     self.hidden.add(key)
+                self.view_mode.set("custom" if self.hidden else "series")
                 self.schedule_draw()
 
             ttk.Checkbutton(self.chain_frame, variable=var, command=show).grid(
-                row=idx, column=0, sticky="w"
+                row=2 * idx, column=0, sticky="w"
             )
             name = str(node.get("name") or "")
             ident = node_name(node)
@@ -440,8 +488,19 @@ class CoordinationWindow(tk.Toplevel):
                 justify="left",
                 wraplength=230,
             )
-            b.grid(row=idx, column=1, sticky="w", pady=2)
+            b.grid(row=2 * idx, column=1, sticky="w", pady=(3, 0))
             b.bind("<Button-1>", lambda _e, i=idx: self._focus_index(i))
+            model = str(self.series[idx][2].get("model") or "")
+            if model:
+                desc = ttk.Label(
+                    self.chain_frame,
+                    text=model.split(" · ")[0],
+                    foreground="#435962",
+                    wraplength=215,
+                    cursor="hand2",
+                )
+                desc.grid(row=2 * idx + 1, column=1, sticky="w")
+                desc.bind("<Button-1>", lambda _e, i=idx: self._focus_index(i))
 
     def _focus_index(self, index):
         self.device_picker.current(index)
@@ -455,16 +514,27 @@ class CoordinationWindow(tk.Toplevel):
         self.settings = {}
         idx = self.device_picker.current()
         if idx < 0:
+            self._update_tests(None)
             self.device_spec.configure(text="")
             self.setting_hint.configure(text="")
             self._source_details()
             return
         node = self.devices[idx]
+        focus_changed = self.focus_device != node["id"]
         self.focus_device = node["id"]
+        if self.view_mode.get() == "single" and focus_changed:
+            self.change_view("single")
+        elif focus_changed:
+            self.schedule_draw()
+        self._update_tests(idx)
         data = self.series[idx][2]
         details = list(
             dict.fromkeys(str(data[k]) for k in ("manufacturer", "model", "trip_unit") if data.get(k))
         )
+        if data.get("trip_unit") and any(
+            str(data["trip_unit"]) in item for item in details if item != data["trip_unit"]
+        ):
+            details.remove(str(data["trip_unit"]))
         if positive(data.get("rating")):
             details.append("In " + no(positive(data["rating"])) + " A")
         self.device_spec.configure(text=" · ".join(details))
@@ -503,6 +573,52 @@ class CoordinationWindow(tk.Toplevel):
             ).grid(row=len(options), column=0, columnspan=2, sticky="ew", pady=(6, 2))
         self._source_details()
         self.sidebar.bind_fields()
+
+    def _update_tests(self, idx):
+        selected = self.test_table.selection()
+        self.test_table.delete(*self.test_table.get_children())
+        tests = self.series[idx][1].mcb_tests if idx is not None else ()
+        self.tests = {t.label: t for t in tests}
+        if not tests:
+            if str(self.test_page) in self.book.tabs():
+                self.book.forget(self.test_page)
+            return
+        if str(self.test_page) not in self.book.tabs():
+            self.book.insert(0, self.test_page, text="Prøvestrømmer I1–I5")
+            if self.view_mode.get() == "single" or len(self.devices) == 1:
+                self.book.select(self.test_page)
+        for t in tests:
+            lower = "≤" if t.lower_inclusive else "<"
+            upper = "≤" if t.upper_inclusive else "<"
+            if t.lower_s and t.upper_s:
+                constraint = (
+                    f"{engineering_value(t.lower_s)} {lower} t {upper} {engineering_value(t.upper_s)}"
+                )
+            elif t.lower_s:
+                constraint = f"{engineering_value(t.lower_s)} {lower} t"
+            else:
+                constraint = f"t {upper} {engineering_value(t.upper_s)}"
+            self.test_table.insert(
+                "",
+                "end",
+                iid=t.label,
+                values=(t.label, engineering_value(t.current_a), constraint, t.outcome),
+            )
+        self.test_table.selection_set(
+            selected[0] if selected and selected[0] in self.tests else tests[0].label
+        )
+        self._test_detail()
+
+    def _test_detail(self, _event=None):
+        sel = self.test_table.selection()
+        t = self.tests.get(sel[0]) if sel else None
+        self.test_detail.configure(text=t.condition if t else "")
+
+    def _read_test(self, _event=None):
+        sel = self.test_table.selection()
+        if sel and sel[0] in self.tests:
+            self.cut.set(self._fmt_current(self.tests[sel[0]].current_a))
+            self._probe_update()
 
     def change_setting(self, key, value):
         if self.read_only or self.focus_device is None:
@@ -586,6 +702,19 @@ class CoordinationWindow(tk.Toplevel):
             for band in curve.bands:
                 lines.extend(["", band.name, str(band.reference), str(band.conditions)])
                 lines.extend(f"{no(a)} A    {no(lo)}–{no(hi)} s" for a, lo, hi in band.points)
+            for item in curve.transitions:
+                lines.extend(
+                    [
+                        "",
+                        item.name + " · " + VISUAL_LABELS[item.kind],
+                        str(item.conditions),
+                        str(item.reference),
+                    ]
+                )
+            for test in curve.mcb_tests:
+                lines.append(f"{test.label} · {engineering_value(test.current_a)} A · {test.condition}")
+            if curve.mcb_tests:
+                lines.extend(dict.fromkeys(t.reference for t in curve.mcb_tests))
             for th in curve.thresholds:
                 lines.append(f"{th.name} · {no(th.lo_a)}–{no(th.hi_a)} A · {th.reference}")
             for limit in curve.limits:
@@ -593,6 +722,12 @@ class CoordinationWindow(tk.Toplevel):
                     f"{limit.name} · {no(limit.low_a)}–{no(limit.high_a)} A / {no(limit.max_s)} s · {limit.reference}"
                 )
             lines.extend(["", *filter(None, (data.get("equipment_ref"), data.get("curve_ref")))])
+        if c.get("conductor_limits"):
+            lines.extend(["", "Kortslutningsholdfasthet · strømmen i den aktuelle lederen"])
+            for item in c["conductor_limits"]:
+                lines.append(
+                    f"{item['label']} · kS = {no(item['ks_a_sqrt_s'])} A√s · 0,1–5 s · {item['reference']}"
+                )
         if c.get("loads"):
             lines.extend(
                 ["", "Registrerte laster", *[f"{name} · {no(a)} A" for _, name, a in c["loads"]]]
@@ -728,12 +863,41 @@ class CoordinationWindow(tk.Toplevel):
         self.book.select(self.pair_page)
         self._describe_pair()
 
+    def _read_device(self):
+        idx = self.device_picker.current()
+        if idx < 0 or not self.probe:
+            self.probe_result.set("")
+            return
+        letter, curve, _data = self.series[idx]
+        prefix = f"{letter} {node_name(self.devices[idx])}   ·   {engineering_value(float(f'{self.probe:.6g}'))} A   ·   "
+        values = []
+        for band in curve.bands:
+            interval = band.at(self.probe)
+            if interval:
+                lo, hi = (engineering_value(float(f"{v:.4g}")) for v in interval)
+                values.append(f"{band.name}  {lo}–{hi} s")
+        for limit in curve.limits:
+            if limit.low_a <= self.probe <= limit.high_a:
+                values.append(f"{limit.name} ≤ {engineering_value(limit.max_s)} s")
+        if not values:
+            zones = [
+                item.name
+                for item in curve.transitions
+                if item.points[0][0] <= self.probe <= item.points[-1][0]
+            ]
+            if zones:
+                values.append(zones[0] + " · tid uavklart")
+            else:
+                values.append("Ingen dokumentert tid ved denne strømmen")
+        self.probe_result.set(prefix + "   ·   ".join(values))
+
     def schedule_draw(self):
         if self._pending_draw is None:
             self._pending_draw = self.after_idle(self._draw)
 
     def _draw(self):
         self._pending_draw = None
+        self._read_device()
         motor = self.motor_picker.current()
         plot(
             self.canvas,
@@ -741,6 +905,7 @@ class CoordinationWindow(tk.Toplevel):
             self.context,
             motor=self.motors[motor - 1] if 0 < motor <= len(self.motors) else None,
             current=self.probe,
+            focus=self.device_picker.current(),
             readout=self.pointer,
             on_pick=lambda a: self.cut.set(self._fmt_current(a)),
             overlays=self.show_load.get(),

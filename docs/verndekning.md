@@ -1,0 +1,38 @@
+# Kurvegrunnlag i vernbiblioteket
+
+Voltverk 2.6 inneholder 302 innebygde vernprofiler. En rad i vernlisten tilsvarer en produktutførelse med eget poltall, merkestrøm eller artikkelnummer. Lokale bibliotekprofiler kommer i tillegg.
+
+Velg **Kurvegrunnlag** i vernlisten for å filtrere på tilgjengelige data. Klikk i kolonnen for å åpne **Kurvegrunnlag og prøvepunkter**. Der finner du prøvestrøm i ampere, tidsgrenser i sekunder, forventet resultat, prøvetilstand og kilder for valgt produkt. En markering i tabellen viser hele teksten for prøvepunktet.
+
+## Dekning etter fabrikat og bryterklasse
+
+| Fabrikat | Bryterklasse | Profiler | Produktkurve | Innstillingsmodell | Bare prøvepunkter¹ | Terskler² | Bare merkedata | Med prøvepunkter³ |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| ABB | Automatsikring | 56 | 56 | 0 | 0 | 0 | 0 | 56 |
+| Eaton | Automatsikring | 48 | 42 | 0 | 0 | 6 | 0 | 0 |
+| Eaton | Automatsikring DC | 24 | 24 | 0 | 0 | 0 | 0 | 0 |
+| Eaton | Effektbryter | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Schneider Electric | Automatsikring | 20 | 20 | 0 | 0 | 0 | 0 | 20 |
+| Schneider Electric | Effektbryter | 6 | 0 | 6 | 0 | 0 | 0 | 0 |
+| Schneider Electric | Motorvernbryter | 15 | 0 | 0 | 0 | 15 | 0 | 0 |
+| Siemens | Automatsikring | 40 | 40 | 0 | 0 | 0 | 0 | 40 |
+| Siemens | Effektbryter | 36 | 0 | 0 | 0 | 36 | 0 | 0 |
+| Siemens | Jordfeilautomat | 56 | 0 | 0 | 0 | 0 | 56 | 0 |
+| **Sum** | | **302** | **183** | **6** | **0** | **57** | **56** | **116** |
+
+¹ Prøvepunkter er beste tilgjengelige tidsgrunnlag for den aktuelle profilen. Produktstandard og B-, C- eller D-karakteristikk må være dokumentert. Prøvene har egne starttilstander og tidsgrenser.
+
+² Utløseterskler eller innstillingsområder er dokumentert. Det mangler et tidsbånd for vurdering av utløsetid ved en vilkårlig strøm.
+
+³ Denne siste kolonnen teller også vern med både produktkurve og standardiserte prøvepunkter. Den teller profiler med ett eller flere av I1–I5. Hver profil telles én gang i de øvrige kurvekolonnene. Filteret i vernlisten tar med alle produkter med det valgte grunnlaget.
+
+## Hva tidsdataene dekker
+
+- **ABB S200** bruker avleste toleransebånd fra produsentens kaldstartkurver. Utvalget av strømpunkter og magnetiske terskler avhenger av karakteristikken. [ABB, MCB technical details](https://library.e.abb.com/public/c874b174d67c4892b7d28f5b94aa48b9/B_ELSB_Cat_2022_01_MCBs.pdf#page=7)
+- **Eaton FAZ** har egne profiler for AC og DC og for regionale artikkelnumre. Kurver og parvise selektivitetsgrenser gjelder utførelsene som står i den enkelte dokumentreferansen. **NZMB1-A63** har et termisk bånd ved Ir = 63 A. [Eaton EA-katalog](https://www.eaton.com/content/dam/eaton/products/low-voltage-power-distribution-controls-systems/Eaton%20EA%20Low%20Voltage%20Final%20Distribution%20Catalogue.pdf) · [FAZ, CA003028DE](https://www.eaton.com/content/dam/eaton/products/electrical-circuit-protection/circuit-breakers/faz-xeffect-miniature-circuit-breaker/eaton-xeffect-faz-mcb-catalog-ca003028de-de-de.pdf) · [NZMB1-A63](https://www.eaton.com/gr/en-gb/skuPage.259077.html)
+- **Schneider Electric ComPacT NS** med MicroLogic 5.0 beregner dokumenterte deler av L-, S- og I-karakteristikken ved valgte innstillinger. **NSX630N** med MicroLogic 2.3 har egne Ir- og Isd-innstillinger, og fast momentanutløser. **TeSys GV2ME** oppgir magnetisk terskel, toleranse og utløseklasse for den aktuelle utgaven. [MicroLogic 5.0](https://productinfo.se.com/compactnsmicrologic/doca0217-compact-ns-micrologic-trip-unit-basic/English/DOCA0217EN.pdf) · [NSX630N med MicroLogic 2.3](https://productinfo.se.com/compactnsxuserguide/doca0187-compact-nsx-user-guide/English/DOCA0187EN-04.pdf#page=180) · [TeSys-katalog](https://download.se.com/files?filename=Catalog&p_Doc_Ref=MKTED210011EN)
+- **Schneider Electric Acti9 iC60N** med C-karakteristikk, 1P og 3P, har avlest brytetidsbånd i det publiserte termiske området og egen magnetisk utløseterskel. [Schneider Electric CA908024E, side 3](https://ckm-content.se.com/ckmContent/sfc/servlet.shepherd/document/download/0691H00000F9sX6QAJ#page=2)
+- **Siemens 5SL6** har grafisk avleste termiske utløsebånd for B- og C-karakteristikk ved 30 °C. 1P- og 3P-utgavene dekker 6–63 A. [Siemens SENTRON, side 67–68](https://cache.industry.siemens.com/dl/files/792/45302792/att_1130773/v1/MAN_L1V30914799-01_en_en-US.pdf#page=69)
+- **Siemens 5SU1, 3VA1 TM210 og 3VL** har egne produktposter for den angitte bryteren og utløserenheten. For 5SU1 er jordfeilutløsning og kortslutningsbryteevne særskilte egenskaper. For 3VA1 og 3VL viser bibliotekkortet de dokumenterte innstillingene. [Siemens 5SU1](https://cache.industry.siemens.com/dl/files/639/109750639/att_1144045/v1/04_ResidualCurrentProtectiveDevices_LV10_042023_EN_202306011610411215.pdf) · [3VA1](https://cache.industry.siemens.com/dl/files/637/109750637/att_959094/v1/LV10_042018_Chap02_EN_web_201808061237372074.pdf) · [3VL250N](https://sieportal.siemens.com/en-sa/products-services/detail/3VL37201AE360AA0)
+
+Før en kurve brukes i et anlegg, kontrollerer vernvelgeren blant annet strømtype, spenning og frekvens mot vernets registrerte anvendelsesvilkår. En produsentkurve viser det dokumenterte strømområdet og den oppgitte typen tid. Verifikasjon av total brytetid og parvis selektivitet krever grunnlag for den konkrete feilen og kombinasjonen av vern.

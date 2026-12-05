@@ -498,7 +498,15 @@
         "ac_cable_ref": "Øvingsdata W3 · ekvivalent overføring per fase ved 50 Hz.",
         "drop_ref": "Øving · samlet spenningsfallsgrense 4 %",
         "drop_limit": 4,
-        "description": "Øvingsdata W3 · ekvivalent overføring per fase ved 50 Hz."
+        "description": "Øvingsdata W3 · ekvivalent overføring per fase ved 50 Hz.",
+        "adiabatic_k": 143,
+        "adiabatic_ref": "Syntetisk øvingskabel. Cu, XLPE, starttemperatur 90 °C og sluttemperatur 250 °C. Faseleder 300 mm². Schneider Electric, Electrical Installation Guide, figur G52.",
+        "earth_roles": [
+          "PE"
+        ],
+        "pe_area": 150,
+        "pe_k": 143,
+        "pe_thermal_ref": "Syntetisk øvingskabel. Cu, XLPE, starttemperatur 90 °C og sluttemperatur 250 °C. PE-leder 150 mm² i flerlederkabel. Schneider Electric, Electrical Installation Guide, figur G60."
       }
     }
   ],

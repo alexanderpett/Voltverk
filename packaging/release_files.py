@@ -5,8 +5,14 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_ICONS = ("assets/voltverk-16.png", "assets/voltverk-32.png", "assets/voltverk.ico", "assets/voltverk.svg")
-GUIDE_SCREENSHOTS = ("docs/vernkoordinering.png", "docs/vernvalg.png")
-PUBLIC_PROJECTS = ("examples/AB-fordeling.voltverk", "examples/Selektivitet.voltverk")
+GUIDE_FILES = (
+    "docs/verndekning.md", "docs/kurveavlesning.md",
+    "docs/vernkoordinering.png", "docs/vernvalg.png", "docs/automatsikring-C16.png", "docs/nsx630n.png",
+)
+PUBLIC_PROJECTS = (
+    "examples/AB-fordeling.voltverk", "examples/Selektivitet.voltverk",
+    "examples/Automatsikring-C16.voltverk", "examples/NSX630N.voltverk",
+)
 PUBLIC_TESTS = (
     "tests/test_engine.py",
     "tests/test_ac_fault.py",
@@ -28,6 +34,10 @@ PUBLIC_TESTS = (
     "tests/test_coordination_exports.py",
     "tests/test_coordination_tables.py",
     "tests/test_coordination_ui.py",
+    "tests/test_conductor_curve.py",
+    "tests/test_mcb_characteristic.py",
+    "tests/test_manufacturer_curves.py",
+    "tests/test_nsx630.py",
     "tests/test_protection_characteristics.py",
     "tests/test_protection_curves.py",
     "tests/test_protection_study.py",
@@ -48,7 +58,7 @@ def app_files(root=ROOT):
             "fonts/DejaVuSans-Bold.ttf",
             "fonts/LICENSE.txt",
             *APPLICATION_ICONS,
-            *GUIDE_SCREENSHOTS,
+            *GUIDE_FILES,
             *PUBLIC_PROJECTS,
             *PUBLIC_TESTS,
         )
