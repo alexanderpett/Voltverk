@@ -616,7 +616,14 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
                 cells.append([p(v, "small") for v in (
                     cable + "\n→ " + end, fault + "\n" + dev, ik, screening, ia + "\n" + pickup,
                     sec + " / " + limit, timing, overall + "\n" + citations)])
-            story.append(table(cells, [73, 74, 41, 52, 76, 60, 64, 71]))
+            # A4 text frame is 503 pt wide. The Ik column accommodates the longest
+            # positive six-significant-digit value, including scientific notation.
+            schedule = table(cells, [69, 70, 62, 58, 66, 62, 62, 53])
+            schedule.setStyle(TableStyle([
+                ("LEFTPADDING", (0, 0), (-1, -1), 3),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+            ]))
+            story.append(schedule)
             if evidence:
                 story.extend([CondPageBreak(54), p("Grunnlag for kursendekontrollen", "heading")])
                 for text, index in evidence.items():

@@ -126,6 +126,30 @@ class EndpointReportTests(unittest.TestCase):
         self.assertEqual(all_text.count("Nettberegning N-17"), 1)
         self.assertNotIn("W2", all_text)
 
+    def test_a4_table_draws_current_values_and_time_heading_on_single_lines(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from reportlab.platypus import Paragraph
+        from report_print import pdf_report
+        # Check the layout used when drawing the actual PDF. Inspecting input
+        # strings alone would miss a final digit or letter pushed to the next line.
+        currents = (8765.43, 1.23456e12, .000100001)
+        expected = {"8765,43", "1,23456e+12", "0,000100001", "Tidskontroll"}
+        lines = {}
+        original_draw = Paragraph.draw
+        def trace(paragraph):
+            value = paragraph.getPlainText()
+            if value in expected:
+                lines[value] = len(paragraph.blPara.lines)
+            return original_draw(paragraph)
+        rows = [dict(self.rows[0], ik_min_a=amps) for amps in currents]
+        with TemporaryDirectory() as folder, patch.object(Paragraph, "draw", trace):
+            path = Path(folder) / "layout.pdf"
+            pdf_report(path, self.project, rows, {("edge","W3")}, {"endpoints"}, "Valgt kabel")
+            self.assertTrue(path.read_bytes().startswith(b"%PDF"))
+        self.assertEqual(lines, dict.fromkeys(expected, 1))
+
     def test_native_results_drill_down_to_selected_cable(self):
         import tkinter as tk
         from tkinter import ttk
