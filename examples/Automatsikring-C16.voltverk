@@ -1,0 +1,424 @@
+{
+  "version": 2,
+  "name": "Øvingsanlegg · automatsikring C16 og motorstart",
+  "nodes": [
+    {
+      "id": "S1",
+      "kind": "source",
+      "name": "Foranliggende nett",
+      "x": 175,
+      "y": 95,
+      "data": {
+        "tag": "S1",
+        "system": "AC3",
+        "voltage": 400.0,
+        "earthing": "TN-S",
+        "network_ground": "neutral",
+        "network_secondary": "Y",
+        "network_neutral": "N",
+        "source_type": "network",
+        "network_profile": "400 V TN-S · 3L + N + PE",
+        "frequency": 50,
+        "ac_fault_ref": "Syntetisk trefaset nettekvivalent ved hovedtavlen.",
+        "ac_fault_mode": "single_source",
+        "ac_source_un": 400.0,
+        "ac_cmax": 1.05,
+        "ac_r_min": 0.03233161507461904,
+        "ac_x_min": 0.07408103670980853,
+        "ac_cmin": 0.95,
+        "ac_r_max": 0.10055517188385983,
+        "ac_x_max": 0.15269113704905513,
+        "source_studies": {
+          "3P": {
+            "reference": "Syntetisk trefaset nettekvivalent ved hovedtavlen.",
+            "voltage": 400.0,
+            "max": {
+              "mode": "ik",
+              "c": 1.05,
+              "ik": 3.0,
+              "pf": 0.4
+            },
+            "min": {
+              "mode": "ik",
+              "c": 0.95,
+              "ik": 1.2,
+              "pf": 0.55
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "T1",
+      "kind": "board",
+      "name": "Motortavle",
+      "x": 175,
+      "y": 235,
+      "data": {
+        "tag": "T1",
+        "capacity": 125,
+        "existing_a": 0
+      }
+    },
+    {
+      "id": "Q1",
+      "kind": "breaker",
+      "name": "Motoravgang · C16",
+      "x": 440,
+      "y": 235,
+      "data": {
+        "tag": "Q1",
+        "manufacturer": "Siemens",
+        "model": "5SL6 3P C16 · 5SL6316-7",
+        "order_code": "5SL6316-7",
+        "device_class": "Automatsikring",
+        "rating": 16.0,
+        "poles": 3,
+        "characteristic": "C",
+        "operating_system": "AC",
+        "product_standard": "IEC/EN 60898-1",
+        "icn_standard": "IEC/EN 60898-1",
+        "icn_ka": 6,
+        "icn_voltage": "400 V AC, 50/60 Hz",
+        "equipment_ref": "https://cache.industry.siemens.com/dl/files/638/109750638/att_1102893/v1/03_Leitungsschutzschalter_LV10_042022_DE_202204291518002943.pdf#page=16",
+        "icn_ref": "https://cache.industry.siemens.com/dl/files/638/109750638/att_1102893/v1/03_Leitungsschutzschalter_LV10_042022_DE_202204291518002943.pdf#page=16",
+        "curve_ref": "Siemens L1V30914799-01, s. 68. https://cache.industry.siemens.com/dl/files/792/45302792/att_1130773/v1/MAN_L1V30914799-01_en_en-US.pdf#page=70",
+        "curve_conditions": "Siemens' termiske utløsebånd ved 30 °C, 50/60 Hz AC. Grafisk avlesning. Magnetområdet viser terskler, uten oppgitt total brytetid.",
+        "curve_time_kind": "trip",
+        "curve_points": [
+          [
+            24.0,
+            58.0,
+            1200.0
+          ],
+          [
+            25.6,
+            40.0,
+            540.0
+          ],
+          [
+            28.0,
+            25.0,
+            240.0
+          ],
+          [
+            32.0,
+            15.0,
+            110.0
+          ],
+          [
+            36.0,
+            10.0,
+            68.0
+          ],
+          [
+            40.8,
+            7.2,
+            49.0
+          ],
+          [
+            48.0,
+            4.8,
+            32.0
+          ],
+          [
+            56.0,
+            3.2,
+            21.0
+          ],
+          [
+            64.0,
+            2.4,
+            16.0
+          ],
+          [
+            72.0,
+            1.8,
+            13.0
+          ],
+          [
+            76.8,
+            1.5,
+            10.5
+          ]
+        ],
+        "instantaneous_a": [
+          80.0,
+          160.0
+        ],
+        "curve_graphics": [
+          {
+            "name": "Termisk område · opptil 60 min",
+            "points": [
+              [
+                18.08,
+                2140,
+                3600
+              ],
+              [
+                18.4,
+                1210,
+                3600
+              ],
+              [
+                19.04,
+                620,
+                3600
+              ],
+              [
+                20.0,
+                300,
+                3600
+              ],
+              [
+                21.28,
+                165,
+                3600
+              ],
+              [
+                21.76,
+                140,
+                3600
+              ],
+              [
+                22.24,
+                117,
+                3100
+              ],
+              [
+                22.656,
+                98,
+                2300
+              ],
+              [
+                23.152,
+                85,
+                1640
+              ],
+              [
+                24.0,
+                58,
+                1200
+              ]
+            ],
+            "conditions": "Avlest grafikk ved 30 °C, 50/60 Hz AC. Figuren er avgrenset ved 60 min og 10 ms. Hjørnene er omtrentlige."
+          },
+          {
+            "name": "Magnetisk utløseområde",
+            "points": [
+              [
+                76.8,
+                1.5,
+                10.5
+              ],
+              [
+                79.84,
+                1.4,
+                8.8
+              ],
+              [
+                80.16,
+                1.36,
+                8.8
+              ],
+              [
+                80.48,
+                0.0173,
+                8.8
+              ],
+              [
+                83.04,
+                0.0134,
+                8.2
+              ],
+              [
+                86.56,
+                0.012,
+                7.5
+              ],
+              [
+                92.8,
+                0.0109,
+                6.6
+              ],
+              [
+                97.6,
+                0.01,
+                6
+              ],
+              [
+                112,
+                0.01,
+                4.7
+              ],
+              [
+                128,
+                0.01,
+                3.7
+              ],
+              [
+                144,
+                0.01,
+                2.77
+              ],
+              [
+                158.4,
+                0.01,
+                2.2
+              ],
+              [
+                159.2,
+                0.01,
+                0.017
+              ],
+              [
+                163.04,
+                0.01,
+                0.0146
+              ],
+              [
+                172.8,
+                0.01,
+                0.012
+              ],
+              [
+                184.0,
+                0.01,
+                0.0112
+              ],
+              [
+                193.92,
+                0.01,
+                0.0106
+              ]
+            ],
+            "conditions": "Avlest grafikk ved 30 °C, 50/60 Hz AC. Figuren er avgrenset ved 60 min og 10 ms. Hjørnene er omtrentlige."
+          }
+        ],
+        "equipment_profile_id": "Siemens-5SL6316-7",
+        "equipment_profile_fields": [
+          "manufacturer",
+          "model",
+          "order_code",
+          "device_class",
+          "rating",
+          "poles",
+          "characteristic",
+          "operating_system",
+          "product_standard",
+          "icn_standard",
+          "icn_ka",
+          "icn_voltage",
+          "equipment_ref",
+          "icn_ref",
+          "curve_ref",
+          "curve_conditions",
+          "curve_time_kind",
+          "curve_points",
+          "instantaneous_a",
+          "curve_graphics"
+        ]
+      }
+    },
+    {
+      "id": "M1",
+      "kind": "motor",
+      "name": "Ventilasjonsmotor",
+      "x": 440,
+      "y": 420,
+      "data": {
+        "tag": "M1",
+        "kw": 6.6,
+        "pf": 0.9,
+        "start_case": "Normal drift",
+        "start_trace": [
+          [
+            0.05,
+            53
+          ],
+          [
+            0.25,
+            48
+          ],
+          [
+            0.55,
+            32
+          ],
+          [
+            0.8,
+            13
+          ],
+          [
+            1.0,
+            10.6
+          ]
+        ],
+        "start_ref": "Øvingsdata M1 · fase-RMS i løpet av ett sekund under direkte start.",
+        "description": "Øvingslast. Tilført trefaset aktiv effekt 6,6 kW ved cos φ 0,90."
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "F1",
+      "source": "S1",
+      "target": "T1",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "F2",
+      "source": "T1",
+      "target": "Q1",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "W1",
+      "source": "Q1",
+      "target": "M1",
+      "name": "W1",
+      "data": {
+        "kind": "cable",
+        "tag": "W1",
+        "length": 32,
+        "area": 4,
+        "iz": 24,
+        "drop_limit": 4,
+        "drop_ref": "Øvingskrav · 4 % fra mating til last.",
+        "rho": 0.0225,
+        "ac_r_cold": 4.61,
+        "ac_r_hot": 5.88,
+        "x_ohm_km": 0.08,
+        "ac_cable_ref": "Øvingsdata W1 · oppgitte R- og X-verdier per fase i Ω/km, 50 Hz.",
+        "adiabatic_k": 143,
+        "adiabatic_ref": "Cu med XLPE, fra 90 °C til 250 °C. Schneider Electric, Electrical Installation Guide, figur G52. https://www.electrical-installation.org/enwiki/Verification_of_the_withstand_capabilities_of_cables_under_short-circuit_conditions",
+        "earth_roles": [
+          "PE"
+        ],
+        "pe_area": 2.5,
+        "pe_k": 176,
+        "pe_thermal_ref": "Separat, isolert PE i Cu/XLPE, fra 30 °C til 250 °C. Schneider Electric, Electrical Installation Guide, figur G60. https://www.electrical-installation.org/enwiki/Sizing_of_protective_earthing_conductor",
+        "description": "Øvingskurs med 4 mm² Cu/XLPE faseledere og separat mekanisk beskyttet PE på 2,5 mm². Iz er oppgitt som korrigert strømføringsevne i øvingen."
+      }
+    }
+  ],
+  "settings": {
+    "defaults": {
+      "i2_factor": 1.45,
+      "i2_rule_ref": "IEC 60364-4-43:2023, 431.4.2 (3)"
+    },
+    "scenario": "Normal drift",
+    "scenarios": {
+      "Normal drift": {}
+    },
+    "import_notes": [
+      "Syntetisk øvingsanlegg. Velg Q1 og åpne Strøm–tid og selektivitet. Automatsikringen er Siemens 5SL6316-7. Katalogopplysninger og kildereferanser følger vernet.",
+      "For dette 16 A C-vernet ligger prøvestrømmene I1, I2, I3, I4 og I5 henholdsvis ved 18,08 A, 23,2 A, 40,8 A, 80 A og 160 A. Hver prøvestrøm har egne prøvingsvilkår.",
+      "I det opprinnelige oppsettet er det generelle overbelastningskravet fra IEC 60364-4-43:2023, 431.4.2 valgt. Aktuell I₂ og grense for W1 finnes i verifikasjonen.",
+      "Motordrift, startprofil, forlegning og trefasede feilstrømmer er forutsatt for øvingen. PE-lederen har egen termisk grense. Vernets gjennomslupne energi og jordfeilstrøm er ikke oppgitt."
+    ]
+  }
+}

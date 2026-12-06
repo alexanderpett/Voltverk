@@ -195,7 +195,7 @@ def recommend_breaker(project, row, device):
     data = original["data"]
     if not data.get("icn_ref") or not data.get("icn_voltage") or data.get("adjustable_ir"):
         return None
-    ib, iz = row.get("actual"), row.get("limit")
+    ib, iz = row.get("ib_a", row.get("actual")), row.get("iz_a", row.get("limit"))
     if not all(isinstance(v, (float, int)) for v in (ib, iz)):
         return None
     try:

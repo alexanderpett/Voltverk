@@ -129,6 +129,31 @@ class NativeCircuitTabTests(unittest.TestCase):
             self.book, self.p, ("node", obj["id"]), results=evaluate(self.p)
         )
 
+    def test_cable_overload_preset_and_product_time_fields_are_editable(self):
+        from field_guidance import IEC_OVERLOAD_RULE
+        from pathlib import Path
+        from project import load_project
+        model = load_project(Path(__file__).resolve().parents[1] / "examples" / "Automatsikring-C16.voltverk")
+        model["settings"].pop("defaults", None)
+        before = deepcopy(model)
+        cable_form = CircuitFields(ttk.Notebook(self.root), model, ("edge", "W1"))
+        page = cable_form.pages["Kabelkontroll"]
+        self.assertIs(cable_form.page_of["i2_rule_ref"], page)
+        stack = [page]
+        while stack:
+            control = stack.pop()
+            stack.extend(control.winfo_children())
+            if isinstance(control, ttk.Button) and control["text"] == "Bruk generelt IEC-krav (1,45 × Iz)":
+                control.invoke()
+                break
+        self.assertEqual(cable_form.values(), dict(i2_rule_ref=IEC_OVERLOAD_RULE, i2_factor=1.45))
+        self.assertEqual(model, before)
+        device = next(n for n in model["nodes"] if n["id"] == "Q1")
+        device["data"]["adjustable_ir"] = True
+        breaker_form = CircuitFields(ttk.Notebook(self.root), model, ("node", "Q1"))
+        for key in ("i2_a", "i2_ref", "i2_setting_a", "i2_time_s"):
+            self.assertIs(breaker_form.page_of[key], breaker_form.pages["Utløsedata"])
+
     def test_ups_edit_null_decimal_reference_and_cancel(self):
         form = self.form
         self.assertEqual(form.values(), {})

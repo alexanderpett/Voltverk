@@ -98,6 +98,11 @@
       <tr><th>Vern og utkobling<br/>Kap. 7, s. 57–66</th><td>Kontroll av belastning, I<sub>B</sub> ≤ I<sub>n</sub> ≤ I<sub>z</sub>, I₂ ut fra oppgitt vernunderlag og adiabatisk lederholdfasthet mot dokumentert I²t. Ved trefasefeil sammenlignes største symmetriske feilstrøm ved vernet med dokumentert bryteevne. For en aktiv tolederfeil beregnes maks- og minstrøm fra dokumentert sløyfeimpedans. Tidsgrensen kan overstyres med begrunnelse. Referansekrav og prosjektkrav gir egne resultater. Innstillinger, utstyrsdata og gyldighetsbetingelser må dokumenteres.</td></tr>
       <tr><th>Transformator og UPS<br/>Kap. 8–9, s. 67–73</th><td>Omforming kan representeres med dokumentert utgangsekvivalent, utgangslast, virkningsgrad og inngangseffektfaktor. Dokumenterte verdier ved et bestemt leveringspunkt kan brukes som foranliggende nett for en nedstrøms kurs. I et synkront, balansert trefasenett med ett spenningsnivå kan Voltverk summere de komplekse feilstrømsbidragene fra dokumenterte, uavhengige kilder. Nettet må ha dokumentert impedans for hver kabel. Lastdeling i drift, synkronisering, UPS-veksling, ulike spenningsnivåer og tidsavhengig strømbegrensning krever særskilt modellering.</td></tr>
       <tr><th>Selektivitet og backup<br/>Kap. 11, fra s. 77</th><td>Full vurdering av vernpar krever produsentens strøm–tid-kurver, toleransebånd, begrensningsdata og gyldige koordinasjonstabeller. En godkjent tids- eller bryteevnekontroll på enkeltvernet dokumenterer bare dette kriteriet.</td></tr>
+      <tr><th>Grafisk tidsmargin</th><td>Δt = tidligste tid for oppstrøms vern − seneste tid for nedstrøms vern, ved samme strøm. Kurvegrunnlaget angir funksjon, tidsdefinisjon og driftsvilkår. Ved manglende tidsgrenser angis ingen margin. En avlesning gjelder bare den valgte strømmen. Prospektiv strøm og strømbegrensning ved høye feilstrømmer krever egne data. Innstillingsavhengige kurveseksjoner for fem ComPacT NS N-vern bygger på beskrivelsen av MicroLogic 5.0. <a href="https://productinfo.se.com/compactnsmicrologic/doca0217-compact-ns-micrologic-trip-unit-basic/English/DOCA0217EN.pdf#page=16">Schneider Electric, DOCA0217EN-00, s. 16–21 og 33–35</a></td></tr>
+      <tr><th>NSX630N og MicroLogic 2.3</th><td>3P3D, bestillingsnummer C63N32D630. Langtidsformen nær Ir og overgangen til momentanutløsning bygger på grafiske avlesninger fra produsentfiguren for 630 A. En markert overgang kan inneholde mer enn ett aktivt trinn. Korttidstrinnets tidsbånd er 20–80 ms mellom øvre Isd-toleranse og nedre Ii-toleranse. For Ii-trinnet oppgis maksimal brytetid 50 ms. Den grafiske formen gir ikke selvstendig dokumentasjon av selektivitet. <a href="https://productinfo.se.com/compactnsxuserguide/doca0187-compact-nsx-user-guide/English/DOCA0187EN-04.pdf#page=180">DOCA0187EN-04, s. 180 og 243</a></td></tr>
+      <tr><th>Automatsikringens prøvepunkter</th><td>For et vern med dokumentert bruk av IEC/EN 60898-1 er I₁–I₅ knyttet til hver sin typeprøve, starttilstand og tidsgrense. Tabell, kurvegrunnlag og bibliotekkort viser den anvendte referansen. <a href="https://cache.industry.siemens.com/dl/files/304/109482304/att_866617/v1/MiniatureCircuitBreakers_primer_EN_201601250852395217.pdf#page=22">Siemens SENTRON, s. 22</a></td></tr>
+      <tr><th>Fase og PE</th><td>Tålekurvene viser t = (kS/I)² ved referert k og S for en enkelt leder, innen 0,1–5 s. Strøm på x-aksen må henføres til aktuell leder. Kortslutningsverifikasjon ved strømbegrensning krever i tillegg dokumentert gjennomsluppet energi. <a href="https://www.electrical-installation.org/enwiki/Verification_of_the_withstand_capabilities_of_cables_under_short-circuit_conditions">Schneider Electric, Electrical Installation Guide, figur G52–G53</a></td></tr>
+      <tr><th>Dokumenterte vernpar</th><td>Seks Eaton FAZ-C/3, 6–32 A, er registrert med selektivitetsgrense mot NZMB1-A63 ved 400 V AC. Oppstrømsvernets termiske og magnetiske innstillinger må stå på maksimum. Ordrekode, merkestrøm, poltall, frekvens, innstillinger og lokal maksimal feilstrøm inngår i vurderingen. <a href="https://www.eaton.com/content/dam/eaton/products/electrical-circuit-protection/circuit-breakers/faz-xeffect-miniature-circuit-breaker/eaton-xeffect-faz-mcb-catalog-ca003028de-de-de.pdf#page=34">Eaton, xEffect FAZ, CA003028DE, trykt s. 33</a></td></tr>
       <tr><th>Motor og jordingsfunksjon<br/>Kap. 5.7, s. 46</th><td>For Ex e/eb sammenlignes dokumentert total brytetid med sertifisert tE ved samme IA/IN og aktivt motorvern. PE, IE, IS og FE har egne dokumentreferanser. For PE-lederen kan (kS)² sammenlignes med største gjennomslupne I²t. Full Ex- og jordingsverifikasjon krever flere kontroller av installasjonen.</td></tr>
       <tr><th>Rapporter og kontroll</th><td>Tegning i SVG, beregningsrapport og CSV-resultater kan eksporteres. Den lokale prosjektfilen beholder en redigerbar modell. Full NEK 400- eller offshoreverifikasjon, samsvarserklæring, lysbueenergi, Ex-vurdering, støtstrøm og dynamisk nettanalyse gjenstår som egne vurderinger.</td></tr>
       </tbody></table>
@@ -206,6 +211,20 @@
           href="https://www.havtil.no/regelverk/alle-forskrifter/innretningsforskriften/VII/47/?expandGuideline=true&amp;hideParagraph=false"
           >Havtil om beskyttelsesformålene</a
         >.
+      </p>
+      <h2>Kortslutningsbeskyttelse ved kursenden</h2>
+      <p>For radiell mating sammenholdes minste prospektive strøm ved kabelenden med
+        responsen til det tilknyttede vernet i samme driftstilstand. Feil mellom
+        strømførende ledere og feil til PE har ulike returveier og kan ha ulike krav.
+        Verifikasjon av brytetid trenger både en relevant øvre total brytetid og
+        et dokumentert tidskrav. Ved generator- eller omformermating kan strømmen
+        avta før vernet bryter.</p>
+      <p>Den separate kabelreferansen beregnes som cmin × U / (R fram + R retur).
+        Motstandene gjelder den viste kabellengden og angitt ledertemperatur.
+        Kildeimpedans, tidligere kabelstrekk og reaktans inngår først i den dokumenterte
+        feilsløyfen. Produsentens maksimalverdi for ledermotstand kan avvike fra målt
+        motstand i installasjonen.
+        <a href="https://www.electrical-installation.org/enwiki/Calculation_of_minimum_levels_of_short-circuit_current">Schneider Electric – minimum short-circuit current</a>.
       </p>
       <footer>
         Gjennomgangen bygger på offentlige produktbeskrivelser, forskrift med

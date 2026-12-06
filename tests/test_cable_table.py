@@ -247,6 +247,10 @@ class CableTemperature(unittest.TestCase):
         p["edges"] = [dict(id="K", source="T", target="L", data=data)]
         def check():
             return next(r for r in evaluate(p) if r["id"]=="K" and r["key"]=="ampacity")
+        # The catalogue row has two working cores on a three-phase board.
+        self.assertEqual(check()["status"], "pending")
+        p["nodes"][0]["data"].update(network_neutral="N", network_secondary="Y", existing_a=0)
+        p["edges"][0]["data"]["phase"] = "L2-N"
         self.assertEqual(check()["status"], "pass")
         p["nodes"][0]["data"]["ambient_temp"] = 90
         self.assertEqual(check()["status"], "fail")
@@ -297,3 +301,85 @@ class CableTemperature(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CableChoiceScreeningWindow(unittest.TestCase):
+    def test_minimum_button_previews_candidate_and_only_apply_returns_new_product(self):
+        from copy import deepcopy
+        import tkinter as tk
+        from tkinter import ttk
+        from unittest.mock import patch
+        from cable_catalog import standard_rows
+        from cable_table import choose_cable, cable_network, select_installed_cable
+        from equipment_library import supplied_profiles
+        from project import load_project
+
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        self.addCleanup(root.destroy)
+        base = Path(__file__).resolve().parents[1]
+        project = load_project(base / "examples" / "Automatsikring-C16.voltverk")
+        breaker = next(n for n in project["nodes"] if n["kind"] == "breaker")
+        breaker["data"] = next(p["data"] for p in supplied_profiles() if p["id"] == "ABB-S201-B16")
+        edge = next(e for e in project["edges"] if e["data"].get("kind") == "cable")
+        edge["data"] = dict(kind="cable", length=200, phase="L1-N")
+        raw = next(r for r in standard_rows() if r["family"] == "BFOU" and r.get("cores") == 2
+                   and r.get("area") == 2.5 and r.get("equal_working_cores") == 2)
+        edge["data"] = select_installed_cable(edge["data"], raw, cable_network(project,edge))
+        snapshot = deepcopy(project)
+
+        def descendants(w):
+            for child in w.winfo_children():
+                yield child
+                yield from descendants(child)
+
+        def choose(accept, *, expected_area="4", expected_overload="Avvik"):
+            errors = []
+            def interact():
+                win = next(w for w in root.winfo_children() if isinstance(w,tk.Toplevel))
+                try:
+                    controls = list(descendants(win))
+                    tree = next(w for w in controls if isinstance(w,ttk.Treeview))
+                    tabs = next(w for w in controls if isinstance(w,ttk.Notebook))
+                    self.assertEqual(tabs.tab(tabs.select(), "text"), "Vurdering i kursen")
+                    self.assertEqual(tree.set(tree.selection()[0],"fit"), "Under I₅")
+                    var = next(w for w in controls if w.winfo_name()=="area")
+                    var.set("2,5")
+                    win.update()
+                    row = next(i for i in tree.get_children() if tree.set(i,"name")==raw["name"])
+                    tree.selection_set(row)
+                    win.update()
+                    buttons = {w["text"]: w for w in controls if isinstance(w,ttk.Button)}
+                    buttons["Vis minste kandidat"].invoke()
+                    win.update()
+                    picked = tree.selection()[0]
+                    self.assertEqual(tree.set(picked,"area"), expected_area)
+                    self.assertEqual(tree.set(picked,"fit"), "Mulig")
+                    self.assertEqual(tree.set(picked,"overload"), expected_overload)
+                    review = next(w for w in controls if isinstance(w,tk.Text)
+                                  and str(w).startswith(tabs.select()))
+                    self.assertIn("Kortslutning ved kursenden", review.get("1.0","end"))
+                    self.assertEqual(project,snapshot)
+                    buttons["Bruk valgt kabel" if accept else "Avbryt"].invoke()
+                except Exception as exc:
+                    errors.append(exc)
+                    win.destroy()
+            root.after(30,interact)
+            with patch("cable_table.read_company",return_value=[]):
+                result = choose_cable(root,project,edge)
+            if errors:
+                raise errors[0]
+            return result
+        self.assertIsNone(choose(False))
+        rows, chosen = choose(True)
+        self.assertEqual(chosen["cable_product"]["area"], 4)
+        self.assertIn(chosen["cable_basis"], rows)
+        self.assertEqual(project,snapshot)
+        # At 45 °C the 4 mm² cable passes the ideal-source test. The stricter I₂
+        # limit needs 6 mm², which the recommendation now selects for review.
+        next(n for n in project["nodes"] if n["kind"] == "motor")["data"]["kw"] = 1
+        edge["data"].update(ambient_temp=45, i2_factor=.6, i2_rule_ref="Lokalt krav")
+        snapshot = deepcopy(project)
+        self.assertIsNone(choose(False, expected_area="6", expected_overload="Innen krav"))

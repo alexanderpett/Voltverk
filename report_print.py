@@ -11,7 +11,7 @@ from pathlib import Path
 from html import escape
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
-from report import STATUS, drawing_routes, symbol_leads
+from report import COVERAGE_NOTE, STATUS, drawing_routes, rule_lines, standard_name, symbol_leads
 from equipment_types import NAMES, source_caption
 from diagram_symbols import SYMBOL_KINDS, draw_symbol_pdf, equipment_symbol
 
@@ -19,7 +19,9 @@ SECTIONS = {
     "drawing": "Enlinjeskjema",
     "sources": "Foranliggende nett og oppgitte feilstrømmer",
     "schedule": "Kursfortegnelse med kabeldata og spenningsfall",
+    "endpoints": "Kortslutning ved kursenden · feilstrøm, vern og utkoblingstid",
     "checks": "Verifikasjon og beregnede verdier",
+    "coordination": "Vernkoordinering og selektivitetsgrenser",
     "inputs": "Registrerte objekt- og kabeldata",
 }
 
@@ -235,6 +237,18 @@ def quantity(row, key):
     return present(value) + (f" {unit}" if unit and type(value) in (int, float) else "")
 
 
+def standard_groups(nodes, edges, resolved):
+    """Group only the selected objects, including those with no active check."""
+    groups = defaultdict(list)
+    for scope, objects in (("node", nodes), ("edge", edges)):
+        for obj in objects:
+            data = resolved.get((scope, obj["id"]), {})
+            key = (standard_name(data), data.get("_sources", {}).get("standard") or "",
+                   data.get("standard_conflict") or "")
+            groups[key].append(str(obj["data"].get("tag") or obj.get("name") or obj["id"]))
+    return groups
+
+
 def source_schedule(nodes):
     """One row per documented case. The maximum and minimum can have different fault types."""
     types = {"3P": "Trefase", "LL": "L–L", "LN": "L–N", "LPE": "L–PE"}
@@ -272,6 +286,9 @@ def circuit_schedule(edges, checks, labels):
         if row["scope"] == "edge" and row["status"] != "skipped":
             results[row["id"]][row["key"]] = row
 
+    def amps(value):
+        return format(value, ".5g").replace(".", ",") if isinstance(value, (int, float)) else present(value)
+
     def drop(values, prefix):
         volts, percent = (values.get(f"{prefix}_drop_{unit}") for unit in ("v", "pct"))
         if volts is None and percent is None:
@@ -295,12 +312,12 @@ def circuit_schedule(edges, checks, labels):
             cable = (cable or "Kabeltype uoppgitt") + "\n" + present(data["length"]) + " m"
         yield (
             edge.get("name") or edge["id"], labels[edge["source"]] + " → " + labels[edge["target"]],
-            cable or "—", present(capacity.get("actual")), present(capacity.get("limit")),
+            cable or "—", amps(capacity.get("actual")), amps(capacity.get("limit")),
             drop(voltage, "segment"), drop(voltage, "total"),
         )
 
 
-def pdf_report(path, project, rows, items, sections, scope_title):
+def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=None):
     from reportlab.lib import colors
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.platypus import (
@@ -390,7 +407,8 @@ def pdf_report(path, project, rows, items, sections, scope_title):
     story = [
         p("VOLTVERK   /   VERIFIKASJONSRAPPORT", "label"),
         p(project["name"], "title"),
-        p(f"{scope_title}   ·   {len(ns)} komponenter   ·   {len(es)} forbindelser"),
+        p(f"{scope_title}   ·   {len(ns)} {'komponent' if len(ns) == 1 else 'komponenter'}   ·   "
+          f"{len(es)} {'forbindelse' if len(es) == 1 else 'forbindelser'}"),
         p(
             "Driftsscenario: "
             + str(project["settings"].get("scenario") or "Normal")
@@ -439,12 +457,20 @@ def pdf_report(path, project, rows, items, sections, scope_title):
             or "Ingen kontroller i utvalget."
         )
     )
-    story.append(
-        p(
-            "Beregnet med hele det aktive nettet som grunnlag. Kravreferanser og prosjektgrenser gjelder de enkelte kontrollene. Åpne og utelatte kontroller fremgår av resultatlisten.",
-            "small",
-        )
-    )
+    from standard_basis import project_basis
+    project_standard = standard_name(project_basis(project))
+    story.append(p("Prosjektets standardgrunnlag · " + project_standard, "heading"))
+    story.append(p(COVERAGE_NOTE + " Beregningen omfatter hele det aktive nettet.", "small"))
+    groups = standard_groups(ns, es, resolved)
+    if groups:
+        cells = [[p(h, "label") for h in ("Standardgrunnlag i rapportutvalget", "Valgt på", "Omfatter")]]
+        for (standard, origin, conflict), names in groups.items():
+            examples = ", ".join(names[:3])
+            if len(names) > 3:
+                examples += f" og {len(names) - 3} til"
+            cells.append([p(standard + ("\n" + str(conflict) if conflict else ""), "small"),
+                          p(origin or "—", "small"), p(examples, "small")])
+        story.append(table(cells, [210, 107, 184]))
     if "drawing" in sections and (ns or ctx):
         story.append(p("Enlinjeskjema", "section"))
         xmin = min(n["x"] for n in ns + ctx) - 55
@@ -582,10 +608,95 @@ def pdf_report(path, project, rows, items, sections, scope_title):
             story.append(table(cells, [60, 113, 81, 43, 43, 85, 86]))
         else:
             story.append(p("Ingen kabelstrekninger i dette utvalget.", "small"))
+    if "endpoints" in sections:
+        from endpoint_report import HEADING, end_cases
+
+        story.extend([CondPageBreak(114), p(HEADING, "section")])
+        cases = list(end_cases(project, es, checks))
+        if cases:
+            story.append(p("Hver rad gjelder én feiltype i enden av en kabel. Ik min er minste "
+                           "prospektive kortslutningsstrøm ved endepunktet. Ia er strømmen som sikrer "
+                           "utløsning for den vurderte utløseren. «Bare kabel» er en referanse med ideell kilde. "
+                           "Ved manglende feilsløyfe står Ik min åpen. Utkoblingstid vurderes mot eget tidskrav.", "small"))
+            cells = [[p(h, "label") for h in (
+                "Kabel / endepunkt", "Feil / vern", "Ik min [A]", "Bare kabel [A]", "Ia [A] / utløsestrøm",
+                "Øvre tid / krav [s]", "Tidskontroll", "Resultat / grunnlag")]]
+            evidence = {}
+
+            def cite(text):
+                if text not in evidence:
+                    evidence[text] = len(evidence) + 1
+                return evidence[text]
+
+            for case in cases:
+                cable, end, fault, dev, ik, screening, ia, pickup, sec, limit, timing, overall = case.values
+                notes = [*case.notes, *(label + " · " + text for label, text in case.references)]
+                numbers = list(dict.fromkeys(cite(text) for text in notes))
+                citations = "[" + ", ".join(map(str, numbers)) + "]" if numbers else ""
+                cells.append([p(v, "small") for v in (
+                    cable + "\n→ " + end, fault + "\n" + dev, ik, screening, ia + "\n" + pickup,
+                    sec + " / " + limit, timing, overall + "\n" + citations)])
+            # A4 text frame is 503 pt wide. The Ik column accommodates the longest
+            # positive six-significant-digit value, including scientific notation.
+            schedule = table(cells, [69, 70, 62, 58, 66, 62, 62, 53])
+            schedule.setStyle(TableStyle([
+                ("LEFTPADDING", (0, 0), (-1, -1), 3),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+            ]))
+            story.append(schedule)
+            if evidence:
+                story.extend([CondPageBreak(54), p("Grunnlag for kursendekontrollen", "heading")])
+                for text, index in evidence.items():
+                    story.append(p(f"[{index}] {text}", "small"))
+        else:
+            story.append(p("Ingen kraftkabler i rapportutvalget.", "small"))
+    if "coordination" in sections:
+        from coordination_export import pair_readout, setting_text
+        from equipment_library import supplied_profiles
+        from protection_study import PROTECTION
+
+        story.extend([CondPageBreak(100), p("Vernkoordinering", "section"),
+                      p("Avlesning ved valgt strøm" if probe_a is not None else
+                        "Avlesning ved Ik maks på nedstrømsvernets tilkoblingspunkt", "heading")])
+        story.append(p("Tidsmarginen er tidligste oppstrøms tid minus seneste nedstrøms tid. "
+                       "En produsentgrense gjelder det oppgitte vernparet, innstillingene og driftsforholdene.", "small"))
+        in_scope = {n["id"] for n in ns}
+        profiles, count = supplied_profiles(), 0
+        def shown(value, unit):
+            return "—" if value is None else f"{value:.5g} {unit}".replace(".", ",")
+        for node in ns:
+            if node["kind"] not in PROTECTION:
+                continue
+            pair = pair_readout(project, node["id"], probe_a, rows=rows, profiles=profiles)
+            if "margin" not in pair or pair["chain_ids"][1] not in in_scope:
+                continue
+            count += 1
+            down, up = pair["devices"]
+            story.extend([CondPageBreak(100), p(f"{up['name']} → {down['name']}", "heading")])
+            margin, criterion = pair["margin"], pair["table"]
+            for dev in (up, down):
+                settings = ", ".join(setting_text(k, v) for k, v in dev["settings"].items())
+                story.append(p(" · ".join(v for v in (dev["name"], dev["model"], settings) if v), "small"))
+            headings = ("Strøm", "Tidligst oppstrøms", "Senest nedstrøms", "Tidsmargin", "Ik maks", "Tabellgrense Is")
+            readings = (shown(pair["current_a"], "A"), shown(margin["upstream_min_s"], "s"),
+                        shown(margin["downstream_max_s"], "s"), shown(margin["delta_s"], "s"),
+                        shown(pair["ik_max_a"], "A"), shown(criterion["limit_a"], "A"))
+            story.append(table([[p(col, "label") for col in headings],
+                                [p(v, "small") for v in readings]], [74, 88, 88, 75, 84, 102]))
+            story.append(p(margin["reason"], "small"))
+            story.append(p(criterion["reason"], "small"))
+            references = [ref for dev in (up, down) for ref in dev["references"]]
+            for ref in dict.fromkeys(references + [criterion["reference"]]):
+                if ref:
+                    story.append(p(ref, "small"))
+        if not count:
+            story.append(p("Ingen sammenhengende vernpar i rapportutvalget for dette driftsscenarioet.", "small"))
     if "checks" in sections:
         story.append(p("Verifikasjon per objekt", "section"))
         objrows = defaultdict(list)
         for r in checks:
+            if "endpoints" in sections and r["key"] == "endpoint_protection" and r["scope"] == "edge":
+                continue
             objrows[r["scope"], r["id"]].append(r)
         order = [("node", n["id"]) for n in ns] + [("edge", e["id"]) for e in es]
         for scope, uid in order:
@@ -605,21 +716,12 @@ def pdf_report(path, project, rows, items, sections, scope_title):
                 ]
             ]
             for r in group:
-                basis = "\n".join(
-                    str(x)
-                    for x in (
-                        "Standard: " + r["standard"]
-                        if r.get("standard") not in (None, "", "Ikke angitt")
-                        else None,
-                        r.get("criterion_reference")
-                        or r.get("requirement")
-                        or r.get("reference"),
-                        "Kilde: " + str(r["standard_source"])
-                        if r.get("standard_source")
-                        else "",
-                    )
-                    if x
-                )
+                lines = rule_lines(r)
+                if not r.get("criterion_reference"):
+                    reference = r.get("requirement") or r.get("reference")
+                    if reference:
+                        lines.append(str(reference))
+                basis = "\n".join(lines)
                 status = (
                     "Oppgitt i grunnlaget"
                     if r.get("basis") == "supplied" and r["status"] == "calculated"
@@ -628,6 +730,11 @@ def pdf_report(path, project, rows, items, sections, scope_title):
                 value = quantity(r, "actual")
                 if r.get("limit") is not None:
                     value += "\nGrense: " + quantity(r, "limit")
+                if r["key"] == "protection" and "ib_a" in r and r["status"] != "skipped":
+                    from engine import fmt
+                    readings = (("IB", "ib_a"), (r.get("rating_symbol", "In"), "device_rating_a"), ("Iz", "iz_a"))
+                    value = "\n".join(label + "   " + (fmt(r[key], 3) + " A" if r.get(key) is not None else "—")
+                                      for label, key in readings)
                 cells.append(
                     [
                         p(r["title"] + "\n" + basis, "small"),
@@ -747,8 +854,20 @@ def report_dialog(app):
     ttk.Separator(panel).pack(fill="x", pady=8)
     options = {}
     for k, label in SECTIONS.items():
-        options[k] = tk.BooleanVar(value=True)
+        options[k] = tk.BooleanVar(value=k != "coordination")
         ttk.Checkbutton(panel, variable=options[k], text=label).pack(anchor="w")
+
+    probe = tk.StringVar()
+    probe_panel = ttk.Frame(panel)
+    probe_panel.pack(fill="x", pady=4)
+    ttk.Label(probe_panel, text="Avlesningsstrøm (A)").pack(side="left")
+    probe_input = ttk.Combobox(probe_panel, textvariable=probe, values=("Ik maks ved hvert vernpar",), width=24)
+    probe_input.current(0)
+    probe_input.pack(side="left", padx=6)
+    def toggle_probe(*_):
+        probe_input.configure(state="normal" if options["coordination"].get() else "disabled")
+    options["coordination"].trace_add("write", toggle_probe)
+    toggle_probe()
 
     def create(preview=False):
         items = chosen()
@@ -757,6 +876,13 @@ def report_dialog(app):
             messagebox.showinfo(
                 "Rapport", "Velg minst ett objekt og én rapportdel.", parent=win
             )
+            return
+        from coordination_export import read_current
+        try:
+            default_probe = probe_input.current() == 0 or not probe.get().strip()
+            current = read_current(probe.get()) if "coordination" in sections and not default_probe else None
+        except ValueError as exc:
+            messagebox.showerror("Avlesningsstrøm", str(exc), parent=win)
             return
         if preview:
             fd, temp = tempfile.mkstemp(suffix=".pdf", prefix="Voltverk-")
@@ -779,7 +905,7 @@ def report_dialog(app):
             fd, temp = tempfile.mkstemp(dir=path.parent, suffix=".pdf")
             os.close(fd)
             try:
-                pdf_report(temp, app.project, app.calculate(), items, sections, title)
+                pdf_report(temp, app.project, app.calculate(), items, sections, title, probe_a=current)
                 os.replace(temp, path)
             finally:
                 Path(temp).unlink(missing_ok=True)

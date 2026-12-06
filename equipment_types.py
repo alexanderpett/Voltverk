@@ -40,6 +40,7 @@ def source_caption(data):
 NODE_REFERENCE_FIELDS = (
     "time_device_id", "ex_protection_id", "bound_device_id", "ext_device_id",
     "ext_fault_protection_id", "ups_rectifier_feed_id", "ups_bypass_feed_id",
+    "shock_ads_device_id", "shock_ads_source_id",
 )
 
 

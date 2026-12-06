@@ -4,11 +4,27 @@
 
 Pakk ut hele ZIP-filen, åpne mappen Voltverk og dobbeltklikk på Voltverk.exe. Programmet åpner et tomt enlinjeskjema. Behold program- og kjøremiljømappene sammen med programfilen hvis du flytter installasjonen.
 
+Ved **Fil → Nytt prosjekt…** kan du starte med tom tegning eller velge mating og første fordeling. Velg foranliggende nett, generator, DC-kilde eller nett med transformator. Dobbeltklikk på matingen for å angi fordelingssystem og nettdata. En oppgitt største trefaset kortslutningsstrøm og en minste topolet kortslutningsstrøm registreres under hver sin feiltype.
+
 1. Plasser en fordeling fra symbolbiblioteket. Gi den navn eller tag. Dobbeltklikk for å angi spenningssystem, nominell spenning, merkestrøm og eksisterende belastning. Oppgi 0 A hvis hele belastningen skal tegnes. Ved trefase er spenningen mellom fasene.
 2. Plasser et vern og en last. Dra en forbindelse fra utgangen på fordelingen til inngangen på vernet, deretter fra vernet til lasten. Du kan også bruke Forbindelse og klikke på symbolene i materetningen. En intern forbindelse representerer null impedans. Bruk kabel for en fysisk kabelstrekning.
 3. Dobbeltklikk på et symbol eller en kabel, eller marker objektet og trykk Enter. Velg et tilkoblet objekt i miniatyrskjemaet for å fortsette i samme vindu. OK beholder alle endringene sammen, og Avbryt forkaster utkastet. Du kan tegne videre med ufullstendige data. Musehjulet zoomer, høyre eller midtre museknapp panorerer, og F tilpasser tegningen.
 4. Trykk F5 for å beregne. Velg en rad under Kontrollresultater for å se grunnlag, verdi, grense og vurdering. Tavlen viser strøm og ledig kapasitet når begge kan bestemmes. Kontroll → Tilbake til tegning skjuler beregningsvisningen.
 5. Lagre med Ctrl+S. Filen med endelsen .voltverk inneholder tegningen, prosjektdataene, driftsbildene og de valgte profildataene i lesbart JSON-format. Ctrl+O åpner den igjen.
+
+### Ny last på en eksisterende avgang
+
+Tegn lasten, marker den og velg **Rediger → Koble last til ledig avgang…**. Søk for eksempel etter **C16**, **C20** eller tavlens tag. Listen viser vern på tavlen som står uten utgående forbindelse i tegningen. En åpen bryter som allerede har en tegnet kurs, regnes som opptatt. Sjekk at tegningen stemmer med den eksisterende tavlen.
+
+Velg avgang og angi avstanden til lasten. **Koble til og velg kabel…** åpner kabeltabellen for den nye forbindelsen. **Koble til** lar deg legge inn kabeldata senere. Trykk F5 for å se tavlebelastning, spenningsfall og hvilke feilstrømmer det valgte vernet kan koble ut ved kursenden.
+
+### Beskyttelse mot elektrisk sjokk
+
+Åpne kursdata på utstyret eller forbindelsen og velg **Beskyttelse mot elektrisk sjokk**. Registrer beskyttelsestiltaket for kursen. Ved automatisk utkobling viser kontrollen hvilke opplysninger som finnes om PE-kontinuitet, utjevningsforbindelse og utkobling ved jordfeil. En egen utjevningsleder og beskyttelse via kursens PE er ulike utførelser.
+
+Har du en dokumentert jordfeilstudie, legg inn feiltype, vern, brytetid og krav for kursen. **Bekreft studie for aktiv matevei** knytter studien til konfigurasjonen i tegningen. Etter en endring i mating, kabel eller vern viser F5 om studien må bekreftes på nytt. En minste topolet kortslutningsstrøm på et IT-nett er et eget feiltilfelle.
+
+For dobbel eller forsterket isolasjon, elektrisk adskillelse, SELV og PELV viser dialogen egne felt for den valgte utførelsen. For en stikkontakt må også selve kursen, kontakten og bruksstedet vurderes. Et klasse II-apparat som kan plugges inn, dokumenterer bare apparatets utførelse. Rapporten viser grunnlaget for kontrollen som er utført.
 
 ## Åpne og redigere en kurs
 
@@ -57,7 +73,15 @@ På **Kortslutningsdata** velger du trefase, fase–fase, fase–N eller fase–
 
 For DC brukes kildens laveste spenning, største indre motstand og varm sløyfemotstand til å beregne en metallisk topolet feil. Modellen krever like frem- og returledere. En strømbegrenset vekselretter trenger eget strøm–tid-grunnlag. Fil → Åpne beregningseksempel gir tilgang til det syntetiske A/B-nettet.
 
-Under Kontroll → Prosjektets beregningsgrunnlag registrerer du standarder med utgaver, system, spenning, frekvens, jording og relevante grenser. I objektets Prosjekteringsgrunnlag og arv ser du hvilke verdier som er arvet fra prosjektet eller mateveien. En lokal verdi kan føres videre til underliggende kurser eller avgrenses til det valgte objektet. Under Kontrollvalg og referanser velger du kriteriene som skal prøves og oppgir normpunkt. Kontroll → Kontrollvalg for prosjektet styrer hvilke kontrolltyper som er aktive i hele prosjektet.
+### Velg standarder for en anleggsdel
+
+Et nytt prosjekt har **NEK 400:2026 og IEC 60364** som prosjekteringsgrunnlag. Det samme grunnvalget brukes når du åpner en eldre fil som mangler standardvalg. Tidligere valgte standarder, utgaver og egne dokumenterte krav følger prosjektet videre.
+
+1. Velg **Kontroll → Prosjektets beregningsgrunnlag… → Normgrunnlag**. Velg **Offshoreinstallasjon** hvis IEC 61892, IEC 60364 og IEC 60079-14 inngår i prosjektet. Med **Egendefinert** kan du velge andre kombinasjoner og angi utgaver eller delstandarder.
+2. Dobbeltklikk på tavlen der et annet grunnlag skal begynne. Velg **Normgrunnlag → Boligkvarter** og **Dette objektet og nedstrøms kurser**. Tavlen og avgangene får NEK 400:2026. Den innkommende kabelen følger fortsatt grunnlaget på tilførselssiden. I **Offshore-og-boligkvarter.voltverk** kan du se forskjellen på W2 og W3.
+3. Velg **Bare dette objektet** når unntaket gjelder én komponent eller kabel. **Gjenoppta arv** fjerner det lokale standardvalget. Ved motstridende standarder fra flere matinger kan du sette et eksplisitt grunnlag på fellesfordelingen. Et skifte av driftsscenario påvirker beregnede strømmer. En lokalt valgt områdegrense gjelder i alle driftsbilder.
+
+**Prosjekteringsgrunnlag** viser hvilke standarder som er valgt for området. For hver kontroll viser Voltverk hvilket konkret krav som er prøvd. Områdeklassifisering, nasjonale særkrav og øvrige vilkår må vurderes for den aktuelle installasjonen. I **Kontrollvalg for prosjektet** velger du hvilke kontroller som skal kjøres.
 
 En referansegrense og en begrunnet overstyrt tidsgrense vurderes hver for seg. Oppgi total brytetid for riktig vern, feiltype, strøm og driftsscenario. For eksempel kan 0,30 s oppfylle en prosjektgrense på 0,50 s samtidig som en referansegrense på 0,20 s overskrides. Tallene er illustrative.
 
@@ -97,7 +121,57 @@ Hjelp → Faggrunnlag inneholder kildehenvisninger, sammenligning med FEBDOKs br
 
 ## Velg vern i en kurs
 
-Åpne et vern og velg «Velg vern…». Begrens listen etter blant annet fabrikat, poltall og karakteristikk eller utløsere. For hver kandidat vises utkoblingstid, motorstart og dimensjonerende strøm IB. Marker en rad for å lese tallgrunnlaget og hvilke data som mangler. En manglende kurve, startvarighet, feilstrøm eller angitt tidsgrense kan gi uavklart vurdering. En beregning på et dokumentert vern gjelder den konkrete verninnstillingen.
+Dobbeltklikk på vernet i enlinjeskjemaet og åpne **Velg vern…**. Bruk søk eller filtrer på bryterklasse, fabrikat, utløser, karakteristikk, poltall og merkestrøm. Dimensjoneringsgrunnlaget øverst følger den valgte kursen i aktivt driftsscenario. Hver kandidat viser belastning, startforløp, utkobling og bryteevne. Velg en rad for å se grunnlaget for en vurdering som er uavklart.
+
+**Sammenlign og juster…** åpner strøm–tid-diagrammet mens du prøver en kandidat. For et montert vern kan du åpne samme visning direkte fra **Kontroll → Strøm–tid og selektivitet…**. Vernene følger den aktive mateveien på samme spenningsnivå. En åpen bryter, en omformingsgrense eller flere mulige mateveier avgrenser sammenligningen.
+
+Velg vernet du vil justere. I et støttet MicroLogic 5.0-vern kan du endre langtidsinnstillingene Ir og tr, korttidsinnstillingene Isd og tsd, I²t og momentanutløseren Ii. Listene viser trinnene for den monterte utløseren. Diagram og tabell følger endringene umiddelbart. Oppgi faktiske innstillinger fra anlegget eller velg eksplisitt å prøve forslagene. **Bruk innstillinger** tar med endringene fra alle justerte vern. **Avbryt** forkaster utkastet. Hvis du åpnet visningen fra kursdata, fullfører du også kursdialogen med **OK**.
+
+Velg **Avlesningsstrøm** eller klikk i diagrammet. I fanen **Selektivitet** er Δt tidligste oppstrøms tid minus seneste nedstrøms tid ved samme strøm. Positive verdier viser hvor mye tid som skiller båndene ved avlesningen. Null betyr berøring. Ved negativ verdi viser tabellen om båndene overlapper eller om oppstrømsvernet har raskest bånd. Åpne **Grunnlag for vernpar…** for å se hvilke tidsgrenser, kilder og innstillinger som ligger bak. Kurveavsnitt kan mangle når produsenten bare har dokumentert en terskel, én grense eller enkelte strømområder. Fanen **Kurvegrunnlag og last** viser slike vilkår.
+
+Kolonnen **Produsenttabell** gjelder nabovern med dokumentert parkombinasjon. Lokal Ik maks ved det nedstrøms vernet sammenholdes med produsentens grense for aktuell spenning, frekvens og verninnstilling. Et eksempel er Eaton NZMB1-A63 foran FAZ-C16/3 ved 400 V AC. Ir må være 63 A og momentaninnstillingen 630 A. Den registrerte grensen er 1,5 kA. Ved nøyaktig tabellgrense står resultatet uavklart fordi kilden angir strøm under grensen. For strøm over grensen kreves annet dokumentert grunnlag for å bekrefte selektiviteten.
+
+**Ctrl+P → Vernkoordinering og selektivitetsgrenser** tar med nabopar som ligger i rapportutvalget. Velg en felles avlesningsstrøm, eller la hvert par bruke lokal Ik maks. Rapporten viser tider, differanse, innstillinger og kildegrunnlag. Det lokale MCP-verktøyet `protection_pair_readout` leser de samme størrelsene.
+
+### Automatsikringer og effektbrytere i diagrammet
+
+Bruk **Bare valgt** for å lese ett vern, eller **Hele vernkjeden** for å sammenligne vern i serie. Tegnforklaringen viser produkt, belastningsstrøm, strømføringsevne og tilgjengelige kortslutningsstrømmer. Diagonalene for faseleder og PE følger t = (kS/I)² fra 0,1 til 5 s. Strømmen er strømmen i den enkelte lederen. Linjene krever registrert materiale-/temperaturfaktor k, tverrsnitt S og dokumentreferanse på kabelen. PE krever også at kabelens PE-funksjon er angitt. Ved svært korte brytetider trengs vernets gjennomslupne I²t for kontroll av lederens tåleevne.
+
+For automatsikringer med identifisert IEC/EN 60898-1-grunnlag viser fanen **Prøvestrømmer I1–I5** de anvendelige typeprøvene. I₁ og I₂ er konvensjonell ikke-utløsestrøm og konvensjonell utløsestrøm. I₃ har et tidsintervall. I₄ og I₅ gjelder det magnetiske utløseområdet. For C16 er strømverdiene 18,08 A, 23,20 A, 40,80 A, 80 A og 160 A. Les tilstand og tidsvilkår på den enkelte raden. Den tilhørende produsentkurven viser hvordan et konkret produkt oppfører seg over et strømområde.
+
+For **ABB Tmax XT1N TMD** bruker ABB I1 om den termiske innstillingen og I3 om magnetutløseren. Disse betegnelsene tilhører effektbryterens utløser. Ved bruk av den medleverte termiske kurven kreves bekreftet Ir = In og produsentens angitte kaldtilstand. [ABBs karakteristikker, s. 1/24](https://library.e.abb.com/public/3690268915324a179858bc85b3a3e9af/Tmax%20XT_IEC_TECHNICAL%20CHARACTERISTICS_2020_1SDC210099D0205.pdf#page=28)
+
+For **ComPacT NSX630N med MicroLogic 2.3** gjelder de to fysiske innstillingene Ir og Isd. Ii er fast ved 6 930 A og langtidsforsinkelsen er fast ved 16 s for 6 × Ir. Langtidskurven i diagrammet er avlest fra produsentens figur for 630 A. Terskelsonene er markert. Et tidsbånd eller en dokumentert øvre tidsgrense har egen tegning og kilde. Dette gjør det mulig å se forløpet og samtidig lese hvilke tider som har grunnlag for tallfestet sammenligning. [Schneider Electric, figur på s. 243](https://productinfo.se.com/compactnsxuserguide/doca0187-compact-nsx-user-guide/English/DOCA0187EN-04.pdf#page=243)
+
+## Les kabelvernet i strøm–tid-vinduet
+
+I **Automatsikring-C16.voltverk** er motorens belastningsstrøm 10,58 A, vernets merkestrøm 16 A og kabelens korrigerte strømføringsevne 24 A. Iz er strømmen kabelen kan føre kontinuerlig ved den oppgitte forlegningen og temperaturen. Den termiske delen av C16-kurven angir hvor lang tid et vedvarende overstrømsnivå kan ta før utløsning. Kurven kan derfor krysse ved Iz.
+
+Øvingen bruker IEC 60364-4-43:2023, punkt 431.4.2. Første vilkår er IB ≤ In ≤ Iz, med Ir for et justerbart vern der det er relevant. Andre vilkår er I₂ ≤ 1,45 × Iz. Her er I₂ = 23,2 A og grensen 34,8 A. Hvis du endrer Iz til 12 A i en kopi av øvingen, overskrider In kabelens strømføringsevne, og I₂ overskrider grensen på 17,4 A. [Se avvikene ved Iz = 12 A](docs/kabelvern-C16-avvik.png) · [IEC 60364-4-43:2023](https://webstore.iec.ch/en/publication/28432)
+
+Grunnvalget gir den generelle IEC-kontrollen automatisk. For et avvikende, dokumentert I₂-krav kan du angi faktor og kravreferanse i prosjektets beregningsgrunnlag eller på kabelen under **Kursdata → Kabelkontroll → Overbelastningsbeskyttelse**. Utgave og virkeområde for et strengere særkrav må passe til anleggsdelen.
+
+Ved kortslutning sammenlignes vernets dokumenterte største gjennomslupne energi I²t med lederens termiske tåleevne k²S². I øvingen er grensene 327 184 A²s for faselederen og 193 600 A²s for PE. Øvingen oppgir ingen maksimal gjennomsluppet energi for de aktuelle feilene. Disse vurderingene står derfor åpne selv om kravene til overbelastningsbeskyttelse er oppfylt. [Dimensjonering ved kortslutning](https://www.electrical-installation.org/enwiki/Verification_of_the_withstand_capabilities_of_cables_under_short-circuit_conditions)
+
+I **Kursdata** på kabelen oppgir du material- og temperaturgrunnlag for hver leder og egen referanse for vernets øvre totale I²t. **Bekreft I²t-grunnlag** viser installert vern, innstillinger, driftsbilde og aktuelle feilstrømsområder. Bekreft bare når dokumentasjonen dekker hele intervallene ved den angitte spenningen og polkoblingen, med total brytetid opptil 5 s innenfor temperaturgrensene. Eldre prosjekter beholder oppgitte energiverdier. Bekreft gyldigheten før du bruker dem i verifikasjonen. I Siemens-eksemplet gir produsentens energidiagram et grafisk sammenligningsgrunnlag. [Siemens 5SL6, figur for C-karakteristikk på s. 84](https://cache.industry.siemens.com/dl/files/792/45302792/att_1130773/v1/MAN_L1V30914799-01_en_en-US.pdf#page=86)
+
+For en stasjonær DC-feil mellom pluss og minus beregner Voltverk minste strøm ved kursenden fra kilde og dokumentert returleder. Oppgi også prospektiv maksimalstrøm ved kabelstart, referanse til DC-studien og energigrunnlag for vernets DC-polkobling, polaritet og tidskonstant L/R. DC-jordfeil og tidsvarierende feilbidrag fra omformere krever separat vurdering.
+
+## Vurder en kabel eller et vern før du velger
+
+Åpne **Kursdata** på kabelen, legg inn lengden, og trykk **Velg kabel**. Kolonnen **Forhåndsvurdering** sammenholder kandidaten med kursen. Åpne **Vurdering i kursen** for verdiene bak indikasjonen og resultatene av beregningen med denne kabelen. **Vis minste kandidat** markerer det første sammenlignbare tverrsnittet med tilstrekkelig kabelreferanse under forutsetningen om ideell kilde. **Bruk valgt kabel** legger valget i kursutkastet. Kontroller deretter strømføringsevne, spenningsfall, kortslutningsholdfasthet og utkoblingstid med data for hele kursen.
+
+I **Velg vern** kan du kombinere filtrene for fabrikat, poltall og karakteristikk med kandidatens egnethet. Ved valg av topolet ABB S200, velg **ABB**, **Automatsikring** og **2 poler** og les S202-betegnelsen og artikkelnummeret i kandidatens produktdata. Kontroller strømmen ved kursenden for minste utløsestrøm og ved vernets tilkobling for bryteevne. Motorstart og verninnstillinger har egne vurderinger. En manglende kilde eller uavklart faseføring vises i vurderingen mens du fortsatt kan tegne og velge utstyr.
+
+## Kontroller kortslutning ved kursenden
+
+Trykk **F5**, og åpne **Kursender…** ved kontrollresultatene. Følg kabelraden fram til endepunktet. Les feiltype, beskyttende vern, minste kortslutningsstrøm og dokumentert tidsgrense. Hver relevant feiltype har en egen rad. Et resultat for en trefasefeil dekker bare den raden. Krav ved jordfeil ligger under egne kontroller.
+
+For en enfaseavgrening fra en trefasetavle, åpne kabelens **Kursdata** og velg den faktiske fasetilkoblingen. I oppstrømsnettets **Kortslutningsdata** angir du kildestudien for samme lederpar. Ved L–N trenger beregningen også impedansen i nøytrallederen hele veien tilbake til kilden. Ved L–L brukes feilsløyfen gjennom to faseledere. Kontroller spenningsgrunnlag, spenningsfaktor og varm sløyfeimpedans før du leser Ik min. Et enpolet vern alene identifiserer ikke lederparet.
+
+**Kabelreferanse** angir hva den valgte kabelmotstanden gir under de viste forutsetningene når kilden er ideell og forankoblet impedans og reaktans er utelatt. Bruk verdien til å oppdage for eksempel en lang kurs som kan ligge under vernets magnetiske utløseområde. Den fullstendige feilsløyfen kan fremdeles mangle i modellen.
+
+Oppgi tillatt brytetid med dokument, utgave og punkt for den aktuelle kortslutningen. Sammenlign den med øvre dokumenterte **totale brytetid** for vernet ved kursendens feilstrøm. Et verns prøvepunkt kan dokumentere utløsning uten å dokumentere tiden fram til strømmen er brutt. Kontroller også bryteevne ved største feilstrøm og kabelens kortslutningsholdfasthet i de tilhørende kontrollene. «Mangler grunnlag» krever oppfølging før kursen kan ferdigverifiseres.
 
 ## Finn en kurs og kontroller fase og vern
 

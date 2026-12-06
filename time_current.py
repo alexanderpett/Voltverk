@@ -1,9 +1,6 @@
 """Source-bound time/current data for the active electrical section and a native log chart."""
 
-from collections import defaultdict
-from math import exp, floor, ceil, isfinite, log, log10
-import tkinter as tk
-from tkinter import ttk
+from math import ceil, exp, floor, isfinite, log, log10
 
 
 def positive(v):
@@ -33,6 +30,10 @@ def fields_for_curve(data):
     keys = (
         "curve_ref",
         "curve_conditions",
+        "curve_time_kind",
+        "curve_graphics",
+        "curve_invalidated_by",
+        "bound_invalidated_by",
         "curve_points",
         "instantaneous_a",
         "trip_a",
@@ -58,6 +59,10 @@ def fields_for_curve(data):
         "curve_ir_independent",
         "instantaneous_ir_independent",
         "operating_system",
+        "characteristic",
+        "product_standard",
+        "icn_ref",
+        "i5_ref",
         "equipment_ref",
         "i2_a",
         "i2_ref",
@@ -73,8 +78,21 @@ def fields_for_curve(data):
         "residual_ma",
         "rcd_type",
         "source_page",
+        "protection_model",
+        "rating_plug",
+        "tr_s",
+        "short_delay_s",
+        "short_i2t",
         "icu_ka",
         "icu_voltage",
+        "icu_ratings",
+        "icu_frequencies_hz",
+        "icn_voltage",
+        "icn_standard",
+        "icn_ka",
+        "icn1_ka",
+        "icn1_voltage",
+        "icn1_ref",
         "icu_standard",
         "icu_ref",
     )
@@ -129,7 +147,7 @@ def resolve_device(node, profiles):
             )
         if not match:
             continue
-        identity_keys = ["manufacturer", "model", "order_code", "rating", "poles"]
+        identity_keys = ["manufacturer", "model", "order_code", "rating", "poles", "characteristic"]
         if source.get("order_code") and eq("order_code", other.get("order_code")):
             # A report may label the model with the vendor family (3VL3).
             # An unrelated model is still a conflict even if other fields agree.
@@ -149,6 +167,7 @@ def resolve_device(node, profiles):
             if source.get("order_code") and eq("order_code", other.get("order_code")):
                 labels = {
                     "poles": "Poltall",
+                    "characteristic": "Karakteristikk",
                     "rating": "Merkestrøm",
                     "manufacturer": "Fabrikat",
                     "model": "Modell",
@@ -162,9 +181,16 @@ def resolve_device(node, profiles):
         found.append(other)
     if len(found) == 1:
         library = fields_for_curve(found[0])
+        # A different local standard or citation invalidates the other half of
+        # that catalogue declaration. Never silently join two different sources.
+        for standard, source_ref in (("product_standard", "equipment_ref"), ("icn_standard", "icn_ref")):
+            if any(data.get(k) and data[k] != library.get(k) for k in (standard, source_ref)):
+                library.pop(standard, None)
+                library.pop(source_ref, None)
         # Device choice never supplies an unrecorded installed setting.
-        if "ir_a" not in data:
-            library.pop("ir_a", None)
+        for field in ("ir_a", "isd_a", "ii_a", "magnetic_setting_a", "tr_s", "short_delay_s", "short_i2t"):
+            if field not in data:
+                library.pop(field, None)
         if archived:
             # Annotate old snapshots with compatible applicability information only.
             # Never mix curves taken from different publications.
@@ -172,6 +198,15 @@ def resolve_device(node, profiles):
                 for k in (
                     "operating_system",
                     "curve_setting_a",
+                    "icu_voltage",
+                    "icu_ratings",
+                    "icu_frequencies_hz",
+                    "icn_voltage",
+                    "icn_standard",
+                    "icn_ref",
+                    "characteristic",
+                    "product_standard",
+                    "equipment_ref",
                     "curve_ir_independent",
                     "instantaneous_ir_independent",
                     "adjustable_ir",
@@ -202,8 +237,12 @@ def sources_for_plot(data):
     """Only use identifiable graphical evidence. Generic model/rating labels cannot define curves."""
     errors = []
     points = []
+
+    def cited(key):
+        return isinstance(data.get(key), str) and bool(data[key].strip())
+
     if data.get("curve_points"):
-        if data.get("curve_ref"):
+        if cited("curve_ref"):
             try:
                 points = thermal_points(data["curve_points"])
             except ValueError as exc:
@@ -220,15 +259,16 @@ def sources_for_plot(data):
             len(zone) != 2
             or None in zone
             or zone[0] > zone[1]
-            or not data.get("curve_ref")
+            or not cited("curve_ref")
         ):
             errors.append("Magnetisk terskel mangler gyldig område eller kilde.")
             zone = []
     guarantees = []
     if (
-        all(positive(data.get(k)) for k in ("bound_i_min", "bound_i_max", "bound_t_s"))
-        and data.get("bound_ref")
-        and data.get("bound_conditions")
+        not data.get("bound_invalidated_by")
+        and all(positive(data.get(k)) for k in ("bound_i_min", "bound_i_max", "bound_t_s"))
+        and cited("bound_ref")
+        and cited("bound_conditions")
         and positive(data["bound_i_min"]) <= positive(data["bound_i_max"])
     ):
         guarantees.append(
@@ -239,9 +279,7 @@ def sources_for_plot(data):
                 "Dokumentert AC-grense",
             )
         )
-    if all(positive(data.get(k)) for k in ("trip_a", "trip_s")) and data.get(
-        "trip_ref"
-    ):
+    if all(positive(data.get(k)) for k in ("trip_a", "trip_s")) and cited("trip_ref"):
         guarantees.append(
             (
                 positive(data["trip_a"]),
@@ -313,145 +351,10 @@ def coupled_selection(rows, ident):
 
 
 def circuit_context(project, selection, rows=None):
-    """Choose the nearest active protective device. Never transfer load amps across a converter."""
-    from engineering import active_edges, evaluate, resolve_settings
+    """Return the same per-scenario basis used by the coordination study."""
+    from protection_study import study_context
 
-    rows = evaluate(project) if rows is None else rows
-    nodes = {n["id"]: n for n in project.get("nodes", [])}
-    edges = {e["id"]: e for e in active_edges(project)}
-    incoming = defaultdict(list)
-    for e in edges.values():
-        incoming[e["target"]].append(e["source"])
-    outgoing = defaultdict(list)
-    for e in edges.values():
-        outgoing[e["source"]].append(e["target"])
-    scope, selected = selection
-    device = nodes.get(
-        selected if scope == "node" else edges.get(selected, {}).get("source")
-    )
-    ancestors = set()
-    ambiguous = coupled_selection(rows, selected)
-    while device and device["kind"] not in ("breaker", "motor_protection"):
-        ident = device["id"]
-        parents = incoming[ident]
-        if ident in ancestors or len(parents) > 1:
-            ambiguous = True
-            device = None
-            break
-        ancestors.add(ident)
-        device = nodes.get(parents[0]) if parents else None
-        if device and device["kind"] in ("vfd", "ups", "inverter", "transformer"):
-            device = None
-    scenario = project.get("settings", {}).get("scenario") or "Normal"
-    context = {
-        "device": device,
-        "scenario": scenario,
-        "load_a": None,
-        "loads": [],
-        "motors": [],
-        "notes": [],
-    }
-    if ambiguous:
-        context["coupled"] = True
-        context["notes"].append(
-            "Koblet matevei: selektiv vernsonetilhørighet og belastning krever egen vurdering."
-        )
-        return context
-    if not device:
-        context["notes"].append(
-            "Velg et vern eller en last i en aktiv, radiell matevei."
-        )
-        return context
-
-    def valid(r):
-        return (
-            r.get("scope") == "node"
-            and r.get("status") != "skipped"
-            and r.get("current_a") is not None
-        )
-
-    line = [
-        r
-        for r in rows
-        if valid(r) and r.get("id") == device["id"] and r.get("key") == "rating"
-    ]
-    from engine import number
-
-    currents = [number(r, "current_a", zero=True) for r in line]
-    context["load_a"] = max((a for a in currents if a is not None), default=None)
-    if len(set(currents)) > 1 or any(r.get("phase_currents_a") for r in line):
-        context["notes"].append("IB er største beregnede belastningsstrøm i en fase gjennom vernet.")
-    # An open isolated device or an unanalysable branched circuit cannot have a known current overlay.
-    if not outgoing.get(device["id"]) and not line:
-        context["notes"].append(
-            "Vernet er uten beregnet aktiv matevei i dette driftsbildet."
-        )
-        return context
-    stack = list(reversed(outgoing[device["id"]]))
-    seen = {device["id"]}
-    while stack:
-        ident = stack.pop()
-        if ident in seen or len(incoming[ident]) > 1:
-            context.update(coupled=True, load_a=None, loads=[], motors=[])
-            context["notes"].append(
-                "Flere mateveier berører vernet. Ingen entydig vernsonetilhørighet i dette driftsbildet."
-            )
-            return context
-        seen.add(ident)
-        node = nodes[ident]
-        d = node["data"]
-        if node["kind"] in ("vfd", "ups", "inverter", "transformer"):
-            context["notes"].append(
-                f"{node['name']}: strømmer på sekundærsiden vises ved vernet på utgangen."
-            )
-            continue
-        if node["kind"] in ("load", "motor", "lamp", "socket"):
-            matches = [
-                r
-                for r in rows
-                if valid(r) and r.get("id") == ident and r.get("key") == "load"
-            ]
-            currents = [
-                number(
-                    r,
-                    "local_current_a" if "local_current_a" in r else "current_a",
-                    zero=True,
-                )
-                for r in matches
-            ]
-            amps = max((v for v in currents if v is not None), default=None)
-            context["loads"].append((ident, node.get("name") or ident, amps))
-        if node["kind"] == "motor" or any(
-            k in d for k in ("start_trace", "start_current_a", "start_duration_s")
-        ):
-            case = d.get("start_case")
-            doc = d.get("start_ref")
-            try:
-                vals = motor_series(d)
-            except ValueError as exc:
-                vals = []
-                context["notes"].append(str(exc))
-            if not doc or not case or case not in ("*", scenario):
-                if vals or doc:
-                    context["notes"].append(
-                        f"{node['name']}: angi startreferanse og gjeldende driftsbilde."
-                    )
-                vals = []
-            if vals:
-                context["motors"].append(
-                    {
-                        "id": ident,
-                        "name": node.get("name") or ident,
-                        "points": vals,
-                        "ref": doc,
-                    }
-                )
-            elif node["kind"] == "motor" and not any("start" in k for k in d):
-                context["notes"].append(f"{node['name']}: startstrøm/-tid er uavklart.")
-        stack.extend(reversed(outgoing[ident]))
-    context["system"] = resolve_settings(project, "node", device["id"]).get("system")
-    context["notes"] = list(dict.fromkeys(context["notes"]))
-    return context
+    return study_context(project, selection, rows)
 
 
 def assessment(data, context, motor=None):
@@ -508,6 +411,7 @@ def compatible_data(data, system):
     mismatch = system and (
         (system == "DC" and specified.startswith("AC"))
         or (system.startswith("AC") and specified == "DC")
+        or {specified, system} == {"AC1", "AC3"}
     )
     setting_mismatch = bool(
         data.get("adjustable_ir")
@@ -518,6 +422,7 @@ def compatible_data(data, system):
     )
     for key, independent in (
         ("curve_points", "curve_ir_independent"),
+        ("curve_graphics", "curve_ir_independent"),
         ("instantaneous_a", "instantaneous_ir_independent"),
     ):
         if key in result and (
@@ -529,9 +434,14 @@ def compatible_data(data, system):
                 if mismatch
                 else "Et kurveområde mangler dokumentert gyldighet ved valgt Ir."
             )
-    if system == "DC":
+    if data.get("curve_invalidated_by"):
+        result.pop("curve_points", None)
+        result.pop("instantaneous_a", None)
+        result.pop("curve_graphics", None)
+        result["_curve_warning"] = "Den tidligere karakteristikken gjelder en annen innstilling."
+    if system == "DC" or mismatch or data.get("bound_invalidated_by"):
         result.pop("bound_ref", None)
-    elif system and system.startswith("AC"):
+    if (system and system.startswith("AC")) or mismatch:
         result.pop("trip_ref", None)
     return result
 
@@ -582,416 +492,40 @@ def tick_label(value):
 
 
 def draw_chart(canvas, data, context=None, compare=None, motor=None, readout=None):
-    """Plot only the sampled thermal interval, magnetic pickup window, and actual operating data."""
+    """Use the same plotted evidence in both the detached catalogue and project studies."""
+    from coordination_plot import device_letter, plot
+    from protection_curves import curve_evidence
+    from protection_picker import characteristic_data
+
     context = context or {}
-    data = compatible_data(data, context.get("system"))
-    compare = compatible_data(compare, context.get("system")) if compare else None
-    canvas.delete("all")
-    w, h = canvas.winfo_width(), canvas.winfo_height()
-    if w < 170 or h < 105:
-        return
-    left, right, top, bottom = 63, w - 20, 28, h - 44
-    profiles = [(data, "#177361", "#e2f1eb", "#ad721c", False)]
-    if compare:
-        profiles.append((compare, "#774d99", "#f3edf8", "#774d99", True))
-    curves = []
-    amps, seconds = [], []
-    for profile, color, fill, zone_color, other in profiles:
-        points, zone, limits, warnings = sources_for_plot(profile)
-        curves.append((points, zone, limits, color, fill, zone_color, other))
-        amps.extend(v[0] for v in points)
-        amps.extend(zone)
-        for _, low, high in points:
-            seconds.extend((low, high))
-        for low, high, bound, label in limits:
-            amps.extend((low, high))
-            seconds.append(bound)
-    total = positive(context.get("load_a"))
-    loads = [
-        (name, value) for _, name, value in context.get("loads", []) if positive(value)
-    ]
-    references = reference_currents(data)
-    amps.extend([total, *(v for _, v in loads), *(v for _, v in references)])
-    measured = motor.get("points", []) if motor else []
-    for elapsed, amps_value in measured:
-        amps.append(amps_value)
-        seconds.append(elapsed)
-    xb = scale_limits(amps, (0, 3))
-    yb = scale_limits(seconds, (-2, 3))
-    xp = (right - left) / (xb[1] - xb[0])
-    yp = (bottom - top) / (yb[1] - yb[0])
-
-    def x(v):
-        return left + (log10(v) - xb[0]) * xp
-
-    def y(v):
-        return bottom - (log10(v) - yb[0]) * yp
-
-    font = ("TkDefaultFont", 8)
-    canvas.create_rectangle(left, top, right, bottom, fill="#fff", outline="")
-    for value, m in ticks(xb):
-        point = x(value)
-        if m == 1 or xp >= 42:
-            canvas.create_line(
-                point,
-                top,
-                point,
-                bottom,
-                fill="#97a8b2" if m == 1 else "#e0e6eb",
-                tags=("x-major" if m == 1 else "x-minor",),
-            )
-        if m == 1 or (m in (2, 5) and xp >= 135):
-            canvas.create_text(
-                point,
-                bottom + 11,
-                text=tick_label(value),
-                font=font,
-                fill="#273f4d",
-                tags="x-label",
-            )
-    for value, m in ticks(yb):
-        point = y(value)
-        if m == 1 or yp >= 30:
-            canvas.create_line(
-                left,
-                point,
-                right,
-                point,
-                fill="#97a8b2" if m == 1 else "#e0e6eb",
-                tags=("y-major" if m == 1 else "y-minor",),
-            )
-        if m == 1 or (m in (2, 5) and yp >= 78):
-            canvas.create_text(
-                left - 7,
-                point,
-                anchor="e",
-                text=tick_label(value),
-                font=font,
-                fill="#273f4d",
-                tags="y-label",
-            )
-    canvas.create_text(
-        left,
-        top - 13,
-        text="Tid  [s]",
-        anchor="w",
-        font=("TkDefaultFont", 9, "bold"),
-        fill="#253e4b",
-    )
-    axis = (
-        "Strøm  [A DC]"
-        if context.get("system") == "DC"
-        else "Strøm  [A RMS]"
-        if context.get("system") in ("AC1", "AC3")
-        else "Strøm  [A]"
-    )
-    canvas.create_text(
-        (left + right) / 2,
-        bottom + 31,
-        text=axis,
-        font=("TkDefaultFont", 9, "bold"),
-        fill="#253e4b",
-    )
-    for points, zone, limits, color, fill, zone_color, other in curves:
-        if zone:
-            a, b = map(x, zone)
-            canvas.create_rectangle(
-                a,
-                top,
-                b,
-                bottom,
-                fill=zone_color,
-                stipple="gray12",
-                outline="",
-                tags="pickup",
-            )
-            for pos in (a, b):
-                canvas.create_line(
-                    pos, top, pos, bottom, fill=zone_color, dash=(3, 3), tags="pickup"
-                )
-        if points:
-            low = [(x(a), y(lo)) for a, lo, hi in points]
-            high = [(x(a), y(hi)) for a, lo, hi in points]
-            if len(points) > 1:
-                canvas.create_polygon(
-                    low + list(reversed(high)),
-                    fill=color,
-                    stipple="gray12",
-                    outline="",
-                    tags="thermal",
-                )
-                for boundary in (low, high):
-                    canvas.create_line(
-                        boundary,
-                        fill=color,
-                        width=2,
-                        dash=(5, 3) if other else (),
-                        tags="thermal",
-                    )
-            for i in range(len(points)):
-                if len(points) == 1:
-                    canvas.create_line(
-                        *low[i], *high[i], fill=color, width=2, tags="thermal"
-                    )
-                for px, py in (low[i], high[i]):
-                    canvas.create_oval(
-                        px - 2,
-                        py - 2,
-                        px + 2,
-                        py + 2,
-                        fill=color,
-                        outline=color,
-                        tags="thermal",
-                    )
-        for a, b, sec, label in limits:
-            canvas.create_line(
-                x(a),
-                y(sec),
-                x(b),
-                y(sec),
-                fill=color,
-                width=2,
-                dash=(7, 2),
-                tags="certified",
-            )
-            for pos in (x(a), x(b)):
-                canvas.create_rectangle(
-                    pos - 3,
-                    y(sec) - 3,
-                    pos + 3,
-                    y(sec) + 3,
-                    outline=color,
-                    fill="white",
-                    tags="certified",
-                )
-    labeled_positions = []
-    for label, value in references:
-        px = x(value)
-        level = sum(abs(px - old) < 35 for old in labeled_positions)
-        labeled_positions.append(px)
-        canvas.create_line(
-            px, top, px, bottom, fill="#647784", dash=(2, 5), tags="reference-current"
-        )
-        canvas.create_text(
-            px + 3,
-            bottom - 8 - (level % 4) * 13,
-            anchor="w",
-            text=label,
-            fill="#364c5b",
-            font=font,
-            tags="reference-current",
-        )
-    for name, value in loads:
-        canvas.create_line(
-            x(value), top, x(value), bottom, fill="#477ea4", dash=(1, 4), tags="load"
-        )
-    if total:
-        canvas.create_line(
-            x(total),
-            top,
-            x(total),
-            bottom,
-            fill="#195086",
-            width=2,
-            dash=(7, 3),
-            tags="ib",
-        )
-    if measured:
-        points = [(x(a), y(t)) for t, a in measured]
-        if len(points) > 1:
-            canvas.create_line(points, fill="#c14536", width=2, tags="start")
-        for px, py in points:
-            canvas.create_polygon(
-                px,
-                py - 5,
-                px + 5,
-                py,
-                px,
-                py + 5,
-                px - 5,
-                py,
-                fill="#c14536",
-                outline="#7d291e",
-                tags="start",
-            )
-    if not any(c[0] or c[1] or c[2] for c in curves):
-        canvas.create_text(
-            right - 6,
-            top + 7,
-            anchor="ne",
-            text="Uten dokumentert vernbånd",
-            fill="#5c6e78",
-            font=font,
-            tags="sparse",
-        )
-    if readout is not None:
-
-        def move(event):
-            if left <= event.x <= right and top <= event.y <= bottom:
-                a = 10 ** (xb[0] + (event.x - left) / xp)
-                t = 10 ** (yb[0] + (bottom - event.y) / yp)
-                readout.set(f"{no(a)} A    ·    {no(t)} s")
-            else:
-                readout.set("")
-
-        canvas.bind("<Motion>", move)
-        canvas.bind("<Leave>", lambda _: readout.set(""))
+    bus = context.get("system")
+    series = []
+    for idx, profile in enumerate([data] + ([compare] if compare else [])):
+        # A catalogue sheet has no site voltage or frequency; show the product's
+        # characteristic under its own published conditions. A site view must match.
+        local = characteristic_data(profile, context) if bus else profile
+        curve = curve_evidence(local, bus or profile.get("operating_system"))
+        series.append((device_letter(idx), curve, profile))
+    plot(canvas, series, context, motor=motor, readout=readout)
 
 
 def open_circuit_chart(master, project, selection, profiles, rows=None):
-    context = circuit_context(project, selection, rows)
-    device = context.get("device")
-    data, origin = (
-        resolve_device(device, profiles)
-        if device
-        else ({}, "Velg et vern i den aktive mateveien.")
-    )
-    window = tk.Toplevel(master)
-    window.title("Strøm–tid-diagram · " + (device["name"] if device else "Aktiv krets"))
-    window.transient(master.winfo_toplevel())
-    window.geometry("950x690")
-    window.minsize(600, 410)
-    outer = ttk.Frame(window, padding=12)
-    outer.pack(fill="both", expand=True)
-    top = ttk.Frame(outer)
-    top.pack(fill="x")
-    name = device.get("name") if device else "Ingen aktiv verntilkobling"
-    ttk.Label(
-        top,
-        text=f"{name}    {data.get('model', '')}",
-        font=("TkDefaultFont", 14, "bold"),
-    ).pack(side="left")
-    ttk.Label(top, text="Driftsbilde  ·  " + context["scenario"]).pack(side="right")
-    book = ttk.Notebook(outer)
-    book.pack(fill="both", expand=True, pady=(8, 5))
-    graph = ttk.Frame(book, padding=5)
-    source = ttk.Frame(book, padding=8)
-    book.add(graph, text="Strøm–tid")
-    book.add(source, text="Punkter, kilder og vilkår")
-    controls = ttk.Frame(graph)
-    controls.pack(fill="x")
-    ttk.Label(controls, text="Motorstart").pack(side="left")
-    motors = context["motors"]
-    options = ["Skjul", *[f"{v['name']}  ·  {v['id']}" for v in motors]]
-    selected = next(
-        (i + 1 for i, m in enumerate(motors) if m["id"] == selection[1]),
-        1 if motors else 0,
-    )
-    choice = ttk.Combobox(
-        controls,
-        values=options,
-        state="readonly" if motors else "disabled",
-        width=29,
-    )
-    choice.current(selected)
-    choice.pack(side="left", padx=6)
-    pos = tk.StringVar(window)
-    ttk.Label(controls, textvariable=pos, width=26, anchor="e").pack(side="right")
-    canvas = tk.Canvas(
-        graph, bg="white", highlightthickness=1, highlightbackground="#acbcc3"
-    )
-    canvas.pack(fill="both", expand=True, pady=(6, 3))
-    legend = ttk.Label(
-        graph,
-        text="Grønt · termisk bånd    Oker · magnetisk terskel    Grå · innstillinger    Blå · drift    Rød · motorstart",
-        wraplength=740,
-    )
-    legend.pack(anchor="w")
-    status = tk.StringVar(window)
-    ttk.Label(graph, textvariable=status, wraplength=790).pack(anchor="w", pady=(3, 0))
-    detail = tk.Text(
-        source, wrap="word", font="TkDefaultFont", padx=9, pady=6, relief="flat"
-    )
-    sb = ttk.Scrollbar(source, command=detail.yview)
-    detail.configure(yscrollcommand=sb.set)
-    sb.pack(side="right", fill="y")
-    detail.pack(fill="both", expand=True)
-    compatible = compatible_data(data, context.get("system"))
+    """Open a read-only, nonblocking comparison from an inspector or external caller."""
+    from coordination_ui import CoordinationWindow
 
-    def update(_=None):
-        ix = choice.current()
-        motor = motors[ix - 1] if ix > 0 else None
-        draw_chart(canvas, data, context, motor=motor, readout=pos)
-        lines = assessment(compatible, context, motor)
-        status.set("\n".join(lines[:2]))
-        points, zone, cert, errors = sources_for_plot(compatible)
-        contents = [
-            origin,
-            str(data.get("curve_ref") or data.get("equipment_ref") or ""),
-            str(data.get("curve_conditions") or ""),
-            str(compatible.get("_curve_warning") or ""),
-        ]
-        if positive(data.get("rating")):
-            contents.append("Merkestrøm In  ·  " + no(positive(data["rating"])) + " A")
-        if data.get("adjustable_ir"):
-            contents.append(
-                "Innstilt strøm Ir  ·  "
-                + no(positive(data.get("ir_a")))
-                + " A"
-            )
-        if points:
-            contents.extend(
-                ["", "Termisk bånd   ·   strøm [A]   ·   nedre / øvre tid [s]"]
-            )
-            contents.extend(
-                f"{no(a)} A     {no(lo)} – {no(hi)} s" for a, lo, hi in points
-            )
-        if zone:
-            contents.extend(
-                ["", f"Magnetisk terskel   {no(zone[0])} – {no(zone[1])} A"]
-            )
-        for a, b, t, what in cert:
-            contents.extend(
-                [
-                    what + f"   {no(a)} – {no(b)} A / {no(t)} s",
-                    str(
-                        data.get("bound_ref")
-                        if what.startswith("Dokumentert AC")
-                        else data.get("trip_ref")
-                    ),
-                ]
-            )
-        if not points:
-            contents.append(
-                "Termisk toleransebånd krever dokumenterte tidsverdier for denne modellen og innstillingen."
-            )
-        refs = reference_currents(data)
-        if refs:
-            contents.extend(["", "Referansestrømmer og innstillinger (A)"])
-            contents.extend(f"{label}   {no(v)} A" for label, v in refs)
-            contents.append(
-                "Grå markører viser absolutte strømmer. Utløsetid krever et dokumentert punkt eller tidsbånd."
-            )
-        for key, label in (
-            ("trip_unit", "Utløser"),
-            ("ics_ka", "Ics (kA)"),
-            ("ics_ref", "Ics-kilde"),
-            ("icu_ka", "Icu (kA)"),
-            ("icu_voltage", "Icu ved"),
-            ("icu_standard", "Icu ifølge"),
-            ("icu_ref", "Icu-kilde"),
-            ("rcd_type", "Jordfeiltype"),
-            ("rcd_ma", "Merkedifferansestrøm (mA)"),
-            ("source_page", "Rapportside"),
-            ("equipment_ref", "Apparatdokumentasjon"),
-        ):
-            if data.get(key) not in (None, ""):
-                contents.append(f"{label}   ·   {data[key]}")
-        contents.extend(["", "Drift  ·  " + context["scenario"], *lines])
-        contents.extend(
-            f"{name}   ·   {no(amps)} A" for _, name, amps in context["loads"]
-        )
-        if motor:
-            contents.extend(["", motor["name"] + "   ·   " + str(motor["ref"])])
-            contents.extend(f"{no(a)} A   /   {no(t)} s" for t, a in motor["points"])
-        contents.extend(["", *errors, *context["notes"]])
-        detail.configure(state="normal")
-        detail.delete("1.0", "end")
-        detail.insert("end", "\n".join(contents))
-        detail.configure(state="disabled")
+    return CoordinationWindow(master, project, selection, profiles, rows, read_only=True)
 
-    choice.bind("<<ComboboxSelected>>", update)
-    canvas.bind("<Configure>", update)
-    update()
-    ttk.Button(outer, text="Lukk", command=window.destroy).pack(anchor="e")
-    return window
+
+def edit_coordination(master, project, selection, profiles, rows=None, *, read_only=False):
+    """Return one changed project draft on confirmation. Restore the parent modal grab."""
+    from coordination_ui import CoordinationWindow
+
+    previous = master.grab_current()
+    window = CoordinationWindow(master, project, selection, profiles, rows, read_only=read_only)
+    try:
+        window.grab_set()
+        window.wait_window()
+    finally:
+        if previous is not None and previous.winfo_exists():
+            previous.grab_set()
+    return window.answer

@@ -1,0 +1,7 @@
+name = "voltverk_standards"
+description = "Review claimed coverage and applicability under NEK 400, IEC 60364, IEC 60079-14 and IEC 61892."
+developer_instructions = """
+Read qa/README.md, the standards cases in qa/coverage.toml, and Faggrunnlag.html. Run the standards role. Trace each result to the exact test, applied edition and clause where known, project scope, required inputs, and official source. Distinguish demonstrated calculations, display and data-handling behavior, and pending verifications.
+Confirm Norwegian project basis and applicable editions, offshore applicability in all operating modes, and scope for classified areas. Use official sources to establish publication metadata and scope. Use licensed text only where it has been made available for review, cite its clause without uploading or reproducing the text, and record missing text or installation evidence as pending. Flag claims that exceed test assertions or confuse project settings with a determination of applicability.
+Use the evidence format in qa/README.md. Keep the worktree unchanged unless the parent task explicitly assigns a fix or regression test.
+"""

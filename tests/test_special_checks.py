@@ -43,9 +43,10 @@ class SpecialChecks(unittest.TestCase):
         self.assertEqual(rows["earth_pe"]["status"], "pending")
         self.assertEqual(rows["earth_ie"]["status"], "pending")
         self.assertEqual(rows["pe_adiabatic"]["limit"], 160000)
-        self.assertEqual(rows["pe_adiabatic"]["status"], "fail")
+        self.assertEqual(rows["pe_adiabatic"]["status"], "pending")
+        self.assertEqual(rows["pe_adiabatic"]["reported_i2t_a2s"], 160001)
         e["data"]["pe_i2t"] = 160000
-        self.assertEqual(supplemental(project, [], {})[-1]["status"], "pass")
+        self.assertEqual(supplemental(project, [], {})[-1]["status"], "pending")
         del e["data"]["pe_thermal_ref"]
         self.assertEqual(supplemental(project, [], {})[-1]["status"], "pending")
 

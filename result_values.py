@@ -4,6 +4,11 @@
 def quantity(r, field):
     value = r.get(field)
     if value is None:
+        cable = r.get("cable_reference_a")
+        if (r["key"] == "endpoint_protection" and field == "actual"
+                and r["status"] != "skipped" and isinstance(cable, (int, float))):
+            marked = " < I4" if r.get("relation") == "below" else ""
+            return f"Kabelref. {cable:.4g} A{marked}".replace(".", ",")
         return "—"
     if isinstance(value, (int, float)):
         unit = r.get("unit") or {

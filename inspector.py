@@ -12,6 +12,7 @@ from tkinter import ttk
 from cable_table import FIELDS as TABLE_FIELDS
 from cable_table import IMPEDANCE
 from equipment_types import NAMES
+from phase_loads import LINE_PAIRS
 from field_guidance import guided_input, inherited_context, reference_options
 
 
@@ -123,6 +124,8 @@ PHASE = Field(
         ("L2-N", "L2–N"),
         ("L3-N", "L3–N"),
         ("LN", "L–N · fase uavklart"),
+        *((pair, pair.replace("-", "–")) for pair in LINE_PAIRS),
+        ("LL", "L–L · fasepar uavklart"),
     ),
 )
 NEUTRAL = (
@@ -205,7 +208,18 @@ DC_TRIP = (
     Field("trip_a", "Garantert utløsestrøm (A)", positive=True),
     Field("trip_s", "Maks. total brytetid (s)", positive=True),
     Field("trip_ref", "DC-kurve · dokumentreferanse"),
+    Field("dc_trip_max_a", "Øvre strøm for dokumentert brytetid (A)", positive=True),
+    Field("dc_trip_voltage", "DC-spenning for oppgitt brytetid (V)", positive=True),
+    Field("dc_connection_ref", "Dokumentasjon av polkobling, polaritet og L/R"),
 )
+DC_ENERGY_RANGE = (
+    Field("dc_i2t_ik_max_a", "Prospektiv Ik,maks ved kabelstart (+/−, A)", positive=True),
+    Field("dc_i2t_ik_ref", "DC-feilstrømsstudie · kilde til maksimalverdi"),
+)
+DC_RETURN = Field("dc_return_path", "Utførelse av returleder", choices=(
+    ("", "Ikke bekreftet"), ("equal", "Lik lengde, materiale og tverrsnitt som turleder"),
+    ("other", "Annen returvei"),
+))
 TIME = (
     Field("time", "Dokumentert total brytetid (s)", positive=True),
     Field("time_ref", "Brytetid · dokumentreferanse"),
@@ -242,6 +256,18 @@ TIME = (
         ),
     ),
     Field("time_source_ref", "Vedvarende feilstrøm i driftsbildet · referanse"),
+)
+ENDPOINT_TIME = (
+    Field("endpoint_time_limit", "Tillatt brytetid ved kortslutning (s)", positive=True),
+    Field("endpoint_time_ref", "Kravgrunnlag · dokument, utgave og punkt"),
+    Field("endpoint_time_override", "Prosjektets avvikende tidsgrense (s)", positive=True),
+    Field("endpoint_time_reason", "Begrunnelse for avvikende grense"),
+)
+PHASE_WITHSTAND = (
+    Field("adiabatic_k", "Faselederens materialfaktor k (A√s/mm²)", positive=True),
+    Field("let_through_i2t", "Største gjennomslupne I²t (A²s)", positive=True),
+    Field("adiabatic_ref", "Materiale og temperaturgrenser · kilde"),
+    Field("let_through_i2t_ref", "Øvre gjennomsluppet I²t · kilde"),
 )
 BOUND = (
     Field("bound_device_id", "ID for installert vern"),
@@ -380,11 +406,14 @@ PE = (
     Field("pe_area", "PE-lederens tverrsnitt (mm²)", positive=True),
     Field("pe_k", "PE-materialfaktor k", positive=True),
     Field("pe_i2t", "Gjennomsluppet I²t (A²s)", positive=True),
-    Field("pe_thermal_ref", "Grunnlag for termisk vurdering"),
+    Field("pe_thermal_ref", "PE-materiale og temperaturgrenser · kilde"),
+    Field("pe_i2t_ref", "Øvre gjennomsluppet I²t ved jordfeil · kilde"),
 )
 PROTECTION = (
     Field("i2_a", "Vernets konvensjonelle utløsestrøm I₂ (A)", positive=True),
     Field("i2_ref", "I₂ · dokumentreferanse"),
+    Field("i2_setting_a", "Ir for dokumentert I₂ (A)", positive=True),
+    Field("i2_time_s", "Dokumentert konvensjonell prøvetid (s)", positive=True),
 )
 I2_RULES = (
     Field("i2_factor", "Grensefaktor for I₂/Iz", positive=True),
@@ -395,13 +424,13 @@ BASIS = (
     VOLTAGE,
     Field("frequency", "Frekvens (Hz)", positive=True),
     Field("earthing", "Fordelingssystem"),
-    Field("standard", "Standard · utgave og anvendelse"),
     Field("ambient_temp", "Omgivelsestemperatur (°C)"),
     Field("installation", "Forlegningsmåte"),
     *I2_RULES,
     *DROP[:2],
     TIME[2],
     TIME[3],
+    *ENDPOINT_TIME,
 )
 SWITCHED = {"source", "breaker", "motor_protection", "bus_tie", "switch", "contactor"}
 CONVERTS = {"ups", "transformer", "vfd", "inverter"}
@@ -419,6 +448,7 @@ CRITERIA = {
     "protection": "Koordinering av leder og vern",
     "drop": "Spenningsfall",
     "time": "Utkoblingstid",
+    "endpoint_protection": "Kortslutning ved kursenden",
     "fault": "DC-feilstrøm",
     "ac_fault": "Trefaset kortslutning",
 }
@@ -447,7 +477,7 @@ OBJECT_CHECKS.update(
     motor=("load", "ex_te"),
     socket=("load", "extension"),
     lamp=("load",),
-    edge=(*OBJECT_CHECKS["edge"], "i2", "adiabatic", "loop_fault", "pe_adiabatic"),
+    edge=(*OBJECT_CHECKS["edge"], "endpoint_protection", "i2", "adiabatic", "loop_fault", "pe_adiabatic"),
 )
 STATUS = {
     "calculated": ("Beregnet", "#245775"),
@@ -616,7 +646,8 @@ class Inspector(ttk.Frame):
         self._fields = {}
         self._skips = {}
         self._edited = set()
-        self.on_cable_table = self.on_equipment = self.on_upstream = None
+        self.on_coordination = self.on_cable_table = self.on_equipment = self.on_upstream = None
+        self.on_norm_basis = None
         self._tooltips_enabled = True
         self._tip = self._tip_after = None
         self._groups_by_field = {}
@@ -1011,7 +1042,8 @@ class Inspector(ttk.Frame):
         if kind == "edge":
             if data.get("kind", "cable") == "cable":
                 self._cable_selection(data)
-            self._data_group("Kabeldata", CABLE, data.get("kind") != "wire")
+            self._data_group("Kabeldata", (*CABLE, DC_RETURN) if self._effective.get("system") == "DC" else CABLE,
+                             data.get("kind") != "wire")
             self._data_group("AC-kabel · trefaset kortslutning", AC_CABLE)
             self._data_group("Feilsløyfe med to ledere", LOOP)
             drop = self._data_group("Krav til spenningsfall", DROP)
@@ -1032,19 +1064,9 @@ class Inspector(ttk.Frame):
                 cb,
                 "Begrenser både spenningsfallsgrense og kravreferanse til denne forbindelsen. Etterfølgende kurser arver forrige grense i mateveien.",
             )
-            self._data_group("Krav til utkoblingstid", TIME)
-            self._data_group(
-                "Termisk holdfasthet",
-                (
-                    Field("adiabatic_k", "Ledermaterialfaktor k", positive=True),
-                    Field(
-                        "let_through_i2t",
-                        "Største gjennomslupne I²t (A²s)",
-                        positive=True,
-                    ),
-                    Field("adiabatic_ref", "Feil- og temperaturgrunnlag"),
-                ),
-            )
+            self._data_group("Kortslutning ved kursende · tidskrav", ENDPOINT_TIME)
+            self._data_group("Dokumentert brytetid for valgt feiltype", TIME)
+            self._data_group("Termisk holdfasthet · faseleder", (*PHASE_WITHSTAND, *DC_ENERGY_RANGE) if self._effective.get("system") == "DC" else PHASE_WITHSTAND)
             self._data_group("Termisk holdfasthet · PE", PE)
         if kind == "junction_box":
             self._data_group(
@@ -1090,6 +1112,12 @@ class Inspector(ttk.Frame):
     def _basis_group(self, project):
         frame = self._group("Prosjekteringsgrunnlag og arv")
         data = self.obj["data"]
+        val = self._effective.get("standard")
+        if isinstance(val, list):
+            val = "; ".join(val)
+        ttk.Label(frame, text=f"Valgte standarder · {val or 'Uavklart'}", wraplength=215).pack(anchor="w")
+        if self.on_norm_basis:
+            ttk.Button(frame, text="Åpne normgrunnlag…", command=self.on_norm_basis).pack(anchor="w", pady=3)
         self._inherit = tk.BooleanVar(self, value=data.get("inherit_settings", True))
         ttk.Checkbutton(
             frame,
@@ -1143,6 +1171,8 @@ class Inspector(ttk.Frame):
         self._mark()
 
     def curve(self):
+        if self.on_coordination:
+            return self.on_coordination()
         from equipment_library import Library, supplied_profiles
         from time_current import open_circuit_chart
         import sqlite3

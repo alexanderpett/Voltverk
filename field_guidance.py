@@ -5,12 +5,20 @@ from math import hypot, isfinite, sqrt
 import tkinter as tk
 from tkinter import ttk
 
+from overload import IEC_OVERLOAD_RULE
+
 
 @dataclass(frozen=True)
 class Advice:
     prompt: str
     help: str
     suggestions: tuple[str, ...] = ()
+
+
+def fill_iec_overload(variables):
+    """Apply the explicitly selected general overload criterion to the current draft."""
+    variables["i2_factor"].set("1,45")
+    variables["i2_rule_ref"].set(IEC_OVERLOAD_RULE)
 
 
 def _group(keys, prompt, help_, suggestions=()):
@@ -20,7 +28,7 @@ def _group(keys, prompt, help_, suggestions=()):
 # Listed values are editable choices, never default values for a calculation.
 SECTIONS = ("1,5", "2,5", "4", "6", "10", "16", "25", "35", "50", "70", "95", "120", "150", "185", "240")
 VOLTAGES = ("24", "48", "110", "230", "400", "440", "480", "690")
-STANDARD_SUGGESTIONS = ("NEK 400:2026", "NEK 400:2022", "IEC 61892", "IEC 60364", "IEC 60079")
+STANDARD_SUGGESTIONS = ("NEK 400:2026", "NEK 400:2022", "IEC 61892", "IEC 60364", "IEC 60079-14")
 GUIDANCE = {}
 for rows in (
     _group("_name name", "Navn i tegningen", "Skriv et gjenkjennelig navn, for eksempel «Nødlys i verksted»."),
@@ -68,6 +76,10 @@ for rows in (
     _group("pf input_pf ext_pf feedthrough_pf generator_pf", "cos φ fra lastdata", "Bruk dokumentert effektfaktor for last og driftspunkt. Skriv et desimaltall over 0 til og med 1."),
     _group("efficiency", "η fra virkningsgradskurven", "Oppgi virkningsgraden ved aktuell last som andel. For eksempel registreres 96 % som 0,96."),
     _group("design_demand_factor", "Fra dokumentert lastliste", "Angi samtidighetsfaktoren fra lastlisten som andel over 0 til og med 1."),
+    _group("i2_factor", "Velg krav eller angi faktor", "Grensen i ampere er faktoren multiplisert med kabelens korrigerte Iz. Velg IEC-knappen for det generelle kravet, eller angi prosjektets verdi og kravreferanse."),
+    _group("i2_rule_ref", "Dokument, utgave og punkt", "Angi kravet til forholdet mellom vernets konvensjonelle utløsestrøm og kabelens strømføringsevne i denne kursen."),
+    _group("i2_setting_a", "Fra utløserens datablad", "Angi Ir som den dokumenterte I₂-verdien gjelder ved. Kontrollen bruker den aktuelle innstillingen."),
+    _group("i2_time_s", "Fra produsentens prøvedata", "Konvensjonell prøvetid for oppgitt I₂ i sekunder. Se prøvetiden i verndokumentasjonen."),
     _group("rating ir_a i2_a", "Fra verndata", "Bruk vernets merkedata eller faktiske utløserinnstilling. «Velg vern…» henter apparatdata fra produktbiblioteket."),
     _group("iz neutral_iz", "Fra korrigert kabelgrunnlag", "Bruk strømføringsevnen etter korreksjon for den aktuelle lederens forlegning, omgivelsestemperatur og gruppering."),
     _group("rho neutral_rho ext_rho dc_rho_max", "Fra kabelens lederdata", "Oppgi resistivitet for angitt materiale og temperatur i Ω·mm²/m. Kabelvelgeren kan hente dokumenterte lederdata."),
@@ -77,7 +89,16 @@ for rows in (
     _group("ac_cmin ac_cmax", "c fra feilberegningen", "Bruk spenningsfaktoren som hører til dette tilfellet i kortslutningsberegningen."),
     _group("dc_umin dc_rmax", "Fra DC-kildens data", "Bruk dokumentert minimumsspenning eller maksimal indre resistans fra DC-kildens modell for feiltilfellet."),
     _group("ac_breaking_ka", "Fra vernets datablad", "Bruk dokumentert bryteevne i kA for apparatets aktuelle spenning, strømtype og driftsbetingelser."),
-    _group("drop_limit time_limit ext_drop_limit ext_fault_time_limit i2_factor", "Fra prosjektets kravgrunnlag", "Oppgi grensen som gjelder denne kursen, fra angitt standardpunkt eller prosjektkrav. Registrer tilhørende kravreferanse."),
+    _group("dc_trip_max_a", "Øvre grense i DC-verndokumentet", "Bruk bare et sammenhengende område med samme dokumenterte maksimale brytetid. La feltet stå tomt når dokumentasjonen kun viser ett prøvepunkt."),
+    _group("dc_trip_voltage", "Spenningsgrunnlag for DC-vernet", "Oppgi DC-kretsspenningen produsenten eller en dokumentert prøve bruker for punktet med garantert total brytetid."),
+    _group("dc_connection_ref", "Kilde for DC-polkobling", "Oppgi dokument og side som bekrefter serieforbundne poler, bryteretning, polaritet og tillatt L/R for denne koblingen."),
+    _group("dc_return_path", "Velg dokumentert retur", "Bekreft lik leder bare når materiale, tverrsnitt og lengde stemmer for tur og retur."),
+    _group("endpoint_time_limit", "Fra kravgrunnlaget for kortslutning", "Oppgi største tillatte brytetid for feil mellom strømførende ledere ved kabelenden, i sekunder. Kontroller at kravet gjelder aktuelt spenningssystem og driftsbilde."),
+    _group("endpoint_time_ref", "Dokument, utgave og punkt", "Oppgi prosjektkrav eller standardpunkt som fastsetter tidsgrensen ved kortslutning. En jordfeilgrense er et eget krav."),
+    _group("endpoint_time_override", "Valgfritt prosjektkrav", "Oppgi avvikende tidsgrense i sekunder sammen med en dokumentert begrunnelse."),
+    _group("endpoint_time_reason", "Begrunnelse og dokument", "Beskriv hva som begrunner prosjektets avvikende kortslutningsgrense."),
+    _group("adiabatic_k", "Fra kabelens temperaturgrunnlag", "Oppgi k i A√s/mm² for ledermaterialet, isolasjonen og start- og sluttemperaturene som gjelder ved feilen."),
+    _group("drop_limit time_limit ext_drop_limit ext_fault_time_limit", "Fra prosjektets kravgrunnlag", "Oppgi grensen som gjelder denne kursen, fra angitt standardpunkt eller prosjektkrav. Registrer tilhørende kravreferanse."),
     _group("time_override drop_override", "Prosjektets lokale grense", "Angi avvikende prosjektgrense for denne kursen og fyll inn begrunnelsen. Sammenlign også med referansekravet."),
     _group("time_reason drop_reason", "Begrunnelse og referanse", "Oppgi årsak, kravstiller og dokumentreferanse for den lokale grensen."),
     _group("time bound_t_s trip_s ext_fault_trip_s ex_trip_s", "Total brytetid fra vernkurve", "Bruk dokumentert øvre totale brytetid ved aktuell feilstrøm, driftsinnstilling og feiltype."),
@@ -90,7 +111,9 @@ for rows in (
     _group("ex_trip_ia_in", "Fra vernvurderingen", "Oppgi IA/In som ble brukt til å bestemme brytetiden til motorvernet."),
     _group("ext_current", "Fra forventet belastning", "Oppgi dimensjonerende strøm gjennom skjøteledningen for lasten som skal tilkobles."),
     _group("adiabatic_k pe_k", "Fra leder- og isolasjonsdata", "Bruk k-verdien for ledermateriale, isolasjon og de aktuelle start- og sluttemperaturene."),
-    _group("let_through_i2t pe_i2t", "Fra vernets I²t-kurve", "Hent største gjennomslupne energi i A²s ved dimensjonerende feilstrøm og spenning fra produsentens kurve."),
+    _group("let_through_i2t pe_i2t", "Fra vernets I²t-kurve", "Oppgi dokumentert øvre total gjennomsluppet energi for installert vern, innstilling og hele feilstrømområdet ved aktuell spenning."),
+    _group("dc_i2t_ik_max_a dc_i2t_ik_ref", "Fra DC-feilstrømsstudien", "Bruk prospektiv maksimal pol–pol-strøm ved starten av kabelen, med aktuell driftstilstand, spenning og kildeimpedans."),
+    _group("let_through_i2t_ref pe_i2t_ref", "Fra energi- eller prøvedokumentasjonen", "Oppgi dokument, revisjon og tabell eller figur som gir øvre total I²t for dette vernet. Bekreft gyldighetsområdet i Kursdata."),
     _group("earth_roles", "Velg eller skriv funksjoner", "Oppgi dokumenterte jordingsfunksjoner. Flere kan skilles med komma i samsvar med anleggets jordingsfilosofi.", ("PE", "IE", "IS", "FE", "PE, IE", "PE, IS")),
     _group("mesh_op_r mesh_op_x mesh_op_e mesh_op_angle", "Fra stasjonær kildemodell", "Hent verdien fra dokumentert stasjonær modell ved tomgang. Spenning og fasevinkel må ha felles referanse for samkjørte kilder."),
     _group("rated_kva generator_kw generator_xdpp", "Fra maskinens merkedata", "Bruk ytelsen eller reaktansen på produsentens merkegrunnlag for det aktuelle utstyret."),
@@ -195,7 +218,7 @@ def advice_for(key, *, label="", choices=None, numeric=False, kind="", data=None
         raw = eff[key]
         value = format_value(raw)
         shown = {"AC3": "AC · trefase", "AC1": "AC · enfase", "DC": "DC · likestrøm"}.get(value, value) if key == "system" else value
-        unit = {"voltage": " V", "frequency": " Hz", "ambient_temp": " °C", "drop_limit": " %", "time_limit": " s"}.get(key, "")
+        unit = {"voltage": " V", "frequency": " Hz", "ambient_temp": " °C", "drop_limit": " %", "time_limit": " s", "endpoint_time_limit": " s"}.get(key, "")
         short = f"Arvet · {shown}{unit}"
         detail = f"Arvet fra {origin} · {shown}{unit}. {detail}"
         if not choices:
@@ -254,12 +277,16 @@ def inherited_context(effective, project, own_id):
 
 def reference_options(key, project, obj, current):
     """Store stable object IDs while presenting names and tags to the operator."""
-    if key in ("ex_protection_id", "ext_fault_protection_id", "time_device_id", "bound_device_id"):
+    if key in ("ex_protection_id", "ext_fault_protection_id", "time_device_id", "bound_device_id", "shock_ads_device_id"):
         nodes = [n for n in project.get("nodes", ()) if n["kind"] in ("breaker", "motor_protection")]
         if key == "bound_device_id":
             nodes = [n for n in nodes if n["id"] == obj["id"]]
         options = [(n["id"], f"{n['data'].get('tag') or n['name'] or n['id']} · {n['id']}") for n in nodes]
-    elif key in ("time_case", "start_case"):
+    elif key == "shock_ads_source_id":
+        kinds = {"source", "board", "transformer", "ups", "vfd", "inverter"}
+        options = [(n["id"], f"{n['data'].get('tag') or n['name'] or n['id']} · {n['id']}")
+                   for n in project.get("nodes", ()) if n["kind"] in kinds]
+    elif key in ("time_case", "start_case", "shock_ads_case"):
         cases = project.get("settings", {}).get("scenarios", {})
         options = [(name, name) for name in dict.fromkeys(("Normal", *cases))]
         if key == "start_case":

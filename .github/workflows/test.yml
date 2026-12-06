@@ -1,10 +1,12 @@
 name: Voltverk
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   tests:
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -18,3 +20,15 @@ jobs:
         run: xvfb-run -a python -m unittest discover -s tests
       - if: runner.os == 'Windows'
         run: python -m unittest discover -s tests
+      - name: Run QA matrix on Linux
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: xvfb-run -a python qa/run.py
+      - name: Run QA matrix on Windows
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: python qa/run.py
+      - name: Upload QA report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: voltverk-qa-${{ runner.os }}
+          path: qa/results/
