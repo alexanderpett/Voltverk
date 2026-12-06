@@ -1,8 +1,10 @@
 """Installation workflows through the desktop menus, drawing, editors and pickers."""
 
+from copy import deepcopy
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 import tkinter as tk
 from tkinter import ttk
 import unittest
@@ -12,7 +14,9 @@ from circuit_editor import CircuitEditor
 from engineering import resolve_settings
 from main import App
 from manufacturer_curves import abb_s202_profiles
-from project import new_project, save_project
+from project import example_project, new_project, save_project
+from project_sessions import ProjectSession
+from report_print import pdf_report
 
 
 def widgets(parent, kind):
@@ -286,3 +290,48 @@ class DesktopInstallationWorkflows(unittest.TestCase):
         self.assertTrue(pending)
         self.assertTrue(all(r["time_status"] == "pending" for r in pending))
         self.pick_protection("Q20", 20, breaking_status="Sjekk vilkår", installed=True)
+
+    def test_reader_report_uses_same_revision_for_scope_and_results(self):
+        project = example_project()
+        path = self.files / "Tavle.voltverk"
+        save_project(project, path)
+        writer = ProjectSession.open(path, author="Testskriver")
+        self.addCleanup(writer.close)
+        self.addCleanup(self.app.end_session)
+        with patch("main.filedialog.askopenfilename", return_value=str(path)):
+            self.menu("Fil", "Åpne prosjekt…")
+        self.assertTrue(self.app.is_reader())
+
+        updated = deepcopy(project)
+        updated["name"] = "Oppdatert tavle"
+        updated["edges"].append(dict(id="W1", source="Q1", target="M1", data={"kind": "cable", "length": 20}))
+        report = self.files / "Kontroll.pdf"
+
+        def choose_after_writer_save(**_):
+            writer.save(updated)
+            settled = tk.BooleanVar(self.root)
+            deadline = monotonic() + 5
+
+            def wait_for_refresh():
+                if self.app.project == updated or monotonic() >= deadline:
+                    settled.set(True)
+                else:
+                    self.root.after(25, wait_for_refresh)
+
+            self.root.after(0, wait_for_refresh)
+            self.root.wait_variable(settled)
+            return str(report)
+
+        def export(window):
+            self.button(window, "Lagre PDF…").invoke()
+
+        with patch("report_print.filedialog.asksaveasfilename", side_effect=choose_after_writer_save), \
+                patch("report_print.pdf_report", wraps=pdf_report) as render:
+            self.modal(lambda: self.menu("Fil", "Rapport og utskrift…"), "Rapport og utskrift", export)
+        self.assertEqual(self.app.project, updated)
+        render.assert_called_once()
+        _, snapshot, rows, items, *_ = render.call_args.args
+        self.assertEqual(snapshot, updated)
+        self.assertTrue(any(row["id"] == "W1" for row in rows))
+        self.assertIn(("edge", "W1"), items)
+        self.assertTrue(report.read_bytes().startswith(b"%PDF"))

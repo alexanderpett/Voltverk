@@ -3,6 +3,7 @@ from collections import defaultdict
 import tkinter as tk
 from tkinter import ttk
 
+from engineering import state_of
 from engine import fmt, number
 from equipment_types import LOAD_TYPES
 from native_layout import place_dialog
@@ -12,7 +13,7 @@ LOADS = (*LOAD_TYPES, 'motor')
 
 
 def spare_feeders(project, load_id):
-    """An open device with a drawn outgoing circuit is still occupied."""
+    """Find undrawn outgoing circuits without a recorded existing load."""
     nodes = {obj['id']: obj for obj in project['nodes']}
     incoming, children = defaultdict(list), defaultdict(list)
     for edge in project['edges']:
@@ -33,6 +34,9 @@ def spare_feeders(project, load_id):
     for obj in nodes.values():
         uid = obj['id']
         if obj['kind'] != 'breaker' or children[uid] or uid in downstream:
+            continue
+        data = obj['data']
+        if data.get('existing_a') not in (None, '') and number(data, 'existing_a', zero=True) != 0:
             continue
         current = uid
         seen = set()
@@ -82,13 +86,13 @@ def choose_spare(app):
     ttk.Entry(search, textvariable=query).pack(side='left', fill='x', expand=True)
     listing = ttk.Frame(frame)
     listing.pack(fill='both', expand=True)
-    cols = ('Tavle', 'Vern', 'Karakteristikk', 'In [A]', 'Poler')
+    cols = ('Tavle', 'Vern', 'Karakteristikk', 'In [A]', 'Poler', 'Stilling')
     view = ttk.Treeview(listing, show='headings', selectmode='browse', columns=cols, height=6)
     scrollbar = ttk.Scrollbar(listing, orient='vertical', command=view.yview)
     view.configure(yscrollcommand=scrollbar.set)
     scrollbar.pack(side='right', fill='y')
     view.pack(fill='both', expand=True)
-    for col, width in zip(cols, (155, 170, 100, 55, 50)):
+    for col, width in zip(cols, (150, 160, 95, 55, 50, 75)):
         view.heading(col, text=col)
         view.column(col, width=width, minwidth=40)
     def populate(*_):
@@ -100,8 +104,10 @@ def choose_spare(app):
             rating = number(data, 'rating')
             amps = fmt(rating) if rating else '—'
             curve = data.get('characteristic') or '—'
+            state = state_of(app.project, device)
+            position = 'Åpen' if state == 'open' else 'Lukket' if state == 'closed' else 'Ukjent'
             values = (board['data'].get('tag') or board['name'], data.get('tag') or device['name'],
-                      curve, amps, data.get('poles') or '—')
+                      curve, amps, data.get('poles') or '—', position)
             terms = ' '.join(map(str, (*values, board['name'], device['name'], f'{curve}{amps}'))).casefold()
             if all(word in terms for word in words):
                 view.insert('', 'end', iid=device['id'], values=values)
@@ -120,7 +126,7 @@ def choose_spare(app):
     ttk.Label(fields, text='Kabellengde [m] (valgfritt)').pack(side='left')
     length = ttk.Entry(fields, width=10)
     length.pack(side='left', padx=8)
-    note = tk.StringVar(value='' if choices else 'Ingen ledige avganger. Tegn et vern med intern forbindelse fra tavlen.')
+    note = tk.StringVar(value='' if choices else 'Ingen ledige avganger. Se etter vern med intern forbindelse fra tavlen og uten registrert belastning eller utgående forbindelse.')
     ttk.Label(frame, textvariable=note, wraplength=435).pack(anchor='w')
     footer = ttk.Frame(frame)
     footer.pack(fill='x', pady=(6, 0))
@@ -137,7 +143,7 @@ def choose_spare(app):
             length.focus_set()
             return
         if selected[0] not in {device['id'] for _, device in spare_feeders(app.project, load_id)}:
-            note.set('Avgangen eller lasten har fått en forbindelse. Åpne listen på nytt.')
+            note.set('Avgangen er ikke lenger tilgjengelig for denne lasten. Åpne listen på nytt.')
             return
         edge = app.connect(selected[0], load_id, length_m=distance)
         if edge:

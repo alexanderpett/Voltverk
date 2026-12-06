@@ -802,20 +802,20 @@ def report_dialog(app):
     region = []
     info = tk.StringVar()
     last_mode = "all"
-    from engineering import active_edges
+    from engineering import active_edges, evaluate
 
-    def chosen():
+    def chosen(project):
         return scope_items(
-            app.project,
+            project,
             mode.get(),
             region if mode.get() == "rect" else saved_selection,
-            active_edges(app.project),
+            active_edges(project),
         )
 
     def refresh():
         nonlocal last_mode
         last_mode = mode.get()
-        selected = chosen()
+        selected = chosen(app.project)
         info.set(
             f"{sum(k == 'node' for k, _ in selected)} komponenter og {sum(k == 'edge' for k, _ in selected)} forbindelser"
         )
@@ -870,7 +870,8 @@ def report_dialog(app):
     toggle_probe()
 
     def create(preview=False):
-        items = chosen()
+        project = app.project
+        items = chosen(project)
         sections = {k for k, v in options.items() if v.get()}
         if not items or not sections:
             messagebox.showinfo(
@@ -895,6 +896,13 @@ def report_dialog(app):
             if not f:
                 return
             path = Path(f)
+            # The reader can receive a new project while the file picker is open.
+            if app.project is not project:
+                project = app.project
+                items = chosen(project)
+                if not items:
+                    messagebox.showinfo("Rapport", "Rapportutvalget er tomt i siste lagrede utgave.", parent=win)
+                    return
         try:
             title = {
                 "all": "Hele anlegget",
@@ -905,7 +913,7 @@ def report_dialog(app):
             fd, temp = tempfile.mkstemp(dir=path.parent, suffix=".pdf")
             os.close(fd)
             try:
-                pdf_report(temp, app.project, app.calculate(), items, sections, title, probe_a=current)
+                pdf_report(temp, project, evaluate(project), items, sections, title, probe_a=current)
                 os.replace(temp, path)
             finally:
                 Path(temp).unlink(missing_ok=True)

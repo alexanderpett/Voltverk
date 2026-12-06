@@ -30,6 +30,27 @@ def descendants(widget):
 
 
 class SpareOutgoingCircuit(unittest.TestCase):
+    def open_picker(self, model):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        env = patch.dict(os.environ, LOCALAPPDATA=folder.name, XDG_DATA_HOME=folder.name)
+        env.start()
+        self.addCleanup(env.stop)
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(str(error))
+        self.addCleanup(root.destroy)
+        app = App(root)
+        app.switch(model)
+        root.update()
+        app.editor_select(('node', 'M1'))
+        app.connect_spare()
+        root.update()
+        win = next(w for w in root.winfo_children() if isinstance(w, tk.Toplevel))
+        tree = next(w for w in descendants(win) if isinstance(w, ttk.Treeview))
+        return app, win, tree
+
     def test_new_supply_and_board_are_optional_without_fictitious_source_data(self):
         from project import new_project, start_supply, validate_project
         for layout, kinds in (("generator", ["source", "board"]), ("network", ["source", "board"]),
@@ -57,6 +78,33 @@ class SpareOutgoingCircuit(unittest.TestCase):
         model['edges'].append(dict(id='loop',source='M1',target='T1',data={'kind':'cable'}))
         self.assertEqual(ids(), [])
 
+    def test_recorded_load_makes_undrawn_outgoing_circuit_unavailable(self):
+        model = existing_board()
+        breaker = next(n for n in model['nodes'] if n['id'] == 'Q1')
+        breaker['data']['existing_a'] = 12
+        for uid, current in (('Q3', '0,0'), ('Q4', 'ukjent')):
+            copy = deepcopy(breaker)
+            copy.update(id=uid, name=uid)
+            copy['data']['existing_a'] = current
+            model['nodes'].append(copy)
+            model['edges'].append(dict(id=f'F{uid}', source='T1', target=uid, data={'kind': 'wire'}))
+        app, win, tree = self.open_picker(model)
+        self.assertEqual(tree.get_children(), ('Q2', 'Q3'))
+        join = next(w for w in descendants(win) if isinstance(w, ttk.Button) and w['text'] == 'Koble til')
+        # The recorded existing demand may also be added after the list opens.
+        app.item(('node', 'Q2'))['data']['existing_a'] = 4
+        join.invoke()
+        self.assertTrue(win.winfo_exists())
+        self.assertFalse(any(e['target'] == 'M1' for e in app.project['edges']))
+
+    def test_picker_shows_switch_position_in_active_scenario(self):
+        model = existing_board()
+        model['settings'].update(scenario='Vedlikehold', scenarios={'Vedlikehold': {'Q1': 'open', 'Q2': 'closed'}})
+        _, _, tree = self.open_picker(model)
+        self.assertIn('Stilling', tree['columns'])
+        self.assertEqual(tree.set('Q1', 'Stilling'), 'Åpen')
+        self.assertEqual(tree.set('Q2', 'Stilling'), 'Lukket')
+
     def test_choose_existing_c20_with_length_and_undo(self):
         with TemporaryDirectory() as tmp, patch.dict(os.environ, LOCALAPPDATA=tmp):
             try:
@@ -73,7 +121,7 @@ class SpareOutgoingCircuit(unittest.TestCase):
             win = next(w for w in root.winfo_children() if isinstance(w, tk.Toplevel))
             widgets = list(descendants(win))
             tree = next(w for w in widgets if isinstance(w, ttk.Treeview))
-            self.assertEqual(tree.item('Q2', 'values')[-2:], ('20', '2'))
+            self.assertEqual(tree.item('Q2', 'values')[3:5], ('20', '2'))
             search, entry = [w for w in widgets if isinstance(w, ttk.Entry)]
             search.insert(0, 'C20')
             self.assertEqual(tree.get_children(), ('Q2',))
