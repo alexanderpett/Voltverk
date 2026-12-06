@@ -65,9 +65,9 @@ class Scenario:
 
 
 class Sweep:
-    def __init__(self):
+    def __init__(self, suites=SUITES):
         self.checks = Counter()
-        self.suites = {suite: Counter(scenarios=0, passed=0, failed=0) for suite in SUITES}
+        self.suites = {suite: Counter(scenarios=0, passed=0, failed=0) for suite in suites}
         self.failures = []
 
     def run(self, suite, scenario_id, inputs, project, verify):
@@ -392,6 +392,17 @@ def json_safe(value):
     return value
 
 
+def write_report(sweep, output):
+    report = sweep.report()
+    serialized = json.dumps(json_safe(report), indent=2, ensure_ascii=True, allow_nan=False) + "\n"
+    if output:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(serialized, encoding="utf-8")
+    else:
+        sys.stdout.write(serialized)
+    return int(bool(report["failures"]))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Write the JSON report to this path (default: stdout).")
@@ -401,14 +412,7 @@ def main(argv=None):
     sweep = Sweep()
     radial_trials(sweep, profiles["2CDS252001R0164"])
     pickup_trials(sweep, profiles["C100N350FM"])
-    report = sweep.report()
-    serialized = json.dumps(json_safe(report), indent=2, ensure_ascii=True, allow_nan=False) + "\n"
-    if args.output:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(serialized, encoding="utf-8")
-    else:
-        sys.stdout.write(serialized)
-    return int(bool(report["failures"]))
+    return write_report(sweep, args.output)
 
 
 if __name__ == "__main__":
