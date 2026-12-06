@@ -4,7 +4,7 @@
 
 ## Kjør testene
 
-Bruk Python 3.11 eller nyere, Tk og ReportLab. Kjør fra rotmappen. På Linux uten aktiv skjerm, bruk Xvfb med `xauth`. På Windows eller Linux med aktiv skjerm kan du kjøre Python-kommandoen direkte.
+Bruk Python 3.11 eller nyere, Tk og ReportLab. Kjør fra rotmappen. På Linux uten aktiv skjerm, bruk Xvfb med `xauth`. På Windows eller Linux med aktiv skjerm kan du kjøre Python-kommandoen direkte. Alle tre rollene omfatter testmetoder med Tk og trenger aktiv skjerm eller Xvfb.
 
 ```sh
 python -m pip install 'reportlab>=4,<5'
@@ -20,15 +20,17 @@ python qa/run.py --case NORM-OVERLOAD --output qa/results/overload
 
 GitHub Actions kjører både den ordinære testpakken og dekningsmatrisen på Windows og Linux ved push, pull request og manuell kjøring av arbeidsflyten **Voltverk**. Begge plattformer får egen oppsummering og egen `voltverk-qa-*`-artefakt. Testkjøringen bruker lokale testdata og krever ingen modelltjeneste eller API-nøkkel.
 
-## Tre roller for gjennomgang på forespørsel
+## Agentroller for gjennomgang på forespørsel
+
+[Arbeidskø og funnlogg](kampanje.md) beskriver kartlegging, tegning, stresstesting, normvurdering, retting og uavhengig kontroll.
 
 Åpne prosjektets rotmappe i Codex og be eksplisitt om å delegere. Velg den rollen endringen gjelder, eller be om alle tre for en gjennomgang før utgivelse. Tegne- og stressrollen bruker `gpt-6.2-sol` med middels resonneringsnivå. Normrollen arver modellen fra økten. Modellvalg kan tilpasses i en lokal kopi av konfigurasjonen. Rollene kan også utføres manuelt ved å følge instruksjonene i TOML-filene. [Prosjektlokale rolledefinisjoner](../.codex/agents) · [OpenAI om prosjektlokale underagenter](https://learn.chatgpt.com/docs/agent-configuration/subagents)
 
 | Agent | Rolle | Lokal kommando |
 | --- | --- | --- |
 | `voltverk_drawing` | Gjennomfør design og oppdatering fra tegningen, og kontroller lagret prosjekt og rapport. | `xvfb-run -a python qa/run.py --role drawing` |
-| `voltverk_stress` | Prøv ufullstendig, motstridende og feilplassert underlag. Let særlig etter positive resultater på feil grunnlag. | `python qa/run.py --role stress` |
-| `voltverk_standards` | Kontroller hvilket normpunkt og prosjektgrunnlag hvert testresultat faktisk dekker. | `python qa/run.py --role standards` |
+| `voltverk_stress` | Prøv ufullstendig, motstridende og feilplassert underlag. Let særlig etter positive resultater på feil grunnlag. | `xvfb-run -a python qa/run.py --role stress` |
+| `voltverk_standards` | Kontroller hvilket normpunkt og prosjektgrunnlag hvert testresultat faktisk dekker. | `xvfb-run -a python qa/run.py --role standards` |
 
 Forslag til oppgave i Codex ved utgivelse:
 

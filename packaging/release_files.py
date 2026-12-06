@@ -9,7 +9,10 @@ GUIDE_FILES = (
     "docs/verndekning.md", "docs/kurveavlesning.md", "docs/kravdekning.md",
     "docs/febdok-referanse.md", "qa/README.md", "qa/coverage.toml", "qa/run.py",
     ".codex/agents/voltverk_drawing.toml", ".codex/agents/voltverk_stress.toml",
-    ".codex/agents/voltverk_standards.toml",
+    ".codex/agents/voltverk_standards.toml", ".codex/agents/voltverk_mapper.toml",
+    ".codex/agents/voltverk_repair.toml", ".codex/agents/voltverk_verify.toml",
+    "qa/inventory.py", "qa/stress_sweep.py", "qa/fault_sweep.py", "qa/kampanje.md",
+    "qa/testomraader.toml", "qa/funn.md",
     "docs/vernkoordinering.png", "docs/vernvalg.png", "docs/automatsikring-C16.png", "docs/kabelvern-C16-avvik.png", "docs/nsx630n.png",
 )
 PUBLIC_PROJECTS = (

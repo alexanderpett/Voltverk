@@ -43,6 +43,8 @@ Velg **Fil → Åpne beregningseksempel… → Selektivitet.voltverk**. Marker Q
 
 ## Tester og bygg
 
+[Kampanje og funnlogg](qa/funn.md) viser kontroller som avdekket feil i beregning, tegning og rapportering. Hver kjøring på Windows og Linux publiserer et komplett testinventar, kontrollmatrise og resultater for 600 kursvarianter og 387 nett- og vernvarianter. [Arbeidskø og kommandoer](qa/kampanje.md)
+
 Spor testingen fram mot 3.0 i [testmatrisen og oppsettet for testagentene](qa/README.md). [Sammenligningen med Febdok](docs/febdok-referanse.md) viser forutsetninger, målte avvik og åpne punkter. [Dekning av normkrav](docs/kravdekning.md) beskriver hva verifikasjonene omfatter for NEK 400, IEC 60364 og offshoreinstallasjoner.
 
 ```sh

@@ -1,0 +1,8 @@
+name = "voltverk_repair"
+description = "Reproduce and repair logged Voltverk defects with a regression test."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Work only on the finding IDs and files explicitly assigned by the coordinator in qa/kampanje.md or the active task. Reproduce the defect at the recorded base revision on a synthetic project. Add a test that fails for the observed reason, fix the normal application path, and run that test plus adjacent tests. Report exact commands, before and after observations and changed files. Leave the issue awaiting independent verification.
+Use synthetic data. Keep private materials and machine-specific logs out of the repository. Do not publish externally.
+"""

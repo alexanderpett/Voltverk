@@ -338,3 +338,706 @@ state = "pending"
 check = "Verifiser installasjonen, inkludert relevante målinger, prøving, prosjektdokumentasjon og valgte normutgaver."
 boundary = "Krever anleggsdata og faglig verifikasjon etter blant annet NEK 400-6 der den er anvendelig."
 sources = ["nek400", "dsb-transition"]
+
+[[cases]]
+id = "STRESS-UE-OVERLOAD"
+role = "stress"
+state = "automated"
+check = "Kontroller at I₂ og koordineringen av leder og vern tar hensyn til vernets dokumenterte høyeste driftsspenning."
+boundary = "Syntetisk vern med oppgitt I₂ og den eksakte ABB S202-C-artikkelen. En lavere dokumentert prosjektgrense kan begrense bruken ytterligere."
+tests = [
+    "test_abb_s202.ABBTwoPoleTests.test_overload_checks_require_device_operating_voltage_even_with_product_i2",
+    "test_abb_s202.ABBTwoPoleTests.test_project_voltage_entry_cannot_extend_a_verified_article_rating",
+]
+
+[[cases]]
+id = "STRESS-TERMISK-ENERGI"
+role = "stress"
+state = "automated"
+check = "Prøv gjennomsluppet energi og termisk tåleevne separat for fase og PE, og bytt vern, driftsbilde og geometri."
+boundary = "Gjelder de dokumenterte punktene i testprosjektene. Termisk tåleevne og dokumentert brytetid har ulike forutsetninger."
+tests = [
+    "test_thermal_withstand.ThermalWithstand.test_scoped_upper_energy_for_phase_and_pe",
+    "test_thermal_withstand.ThermalWithstand.test_never_reuse_wrong_device_case_setting_or_geometry",
+    "test_thermal_withstand.ThermalWithstand.test_dc_external_near_maximum_and_pole_wiring_are_required",
+    "test_thermal_withstand.ThermalWithstand.test_material_reference_is_independent_of_fault_evidence",
+]
+
+[[cases]]
+id = "STRESS-DC-KURSENDE"
+role = "stress"
+state = "automated"
+check = "Prøv lengde og feilstrøm for DC med kvalifisert retur, strømbegrenset mating, dokumentert varighet og riktig polkobling."
+boundary = "Et terskelpunkt eller en brytetid ved én strøm dekker bare de vilkårene produsent- eller studiegrunnlaget angir."
+tests = [
+    "test_dc_endpoint.DCEndTests.test_below_pickup_and_power_source_sustain",
+    "test_dc_endpoint.DCEndTests.test_wrong_dc_product_voltage_connection_and_invalidated_settings",
+    "test_dc_endpoint.DCEndTests.test_return_qualification_propagates_within_its_branch",
+    "test_dc_endpoint.DCEndTests.test_dc_magnetic_upper_pickup_is_not_a_total_clearing_time",
+    "test_dc_endpoint.DCEndTests.test_single_time_point_is_not_extrapolated_to_a_larger_current",
+    "test_dc_endpoint.DCEndTests.test_external_time_cannot_certify_known_ac_only_device_on_dc",
+    "test_dc_endpoint.DCEndTests.test_external_total_time_is_scoped_to_endpoint_and_active_case",
+    "test_dc_endpoint.DCEndTests.test_current_limited_supply_requires_duration_case",
+]
+
+[[cases]]
+id = "STRESS-SELEKTIVITET"
+role = "stress"
+state = "automated"
+check = "Prøv kurvekryss, ensidig eller oppdelt tidsgrunnlag og dokumenterte vernpar ved riktig størrelse og spenning."
+boundary = "Testene vurderer punkter og intervaller for de valgte vernene. En positiv tidssammenligning alene dokumenterer ikke selektivitet i hele feilstrømområdet."
+tests = [
+    "test_protection_curves.CurveComparisons.test_worst_edges_same_current_no_domain_extension",
+    "test_protection_curves.CurveComparisons.test_crossing_between_points_and_negative_margin",
+    "test_protection_curves.CurveComparisons.test_disjoint_sections_have_no_invented_time",
+    "test_coordination_tables.EatonTableTests.test_exact_400v_three_pole_european_devices_in_catalogue",
+    "test_coordination_tables.EatonTableTests.test_nzmb1_a63_and_faz_c16_installed_pair",
+]
+
+[[cases]]
+id = "STRESS-KILDER-SONER"
+role = "stress"
+state = "automated"
+check = "Prøv hvilke kilde-, kabel- og vernverdier som følger kursen gjennom forgrenede eller endrede mateveier."
+boundary = "Testprosjekter for støttede stasjonære driftsfall, manglende data, konverteringsgrenser og vernsoner."
+tests = [
+    "test_ac_fault.ACFault.test_incomplete_path_is_local",
+    "test_ac_fault.ACFault.test_impedance_and_voltage_bounds",
+    "test_ac_fault.ACFault.test_parallel_routes_sources_and_voltage_levels",
+    "test_protection_study.ProtectionStudyTests.test_breaker_zone_stops_at_next_protection_and_uses_lowest_complete_cable_limit",
+    "test_protection_study.ProtectionStudyTests.test_ambiguous_unknown_open_and_changed_scenario_do_not_cross_feeds",
+    "test_protection_study.ProtectionStudyTests.test_conversion_and_voltage_barriers",
+]
+
+[[cases]]
+id = "DRAW-RESERVE-STATUS"
+role = "drawing"
+state = "automated"
+check = "Skill mellom registrert last, ledig avgang og bryterstilling i aktivt driftsbilde."
+boundary = "Avgangen vurderes mot prosjektets forbindelser og oppgitte eksisterende belastning. Tavlens fysiske tilstand og faktisk spenningssetting krever anleggsdata."
+tests = [
+    "test_spare_feeder.SpareOutgoingCircuit.test_recorded_load_makes_undrawn_outgoing_circuit_unavailable",
+    "test_spare_feeder.SpareOutgoingCircuit.test_picker_shows_switch_position_in_active_scenario",
+]
+
+[[cases]]
+id = "DRAW-RAPPORT-REVISJON"
+role = "drawing"
+state = "automated"
+check = "Eksporter fra lesetilgang mens en ny revisjon blir tilgjengelig under valg av filnavn. Rapportutvalg og beregningsresultater skal komme fra samme revisjon."
+boundary = "Gjelder filoppdatering, rapportdialog og PDF-innhold i den syntetiske lesersesjonen."
+tests = ["test_installation_workflows.DesktopInstallationWorkflows.test_reader_report_uses_same_revision_for_scope_and_results"]
+
+[[cases]]
+id = "STRESS-ARBEIDSLEDERE"
+role = "stress"
+state = "automated"
+check = "Kontroller at en verifisert PE-leder i en 3G-kabel ikke regnes som tredje arbeidsleder i beregningen av last og minste feilstrøm."
+boundary = "Gjelder antall dokumenterte arbeidsledere og fasevalg i IT-kretsen. Korrekt navngitt fasepar og tre arbeidsledere med separat PE prøves som nabotilfeller."
+tests = ["test_endpoint_protection.ACSeriesEndpointTests.test_protective_core_does_not_supply_a_third_phase"]
+
+[[cases]]
+id = "DRAW-KABELPRODUKT"
+role = "drawing"
+state = "automated"
+check = "Påfør eller forhåndsvis katalogprodukt med bevart lengde, krav og revisjon av produktbundet sløyfedata."
+boundary = "Syntetiske katalogvalg og Tk-dialog. Kontroll avhenger av det faktiske produktunderlaget."
+tests = [
+    "test_cable_table.CableLibrary.test_traceable_immutable_application",
+    "test_cable_table.CableLibrary.test_identical_selection_preserves_later_qualified_fault_data",
+    "test_cable_table.CableChoiceScreeningWindow.test_minimum_button_previews_candidate_and_only_apply_returns_new_product",
+    "test_cable_screening.CableCandidateTests.test_candidate_never_reuses_previous_products_loop",
+]
+
+[[cases]]
+id = "STRESS-KABELKANDIDAT"
+role = "stress"
+state = "automated"
+check = "Avgrens minste sammenlignbare tverrsnitt etter lengde, termisk margin og vern. Avvis positive forslag ved kjent overlast selv om en feilreferanse finnes."
+boundary = "Utvalgte katalogprodukter og modellerte driftsvilkår. Ideell referanse gir ingen dokumentert lokal feilstrøm."
+tests = [
+    "test_cable_screening.CableCandidateTests.test_smallest_comparable_section_is_conditional_and_tracks_length",
+    "test_cable_screening.CableCandidateTests.test_known_overload_cannot_be_recommended_even_with_adequate_fault_reference",
+    "test_cable_screening.CableCandidateTests.test_overtemperature_and_missing_breaker_never_qualify",
+]
+
+[[cases]]
+id = "STRESS-KABELKATALOGDATA"
+role = "stress"
+state = "automated"
+check = "Avvis ugyldige kabelprofiler og importer katalograder atomisk med linjenummer. Bevar desimalkomma og sitert tekst."
+boundary = "Lokale CSV-filer og validering av testprofilene."
+tests = [
+    "test_cable_table.CableLibrary.test_invalid_profile_never_produces_a_rating",
+    "test_cable_table.CableLibrary.test_csv_round_trip_preserves_decimal_commas_and_quoted_text",
+    "test_cable_table.CableLibrary.test_batch_import_is_atomic_and_reports_line_number",
+]
+
+[[cases]]
+id = "STRESS-KABELTERMISK"
+role = "stress"
+state = "automated"
+check = "Beregn korrigert strømføringsevne med gjeldende montasje og temperatur. Fjern utdaterte fase- og nøytralverdier og knytt tillegg til riktig kabel."
+boundary = "Utvalgte PVC- og katalogeksempler. Andre forlegninger og produsentvilkår trenger eget underlag."
+tests = [
+    "test_cable_table.CableTemperature.test_hot_ambient_preserves_cable_but_removes_stale_ratings",
+    "test_cable_table.CableTemperature.test_pvc_and_documented_high_temperature_company_row",
+    "test_cable_table.CableTemperature.test_course_conditions_before_and_after_catalogue_selection",
+    "test_cable_table.CableTemperature.test_product_chosen_before_supply_follows_the_live_installation",
+    "test_cable_table.CableTemperature.test_documented_supplement_tracks_its_physical_product",
+    "test_cable_table.CableTemperature.test_neutral_model_respects_phase_count_pe_and_reduced_neutral",
+    "test_circuit_fields.CircuitFieldValues.test_first_cable_tab_hides_manual_impedance_and_blocks_stale_iz",
+    "test_circuit_fields.CircuitFieldValues.test_changing_manual_ambient_requires_new_phase_and_neutral_ampacities",
+]
+
+[[cases]]
+id = "DRAW-KURSUTKAST"
+role = "drawing"
+state = "automated"
+check = "Behold originalen ved første åpning, ugyldige inndata, tilbakeføring og avbrudd. Samle godkjente endringer fra flere objekter i ett utkast."
+boundary = "Tk-navigasjon og syntetiske prosjektdata. Funksjonell kontroll av lagret eller forkastet utkast."
+tests = [
+    "test_circuit_editor.Transaction.test_replacing_rating_and_cable_inputs_only_invalidates_changed_draft",
+    "test_circuit_editor.Modal.test_endpoint_fields_source_shortcut_and_draft_cancel",
+    "test_circuit_editor.Modal.test_sparse_navigation_cancel_and_ok_are_single_transaction",
+    "test_circuit_editor.Modal.test_result_recalculation_and_revert_edit",
+    "test_circuit_editor.Modal.test_invalid_draft_retained_original_on_cancel",
+    "test_circuit_editor.Modal.test_real_modal_untouched_returns_none",
+]
+
+[[cases]]
+id = "DRAW-LASTTYPER"
+role = "drawing"
+state = "automated"
+check = "Bytt type for tilkoblet forbruker uten å miste identitet, last eller kompatible referanser. Bevar kompatible feltverdier og avvis uegnet arkivert produkt ved kopiering eller ugyldig typebytte."
+boundary = "Utvalgte last-, stikkontakt- og armaturforløp. Referansebevaring kontrolleres i programmet."
+tests = [
+    "test_circuit_editor.Modal.test_load_type_dropdown_preserves_typed_edits_and_cancel",
+    "test_circuit_editor.LoadConversion.test_connected_load_keeps_identity_demand_and_documented_metadata",
+    "test_circuit_editor.LoadConversion.test_manual_model_does_not_overwrite_a_different_types_library_product",
+    "test_circuit_editor.LoadConversion.test_copy_preserves_only_valid_bound_references_in_archived_socket",
+    "test_circuit_editor.LoadConversion.test_invalid_type_or_archive_is_rejected",
+    "test_circuit_fields.GuidedNativeInputTests.test_socket_product_rating_is_a_separate_optional_field",
+]
+
+[[cases]]
+id = "DRAW-MATEVEI"
+role = "drawing"
+state = "automated"
+check = "Vis tegnede forbindelser, også ved sløyfe, separate UPS-innganger og flere generatorer. Bevar referanser ved navnebytte eller fjernet objekt."
+boundary = "Modell- og rutevisning for de valgte symboler og forbindelser. Aktiv elektrisk driftstilstand kontrolleres separat."
+tests = [
+    "test_circuit_editor.Transaction.test_multiple_inputs_and_cycle_show_actual_links",
+    "test_circuit_editor.Modal.test_two_ups_inputs_have_separate_wire_routes_and_terminal_symbols",
+    "test_circuit_fields.CircuitFieldValues.test_feed_references_survive_renaming_or_removal",
+    "test_pc_workflow.DesktopCircuitWorkflow.test_generator_connections_and_optional_sidebar",
+    "test_pc_workflow.DesktopCircuitWorkflow.test_ups_feed_leads_remain_separate_in_the_drawing",
+    "test_upstream_course.CourseModelUI.test_connected_sources_show_parallel_inputs_without_forcing_a_radial_layout",
+]
+
+[[cases]]
+id = "DRAW-SYMBOL-GRAFIKK"
+role = "drawing"
+state = "automated"
+check = "Vis utstyrstype, kontaktstilling og videre mating med egne symboler på tegneflate, palett, kursstripe og eksport."
+boundary = "Syntetisk symbolgeometri og valgte referanser. Visuell stikkprøve av støttet symbolsett."
+tests = [
+    "test_diagram_symbols.ConsumerSymbols.test_graphical_meaning_and_explicit_motor_supply",
+    "test_diagram_symbols.ConsumerSymbols.test_classified_and_unclassified_protective_devices",
+    "test_diagram_symbols.ConsumerSymbols.test_scenario_contacts_in_export",
+    "test_diagram_symbols.ConsumerSymbols.test_onward_cable_taps_supply_outside_the_consumer",
+    "test_diagram_symbols.ConsumerSymbols.test_canvas_palette_and_circuit_strip",
+    "test_diagram_symbols.ConsumerSymbols.test_actual_svg_and_pdf",
+    "test_pc_workflow.DesktopCircuitWorkflow.test_wires_are_visible_through_crowded_labels_and_cached_during_resize",
+]
+
+[[cases]]
+id = "DRAW-SKJEMA-VEILEDNING"
+role = "drawing"
+state = "automated"
+check = "Vis feltforslag uten å fylle inn data, valider tall og enheter i riktig fane og bevar ukjente importerte verdier og feltvalg."
+boundary = "Utvalgte Tk-felt, utstyrstyper og innstillinger, inkludert persistert felthjelp."
+tests = [
+    "test_circuit_fields.CircuitFieldValues.test_fields_are_unique_and_typed_for_each_symbol",
+    "test_circuit_fields.NativeCircuitTabTests.test_numeric_validation_moves_to_the_correct_tab",
+    "test_circuit_fields.AdviceForInputTests.test_active_power_accepts_watts_or_kilowatts_and_preserves_constraints",
+    "test_circuit_fields.AdviceForInputTests.test_numerical_proposals_require_matching_equipment_and_coherent_data",
+    "test_circuit_fields.GuidedNativeInputTests.test_ghost_is_read_only_until_chosen_and_custom_values_are_allowed",
+    "test_circuit_fields.GuidedNativeInputTests.test_new_nameplate_values_offer_calculated_value_without_committing_it",
+    "test_circuit_fields.GuidedNativeInputTests.test_all_inputs_show_help_and_preserve_unknown_imported_choices",
+    "test_pc_workflow.DesktopCircuitWorkflow.test_tooltip_setting_is_available_to_nested_dialogs",
+]
+
+[[cases]]
+id = "DRAW-SKJERM-PLASS"
+role = "drawing"
+state = "automated"
+check = "Tilpass kontrollfelt og etiketter til vindusbredden. Vis feltet med fokus og hold handlinger tilgjengelige uten kontinuerlig omberegning av vinduet."
+boundary = "Testede vindusbredder og Tk-skjermmiljø. Andre skrift- og skalainnstillinger trenger egne prøver."
+tests = [
+    "test_circuit_fields.NativeCircuitTabTests.test_ups_stops_reconfiguring_after_window_resize",
+    "test_circuit_fields.GuidedNativeInputTests.test_narrow_prompt_fits_and_full_guidance_remains_available",
+    "test_text_layout.TextLayoutTests.test_filter_controls_reflow_without_losing_text_or_focus_values",
+    "test_text_layout.TextLayoutTests.test_long_form_scrolls_to_focused_input_with_stationary_actions",
+    "test_text_layout.TextLayoutTests.test_dialog_client_fits_screen_and_words_fit_label_column",
+]
+
+[[cases]]
+id = "DRAW-KILDEDIALOG"
+role = "drawing"
+state = "automated"
+check = "Bytt kildeprofil og registrer delvise 3P- og LN-kildestudier med enheter i samme vindu. Bevar tomme felt og forkast UPS-utkast."
+boundary = "Syntetiske generator-, DC- og UPS-inndata i Tk."
+tests = [
+    "test_upstream_course.CourseModelUI.test_range_and_type_flow_without_child_windows",
+    "test_upstream_course.CourseModelUI.test_fault_input_in_same_notebook_with_a_ka_and_partial_data",
+    "test_circuit_fields.NativeCircuitTabTests.test_ups_edit_null_decimal_reference_and_cancel",
+]
+
+[[cases]]
+id = "STRESS-KILDEREVISJON"
+role = "stress"
+state = "automated"
+check = "Arkiver foreldet kildedokumentasjon ved endret kildeprofil eller manuell feilstrøm. Bevar uendret og uavhengig sløyfegrunnlag."
+boundary = "Testede omstillinger mellom AC/DC og manuell trefasestudie. Dokumenterte verdier stammer fra eksempeldata."
+tests = [
+    "test_upstream_course.UpstreamModel.test_dc_source_does_not_inherit_ac_specific_basis_from_the_project",
+    "test_upstream_course.UpstreamModel.test_selecting_preset_clears_incompatible_values_and_archives_previous_evidence",
+    "test_coupled_sources.TestCoupledSources.test_archiving_free_draft_and_recognizing_numeric_equivalence",
+    "test_coupled_sources.TestCoupledSources.test_manual_3p_edit_archives_obsolete_published_current_only",
+]
+
+[[cases]]
+id = "STRESS-RADIAL-LAST"
+role = "stress"
+state = "automated"
+check = "Beregn last, faseeffekt, strøm, reserve og spenningsfall under de valgte driftsvilkårene. Vis uavklart resultat ved manglende data."
+boundary = "Utvalgte radiale AC-nett og resultatvisning. Hjelpe- og visningsverdier følger valgte forutsetninger."
+tests = [
+    "test_engine.DrawingChecks.test_drawing_before_data",
+    "test_engine.DrawingChecks.test_ac_vector_sum_and_path",
+    "test_engine.DrawingChecks.test_phase_branch_uses_pole_voltage_and_local_operating_current",
+    "test_engine.DrawingChecks.test_blank_sketch_and_decimal_comma",
+    "test_coupled_sources.TestCoupledSources.test_radial_current_and_power_still_available",
+    "test_circuit_fields.CircuitFieldValues.test_board_shows_power_and_reserve_only_from_selected_engine_result",
+]
+
+[[cases]]
+id = "STRESS-RADIAL-IK"
+role = "stress"
+state = "automated"
+check = "Beregn lokal trefasefeil ved forskjellige vernplasseringer. Skill manglende kildegrunnlag, produktgrense og uavhengig frakoblet kontroll."
+boundary = "Radialeksempler med kildedata og utvalgte vern. Eksemplene dekker modellert maksimal feilstrøm og lokal bryteevne."
+tests = [
+    "test_ac_fault.ACFault.test_reference_currents_and_location",
+    "test_ac_fault.ACFault.test_expected_missing_source_and_breaker_data",
+    "test_ac_fault.ACFault.test_skips_are_independent",
+    "test_protection_study.ProtectionStudyTests.test_incompatible_breaker_fails_ac_duty_but_fault_current_survives_for_replacement",
+    "test_protection_study.ProtectionStudyTests.test_disabled_ac_study_no_3p_or_breaking_duty_from_other_value",
+]
+
+[[cases]]
+id = "STRESS-KOBLET-BEREGNING"
+role = "stress"
+state = "automated"
+check = "Sammenlign feilstrøm, kildebidrag, sirkulasjonsstrøm og rettet terminaleffekt med uavhengige fasorberegninger, også ved parallelle kabler."
+boundary = "Syntetiske AC-nett innen beregningsmodellens gyldighetsområde. Beregningene gjelder testede topologier og inngangsverdier."
+tests = [
+    "test_coupled_sources.TestCoupledSources.test_coincident_sources_fault_rms_and_phasor_conservation",
+    "test_coupled_sources.TestCoupledSources.test_different_impedance_angles_vector_sum_not_arithmetic",
+    "test_coupled_sources.TestCoupledSources.test_parallel_cable_mesh_and_numeric_terminal_results",
+    "test_coupled_sources.TestCoupledSources.test_circulation_through_cable_with_signed_terminal_power",
+    "test_coupled_sources.TestCoupledSources.test_one_or_none_source_in_service_even_with_reversed_strokes",
+]
+
+[[cases]]
+id = "STRESS-KOBLET-AVGRENSNING"
+role = "stress"
+state = "automated"
+check = "Avgrens koblet beregning med manglende kilde, kald kabel, motorbidrag, ukjent bryter, omformingsgrense eller numerisk grense. Bevar gyldig uavhengig resultat."
+boundary = "Valgte syntetiske kildenett. Beregnet status krever komplett underlag innen testet modellområde."
+tests = [
+    "test_coupled_sources.TestCoupledSources.test_missing_independent_scope_blocks_only_fault_calculation",
+    "test_coupled_sources.TestCoupledSources.test_incomplete_cold_cable_does_not_hide_valid_min_case",
+    "test_coupled_sources.TestCoupledSources.test_motor_infeed_requires_specific_basis_per_motor",
+    "test_coupled_sources.TestCoupledSources.test_mixed_or_incomplete_sources_and_disabled_inheritance",
+    "test_coupled_sources.TestCoupledSources.test_unknown_switch_converter_and_nonphysical_cases",
+    "test_coupled_sources.TestCoupledSources.test_finite_guard_and_node_limit",
+    "test_coupled_sources.TestCoupledSources.test_disabled_fault_criteria_and_missing_data_are_not_passes",
+    "test_protection_picker.CandidateTests.test_parallel_feeds_and_unexpected_oriented_cycle_are_bounded",
+]
+
+[[cases]]
+id = "STRESS-KURSENDE-REFERANSE"
+role = "stress"
+state = "automated"
+check = "Hold ideell kabelreferanse adskilt fra lokal minste feilstrøm. Avgrens lederpar, nominell spenning og vernets magnetiske indikasjon med dokumenterte data."
+boundary = "Utvalgte AC-sløyfer. Referanseberegningen har kildeforutsetninger og kan bare brukes til avgrenset sammenligning."
+tests = [
+    "test_endpoint_cable.CableReferenceTests.test_conditional_loop_keeps_reference_separate_from_fault",
+    "test_endpoint_cable.CableReferenceTests.test_explicit_single_phase_voltage",
+    "test_endpoint_cable.CableReferenceTests.test_shield_or_overridden_neutral_is_not_assumed_return",
+    "test_endpoint_cable.CableReferenceTests.test_reject_stale_profile_unsupported_frequency_or_nonfinite_input",
+    "test_endpoint_cable.CableReferenceTests.test_without_verified_curve_and_ac_rating_no_magnetic_claim",
+    "test_endpoint_cable.CableReferenceTests.test_magnetic_limits_are_not_available_from_modified_device",
+]
+
+[[cases]]
+id = "STRESS-KURSENDE-SLOYFE"
+role = "stress"
+state = "automated"
+check = "Beregn minste feilstrøm ved kursslutt for varm kabel og dokumenterte LL/LN-kilder. Avgrens feiltypene etter poler og faktiske ledere."
+boundary = "Kvalifisert sløyfemodell for testobjektene. Årsak og utkobling vurderes med eget underlag."
+tests = [
+    "test_endpoint_protection.ACSeriesEndpointTests.test_hot_far_end_controls_response_as_length_changes",
+    "test_endpoint_protection.ACSeriesEndpointTests.test_1pole_two_core_on_3p_does_not_inherit_a_three_phase_fault",
+    "test_endpoint_protection.ACSeriesEndpointTests.test_two_pole_pair_choices_cannot_restore_three_phases_downstream",
+    "test_endpoint_protection.ACSeriesEndpointTests.test_saved_ll_and_ln_sources_and_separate_conductors",
+    "test_protection_picker.CandidateTests.test_endpoint_requires_all_active_conductor_fault_types",
+]
+
+[[cases]]
+id = "STRESS-UTKOBLING-KRAV"
+role = "stress"
+state = "automated"
+check = "Sammenlign dokumentert tid og gjeldende krav ved riktig vern. Vis separat primær og strengere eller avvikende prosjektgrense, og behold uavklart eller hoppet over status der underlag mangler."
+boundary = "Dokumenterte testverdier for vern og prosjekt. Tidsgrensens anvendelighet bestemmes for installasjonen."
+tests = [
+    "test_engine.DrawingChecks.test_time_reference_and_selected_project_requirement",
+    "test_engine.DrawingChecks.test_dc_fault_and_trip",
+    "test_endpoint_protection.ACSeriesEndpointTests.test_critical_clearing_times_criteria_and_device_location",
+    "test_dc_endpoint.DCEndTests.test_qualified_guarantee_and_no_ad_hoc_default_time",
+    "test_protection_study.ProtectionStudyTests.test_dc_reference_only_supplies_minimum",
+    "test_protection_picker.CandidateTests.test_original_and_stricter_criteria_and_invalidation",
+    "test_protection_picker.CandidateTests.test_documented_candidate_is_lazy_conditional_and_nonmutating",
+]
+
+[[cases]]
+id = "STRESS-FORLENGELSE"
+role = "stress"
+state = "automated"
+check = "Beregn spenningsfalls- og feilstrømgrense for ekstra kabellengde fra faktisk utgangsspenning, last og komplett varm sløyfe."
+boundary = "Testede AC- og DC-tilfeller med dokumentert eksisterende spenningsfall og nødvendig utkoblingsgrunnlag."
+tests = [
+    "test_special_checks.SpecialChecks.test_operating_case_uses_actual_feeder_and_socket_demand",
+    "test_special_checks.SpecialChecks.test_ac_extension_uses_full_complex_loop_and_lesser_length",
+    "test_special_checks.SpecialChecks.test_dc_extension_uses_hot_active_loop_and_configured_device",
+    "test_special_checks.SpecialChecks.test_extension_length_includes_existing_drop",
+]
+
+[[cases]]
+id = "STRESS-UPS-INNDATA"
+role = "stress"
+state = "automated"
+check = "Avvis feil ruting av UPS-innganger, og bevar scenariodata ved kopiering. Vis frekvensforslag og krev eksplisitt sekundær jording og sporbar DC-motstand."
+boundary = "Syntetiske omformer-, trafo- og kabeldata. Tilstandene dekker utvalgte stasjonære driftsscenarier."
+tests = [
+    "test_ups_operation.UPSOperation.test_invalid_input_mapping_and_paste_roundtrip",
+    "test_ups_operation.UPSOperation.test_transformer_frequency_and_reference_suggestions",
+    "test_ups_operation.UPSOperation.test_cable_dc_fault_proposal_requires_traceable_r90_and_selected_dc",
+]
+
+[[cases]]
+id = "NORM-VALG-OG-IMPORT"
+role = "standards"
+state = "automated"
+check = "Vis foreslått norm ved opprettelse, bevar eldre prosjektgrunnlag, velg lokal virkning fra tegnet gren og behold anvendt kriterium med referanse ved rapportering og import."
+boundary = "Tk-valg, arv, rapportmetadata og import for testprosjekter. Valg av norm innebærer en dokumentert faglig vurdering."
+sources = ["nek400", "iec60364-43", "iec61892-2"]
+tests = [
+    "test_pc_workflow.DesktopCircuitWorkflow.test_project_basis_suggestions_preserve_legacy_defaults",
+    "test_pc_workflow.DesktopCircuitWorkflow.test_new_project_previews_the_default_and_saves_custom_standards",
+    "test_pc_workflow.DesktopCircuitWorkflow.test_circuit_norm_scope_and_reset_follow_the_drawn_branch",
+    "test_pc_workflow.DesktopCircuitWorkflow.test_opt_in_iec_overload_requirement_saves_factor_with_citation",
+    "test_circuit_fields.NativeCircuitTabTests.test_cable_overload_preset_and_product_time_fields_are_editable",
+    "test_spreadsheet.SpreadsheetTests.test_csv_and_workbook_report_distinct_standard_and_rule_origins",
+    "test_standard_scope_acceptance.MixedFacilityAcceptance.test_imported_branch_keeps_its_standard_and_partial_rule",
+]
+
+[[cases]]
+id = "STRESS-VERNARTIKLER"
+role = "stress"
+state = "automated"
+check = "Knytt katalogfiltre, ordrekoder og dokumentasjonsreferanser til aktuelle ABB, Schneider og Siemens-artikler, og avstem publisert katalogoversikt mot prosjektets profiler."
+boundary = "Kontroll av testede produktposter og intern oversikt. Aktuelle produktdata krever produsentens dokumentasjon."
+tests = [
+    "test_abb_s202.ABBTwoPoleTests.test_complete_verified_2p_order_selection",
+    "test_schneider_ic60_2p.SchneiderTwoPoleTests.test_picker_reaches_verified_articles_and_published_curve",
+    "test_manufacturer_curves.ManufacturerCurveTests.test_part_numbers_sources_and_samples",
+    "test_protection_picker.CandidateTests.test_published_coverage_matches_supplied_profiles",
+    "test_protection_characteristics.TripUnitTests.test_identifiers_and_documentation",
+    "test_protection_characteristics.TripUnitTests.test_abb_xt1_product_records_distinguish_frame_and_fixed_magnetic_setting",
+]
+
+[[cases]]
+id = "STRESS-VERN-POLER-BRYTEEVNE"
+role = "stress"
+state = "automated"
+check = "Avgrens bryteevne og utløsning etter strømtype, spenning, frekvens, antall poler og feiltype. Krev bekreftelse på faktisk tilkobling ved utskifting."
+boundary = "Utvalgte katalogvern og testtilkoblinger. Dekket Icn, Icu og Icn1 avhenger av produsentens produktvilkår."
+tests = [
+    "test_abb_s202.ABBTwoPoleTests.test_normal_device_selection_per_pole_current_and_timing",
+    "test_schneider_ic60_2p.SchneiderTwoPoleTests.test_capacity_is_scoped_to_voltage_fault_and_number_of_poles",
+    "test_protection_picker.CandidateTests.test_replacement_requires_its_own_confirmation_of_dc_pole_wiring",
+    "test_protection_picker.CandidateTests.test_unverified_application_and_changed_setting",
+    "test_protection_picker.CandidateTests.test_breaking_capacity_matches_conditions_and_fault_type",
+    "test_protection_picker.CandidateTests.test_catalogue_conditions_and_sources_for_screening",
+    "test_protection_picker.CandidateTests.test_two_pole_alternative_needs_confirmation_and_correct_per_pole_duty",
+]
+
+[[cases]]
+id = "STRESS-VERN-PROVEPUNKTER"
+role = "stress"
+state = "automated"
+check = "Bruk dokumenterte I1–I5-prøvepunkter med riktig strøm, temperaturhistorikk og utgave. Skill kald holdeprøve og utløsetid fra øvre total brytetid."
+boundary = "Prøvepunkter og enkeltstående grenser for produkt og anvendelse. Produktets enkle prøve bindes til den dokumenterte tilstanden."
+tests = [
+    "test_abb_s202.ABBTwoPoleTests.test_b4_family_plot_not_extrapolated_below_6_a",
+    "test_engine.DrawingChecks.test_60898_test_domain_and_thermal_margin",
+    "test_fault_trip_evidence.FaultTripTests.test_standard_i5_is_trip_time_not_total_breaking_time",
+    "test_fault_trip_evidence.FaultTripTests.test_mcb_cold_test_hold_is_limited_in_time",
+    "test_mcb_characteristic.TypeTests.test_factors_cold_warm_timing_and_boundaries",
+    "test_mcb_characteristic.TypeTests.test_en_additions_require_linked_edition_and_special_iec_d",
+    "test_mcb_characteristic.TypeTests.test_applicability_and_single_sided_evidence",
+    "test_mcb_characteristic.TypeTests.test_actual_abb_snapshot_and_conflicting_project_declaration",
+]
+
+[[cases]]
+id = "STRESS-VERN-KURVEGRENSE"
+role = "stress"
+state = "automated"
+check = "Skill illustrert kurve, prøvepunkt og dokumentert grense. Avvis tidsmargin ved ekstrapolering, ukvalifisert overgang, feil utstyr eller irrelevant innstilling."
+boundary = "Modellerte grafiske områder og kurvedata for utvalgte vern. En dokumentert sammenligning trenger underlag for riktig artikkel og strømområde."
+tests = [
+    "test_manufacturer_curves.ManufacturerCurveTests.test_graph_boundaries_and_circuit_domain",
+    "test_manufacturer_curves.ManufacturerCurveTests.test_picker_does_not_verify_total_time_or_motor_start_from_graphic_region",
+    "test_manufacturer_curves.ManufacturerCurveTests.test_bad_graphics_rejected_and_foreign_device_evidence_removed",
+    "test_mcb_characteristic.TypeTests.test_transition_and_one_sided_break_not_interpolated_as_evidence",
+    "test_nsx630.NSX630.test_illustration_and_one_sided_bounds_never_supply_time_margin",
+    "test_protection_curves.CurveComparisons.test_legacy_release_dials_pickup_system_and_one_sided_bound",
+    "test_protection_picker.CandidateTests.test_curve_basis_distinguishes_models_bands_and_type_test_points",
+]
+
+[[cases]]
+id = "STRESS-VERN-INNSTILLING"
+role = "stress"
+state = "automated"
+check = "Modeller aktive trinn og tillatte innstillinger for langtids-, korttids- og momentantrinn. Skill relative opptaksstrømmer, toleranseområder, inverse skisser og dokumenterte tider."
+boundary = "Utvalgte Micrologic- og termomagnetiske produkter. Fysiske innstillinger og produsentkurver er spesifikke for artiklene."
+tests = [
+    "test_fault_trip_evidence.FaultTripTests.test_three_series_devices_below_between_and_above_pickups",
+    "test_fault_trip_evidence.FaultTripTests.test_nsx_s_i_and_unqualified_graph",
+    "test_fault_trip_evidence.FaultTripTests.test_unsupported_settings_and_inverse_graph_have_no_time_assessment",
+    "test_nsx630.NSX630.test_same_device_and_physical_dials_as_reference",
+    "test_protection_characteristics.TripUnitTests.test_actual_positions_and_relative_short_time_pickup",
+    "test_protection_characteristics.TripUnitTests.test_thermal_cold_time_guide_page17_and_special_half_second_delay",
+    "test_protection_characteristics.TripUnitTests.test_tolerance_gaps_and_absolute_limits",
+    "test_protection_characteristics.TripUnitTests.test_pickup_without_other_dials_has_current_bounds_only",
+    "test_protection_characteristics.TripUnitTests.test_qualitative_l_bend_and_separate_stage_transitions",
+    "test_protection_characteristics.TripUnitTests.test_transition_stops_at_first_active_stage_and_preserves_unknown_regions",
+    "test_protection_characteristics.TripUnitTests.test_inverse_short_time_sketch_stops_at_knee_or_instantaneous_pickup",
+    "test_protection_characteristics.TripUnitTests.test_continuous_ir_is_not_turned_into_a_stepped_validation",
+    "test_protection_characteristics.TripUnitTests.test_abb_xt1_thermal_band_requires_matching_reference_setting",
+    "test_protection_study.ProtectionStudyTests.test_setting_uses_available_dial_positions_in_load_and_cable_checks",
+]
+
+[[cases]]
+id = "STRESS-VERN-PRODUKTBYTTE"
+role = "stress"
+state = "automated"
+check = "Trekk tilbake utløsedata og graf når vern, merkestrøm eller forsinkelse endres. Bevar lokal norm og dokumentasjonens historikk."
+boundary = "Testede typer og endringer. Oppdatert dokumentasjon må gjelde nytt vern eller ny innstilling."
+tests = [
+    "test_protection_characteristics.TripUnitTests.test_replace_profile_and_reselect_same_breaker",
+    "test_protection_picker.CandidateTests.test_replacement_clears_archived_curve_definition_even_without_profile_field_list",
+    "test_protection_picker.CandidateTests.test_product_change_keeps_the_installations_standard_including_legacy_profiles",
+    "test_protection_picker.CandidateTests.test_replacement_and_manual_rating_edit_invalidate_product_i2",
+    "test_protection_picker.CandidateTests.test_delay_change_detaches_old_time_evidence",
+    "test_nsx630.NSX630.test_replacing_manually_imported_breaker_discards_old_curve_graphic",
+]
+
+[[cases]]
+id = "STRESS-VERN-ANLEGGSKONTEKST"
+role = "stress"
+state = "automated"
+check = "Bruk aktiv matevei, lokal last, driftsbilde og alle relevante kabler og vern i vurderingen. Sammenlign alternativ vernlast og kabelens dimensjonerende krav."
+boundary = "Syntetiske grener, driftsbilder og kandidater. En positiv delvurdering gjelder de viste kriteriene."
+tests = [
+    "test_engine.DrawingChecks.test_smaller_breaker_remedy_uses_load_and_cable_rating",
+    "test_protection_picker.CandidateTests.test_catalogue_filters_and_selected_scenario",
+    "test_protection_picker.CandidateTests.test_candidate_overload_covers_every_protected_cable_and_uses_proposed_device",
+    "test_protection_study.ProtectionStudyTests.test_whole_chain_same_level_no_sibling_and_device_fault_before_product_selected",
+]
+
+[[cases]]
+id = "DRAW-VERNVELGER"
+role = "drawing"
+state = "automated"
+check = "Filtrer produktliste og vurder kandidat uten skjult prosjektendring. Avbryt beregning og sammenligningsutkast, og angre en godtatt oppstrømsinnstilling."
+boundary = "Tk-dialog med modellerte vern. Et synlig kandidatresultat dekker det underlaget som vises i dialogen."
+tests = [
+    "test_protection_picker.PickerViewTests.test_filter_select_and_inspect_without_changing_project",
+    "test_protection_picker.PickerViewTests.test_cascading_filters_and_cancellable_coordination_draft",
+    "test_protection_picker.PickerViewTests.test_course_cancel_and_desktop_undo_restore_upstream_adjustment",
+    "test_protection_picker.PickerViewTests.test_documented_rows_update_without_selection_and_cancel_on_filter_close",
+]
+
+[[cases]]
+id = "DRAW-KOORDINERING-PROBE"
+role = "drawing"
+state = "automated"
+check = "Vis dokumenterte tidsmarginer og separate grense-, punkt- og grafverdier ved valgt strøm, vern og frekvens. Skjerm visningsvalg fra fagstatus."
+boundary = "Tk-diagram og modellerte sammenligningspunkter. En grafisk overgang kan vises uten dokumentert tidsgrense for kontrollen."
+tests = [
+    "test_coordination_ui.CoordinationLive.test_series_and_probe_track_two_draft_dials",
+    "test_coordination_ui.CoordinationLive.test_current_samples_and_manufacturer_scope",
+    "test_coordination_ui.CoordinationLive.test_local_frequency_controls_drawn_evidence",
+    "test_coordination_ui.CoordinationLive.test_single_view_tracks_focus_and_hatching_is_visual_only",
+    "test_coordination_ui.CoordinationLive.test_c16_type_tests_display_precise_values_and_bound_semantics",
+    "test_coordination_ui.CoordinationLive.test_nsx_probe_separates_graphic_transition_and_timing",
+]
+
+[[cases]]
+id = "DRAW-KOORDINERING-UTKAST"
+role = "drawing"
+state = "automated"
+check = "Gjenopprett foreldrevalg etter modallukking, og trekk tidsgrunnlag tilbake når innstillingen i utkastet endres. Respekter skrivebeskyttelse og avbrudd."
+boundary = "Tk-dialog, endringer i testutkast og tilbakeføring."
+tests = [
+    "test_coordination_ui.CoordinationLive.test_read_only_cancel_scenario_and_no_implied_settings",
+    "test_coordination_ui.CoordinationLive.test_old_bound_hidden_on_dial_change_and_restored_on_revert",
+    "test_coordination_ui.CoordinationLive.test_modal_restores_parent_grab_after_closing",
+]
+
+[[cases]]
+id = "DRAW-KOORDINERING-KABEL"
+role = "drawing"
+state = "automated"
+check = "Vis beregnet last, I₂, termisk energi og normgrunnlag for valgt kabel. Oppdater mot gjeldende lokalt grunnlag eller utkast til verninnstilling."
+boundary = "Visning og referanser kontrolleres mot beregningsmotoren i testprosjekter, med separate rader for fase, PE og utelatte kontroller."
+tests = [
+    "test_coordination_ui.CoordinationLive.test_cable_readout_follows_draft_ir_and_upstream_focus",
+    "test_coordination_ui.CoordinationLive.test_specific_cable_keeps_load_and_i2_separate_on_another_branch",
+    "test_coordination_ui.CoordinationLive.test_energy_and_skipped_controls_keep_engine_status_and_units",
+    "test_coordination_ui.CoordinationLive.test_open_uses_current_area_rules_after_standard_or_legacy_settings_change",
+]
+
+[[cases]]
+id = "STRESS-SELEKTIVITET-VILKAR"
+role = "stress"
+state = "automated"
+check = "Slå opp dokumentert grense ved riktig rekkefølge, innstilling, frekvens, spenning og maksimal feilstrøm. Kontroller beregnet tidsmargin etter endret forsinkelse."
+boundary = "Dokumenterte testede vernpar og referanseprosjekt. Selektivitet må vurderes for aktuell vernkjede og lokalt feilstrømintervall."
+tests = [
+    "test_protection_curves.PairTables.test_direction_settings_voltage_type_and_limit",
+    "test_selectivity_example.SelectivityExampleTests.test_margin_in_reference_case_and_after_short_delay_change",
+    "test_selectivity_example.SelectivityExampleTests.test_c16_example_load_start_thresholds_and_separate_pe",
+]
+
+[[cases]]
+id = "STRESS-FASE-PE-HOLDFASTHET"
+role = "stress"
+state = "automated"
+check = "Hold egne verdier for fase- og PE-leder, inkludert materiale, tverrsnitt og feilintervall. La ufullstendig I²t stå uavklart."
+boundary = "Syntetiske kabeldata og C16-øving. Fysisk installasjon og total gjennomsluppet energi trenger dokumentert grunnlag."
+tests = [
+    "test_conductor_curve.ConductorLimits.test_each_conductor_has_its_own_current_area_material_and_reference",
+    "test_thermal_withstand.ThermalWithstand.test_shipped_c16",
+]
+
+[[cases]]
+id = "DRAW-RAPPORT-KOORDINERING"
+role = "drawing"
+state = "automated"
+check = "Eksporter koordinering som eget PDF-innhold og vis samme lokale margin og uavklart frekvens i MCP og dialog."
+boundary = "Rapportdata og prøvepunkt for testkjeden. Utsnittets beregning avhenger av dokumentert aktiv tilstand."
+tests = [
+    "test_coordination_exports.CoordinationExportTests.test_mcp_reports_same_local_margin_and_unknown_frequency_as_window",
+    "test_coordination_exports.CoordinationExportTests.test_pdf_can_include_coordination_alone",
+]
+
+[[cases]]
+id = "DRAW-RAPPORT-FEILTILFELLER"
+role = "drawing"
+state = "automated"
+check = "Behold separerte feiltyper, segment- og totalspenningsfall, lokal referanse og valgt kurs i rapport og resultatvisning. Vis uavklarte og spenningsløse tilstander."
+boundary = "HTML-, PDF- og Tk-visning for de valgte kildene og kursene. Kabelreferanse vises i eget felt."
+tests = [
+    "test_report_schedule.ReportSchedules.test_source_keeps_different_types_and_incomplete_cases_separate",
+    "test_report_schedule.ReportSchedules.test_selected_cable_keeps_both_drops_and_qualified_values_only",
+    "test_report_schedule.EndpointReportTests.test_each_fault_remains_separate_and_reference_is_never_displayed_as_minimum",
+    "test_report_schedule.EndpointReportTests.test_cable_without_endpoint_row_shows_missing_or_deenergized_topology",
+    "test_report_schedule.EndpointReportTests.test_pdf_scopes_circuits_and_includes_missing_fault_and_shared_reference_once",
+    "test_report_schedule.EndpointReportTests.test_a4_table_draws_current_values_and_time_heading_on_single_lines",
+    "test_report_schedule.EndpointReportTests.test_native_results_drill_down_to_selected_cable",
+]
+
+[[cases]]
+id = "DRAW-REGNEARK"
+role = "drawing"
+state = "automated"
+check = "Eksporter topologi og kontrollgrunnlag og importer en redigerbar kursliste med beholdt navn og lastverdi. Avvis ugyldig regnearkinndata."
+boundary = "Testet arbeidsbok- og importrundtur for den dokumenterte tabellformen."
+tests = [
+    "test_spreadsheet.SpreadsheetTests.test_schedule_sheet_round_trips_through_circuit_import",
+    "test_spreadsheet.SpreadsheetTests.test_native_results_and_topology",
+]
+
+[[cases]]
+id = "STRESS-PROSJEKT-LAS"
+role = "stress"
+state = "automated"
+check = "Reserver prosjekt, oppdater leser, overta frigitt lås, og bevar logg ved lagring. Avvis overskriving av en annen økts reserverte fil."
+boundary = "Lokale filer og prosesser på testplattformen. Nettverksfilsystem trenger egen verifikasjon."
+tests = [
+    "test_project_sessions.SessionTests.test_reservation_read_refresh_takeover_and_attribution",
+    "test_project_sessions.SessionTests.test_public_save_preserves_audit_and_refuses_to_overwrite_a_reserved_file",
+    "test_project_sessions.SessionTests.test_crashed_process_releases_lock",
+]
+
+[[cases]]
+id = "STRESS-PROSJEKT-REVISJON"
+role = "stress"
+state = "automated"
+check = "Bevar uforanderlige revisjoner med attribusjon ved kopiering. Skill fjernet felt fra null, og gi sammenligning i lesesesjon med uendret prosjektfil."
+boundary = "Lokale filformater, revisjonsdata og stdio-kontrakt for syntetiske prosjekter."
+tests = [
+    "test_project_sessions.SessionTests.test_copies_history_and_immutable_snapshots_and_ignores_noop_save",
+    "test_project_sessions.SessionTests.test_release_diff_distinguishes_removal_missing_and_null",
+    "test_mcp_revisions.McpRevisionTest.test_stdio_session_can_compare_but_has_no_project_write",
+]
+
+[[cases]]
+id = "DRAW-PROSJEKT-OKTER"
+role = "drawing"
+state = "automated"
+check = "Opprett, avbryt og sammenlign revisjon fra menyen. Oppdater en leser og lagre en annen kopi uten å bytte prosjekt eller miste opprinnelig tilstand."
+boundary = "To lokale Tk-økter og syntetiske prosjekter. Samtidig bruk testes på lokalt filsystem."
+tests = [
+    "test_project_sessions.DesktopSessionTests.test_menu_normal_save_cancel_revision_then_compare",
+    "test_project_sessions.DesktopSessionTests.test_read_only_polls_releases_and_save_as_preserves_open_project",
+]
+
+[[cases]]
+id = "NORM-ADS-MATEVEI"
+role = "standards"
+state = "automated"
+check = "Prøv jordfeilstudiens gyldighet ved brudd i PE, endret IT-nett, eksplisitt lederkonflikt, kombinerte PEN-ledere og flere UPS-er i direkte bypass."
+boundary = "Kontroll av dokumentert første og andre jordfeil, aktiv matevei og eksplisitte motstridende forutsetninger. Faktisk utjevning, berøringsspenning og utkoblingsforløp trenger anleggsdata."
+sources = ["iec60364-41", "nek400"]
+tests = [
+    "test_shock_protection.ShockProtectionTests.test_tn_pe_continuity_extends_upstream_of_selected_breaker",
+    "test_shock_protection.ShockProtectionTests.test_it_needs_distinct_first_and_second_fault_evidence",
+    "test_shock_protection.ShockProtectionTests.test_it_study_tracks_other_energized_circuits_on_same_secondary",
+    "test_shock_protection.ShockProtectionTests.test_ads_flags_conflicting_imported_source_grounding",
+    "test_shock_protection.ShockProtectionTests.test_low_voltage_ads_does_not_cover_medium_voltage_earthing",
+    "test_shock_protection.ShockProtectionTests.test_ads_requires_source_grounding_compatible_with_ac_or_dc",
+    "test_shock_protection.ShockProtectionTests.test_ads_study_cannot_cover_an_explicit_conductor_conflict",
+    "test_shock_protection.ShockProtectionTests.test_covered_endpoint_basis_change_invalidates_inherited_ads",
+    "test_shock_protection.ShockProtectionTests.test_inactive_default_switch_state_does_not_invalidate_study",
+    "test_shock_protection.ShockProtectionTests.test_transformer_secondary_must_have_documented_qualified_output",
+    "test_shock_protection.ShockProtectionTests.test_rcd_cannot_ignore_converter_secondary_pen",
+    "test_shock_protection.ShockProtectionTests.test_direct_ups_bypass_uses_active_source_earthing",
+    "test_shock_protection.ShockProtectionTests.test_direct_ups_bypass_does_not_infer_a_pen_split_or_tt_boundary",
+    "test_shock_protection.ShockProtectionTests.test_cascaded_direct_ups_bypasses_check_all_active_inputs",
+]

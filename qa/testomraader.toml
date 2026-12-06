@@ -1,0 +1,28 @@
+# Functional index. A module classification describes what its tests exercise.
+# Exact requirement-to-test links and their applicability belong in coverage.toml.
+[areas]
+"Tegning, kursdata og eksisterende avganger" = [
+    "test_circuit_editor", "test_circuit_fields", "test_diagram_symbols", "test_installation_workflows",
+    "test_pc_workflow", "test_spare_feeder", "test_text_layout", "test_upstream_course",
+]
+"Kabel, belastning og spenningsfall" = [
+    "test_cable_screening", "test_cable_table", "test_endpoint_cable", "test_engine", "test_febdok_reference",
+]
+"Forsyninger, driftsmodi og feilstrømmer" = [
+    "test_ac_fault", "test_coupled_sources", "test_dc_endpoint", "test_endpoint_protection", "test_ups_operation",
+]
+"Vernvalg, produktdata og utløsevilkår" = [
+    "test_abb_s202", "test_fault_trip_evidence", "test_manufacturer_curves", "test_mcb_characteristic",
+    "test_nsx630", "test_protection_characteristics", "test_protection_picker", "test_protection_study",
+    "test_schneider_ic60_2p",
+]
+"Selektivitet og termisk holdfasthet" = [
+    "test_conductor_curve", "test_coordination_exports", "test_coordination_tables", "test_coordination_ui",
+    "test_protection_curves", "test_selectivity_example", "test_thermal_withstand",
+]
+"Normgrunnlag, jordfeil og særkrav" = [
+    "test_norm_stress", "test_shock_protection", "test_special_checks", "test_standard_scope_acceptance",
+]
+"Prosjektfiler, revisjoner og rapporter" = [
+    "test_mcp_revisions", "test_project_sessions", "test_report_schedule", "test_spreadsheet",
+]
