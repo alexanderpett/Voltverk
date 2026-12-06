@@ -223,6 +223,6 @@ class ShockProtectionTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             output = Path(directory) / "shock.html"
             write_report(output, edited, evaluate(edited))
-            report = output.read_text()
+            report = output.read_text(encoding="utf-8").partition("<details><summary>Prosjektdata")[0]
         for expected in ("Beskyttelse mot elektrisk sjokk", "avsnitt 411", "Jordfeilstudie J-03", "Måling PE-01"):
             self.assertIn(expected, report)

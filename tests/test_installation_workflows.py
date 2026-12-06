@@ -235,7 +235,7 @@ class DesktopInstallationWorkflows(unittest.TestCase):
         save_project(project, path)
         with patch("main.filedialog.askopenfilename", return_value=str(path)):
             self.menu("Fil", "Åpne prosjekt…")
-        self.assertEqual(self.app.path, path)
+        self.assertTrue(self.app.path.samefile(path))
         load = self.place("load", 300, 415)
         self.edit(("node", load), {"kw": 3, "pf": 1}, "Ny 3 kW last")
 
