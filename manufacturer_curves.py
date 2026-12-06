@@ -232,14 +232,14 @@ ABB_S202_C_VOLTAGE_REF = (
     "https://library.e.abb.com/public/f99e5a323ad14a50baf08c4fd680f1ba/"
     "Minikatalog_ABB_2020.pdf#page=7"
 )
-ABB_S202_C_MODELS = {f"S202-C{amps:g}": code for amps, _, code, _ in S202_ARTICLES if code}
+ABB_S202_C_ORDERS = frozenset(code for _, _, code, _ in S202_ARTICLES if code)
 
 
 def abb_s202_operating_limit(data):
     """ABB S200 catalogue, 2P C orders, maximum AC operating voltage."""
-    code = data.get("order_code")
-    model = str(data.get("model") or "")
-    if data.get("manufacturer") == "ABB" and code and ABB_S202_C_MODELS.get(model) == code:
+    code = str(data.get("order_code") or "").strip().upper()
+    make = str(data.get("manufacturer") or "").strip().casefold()
+    if make == "abb" and code in ABB_S202_C_ORDERS:
         return 440, ABB_S202_C_VOLTAGE_REF
     return None, ""
 

@@ -120,6 +120,10 @@ class ABBTwoPoleTests(TestCase):
         catalogue_reference = data["max_operating_ac_ref"]
         data.update(max_operating_ac_v=690, max_operating_ac_ref="Prosjektdata")
         self.assertEqual(ac_operating_limit(data), (440, catalogue_reference))
+        for changes in ({"manufacturer": " abb "}, {"model": " s202-c16 "},
+                        {"order_code": " 2cds252001r0164 "}, {"model": "Q16 i tavle"}):
+            with self.subTest(changes=changes):
+                self.assertEqual(ac_operating_limit({**data, **changes}), (440, catalogue_reference))
         data["max_operating_ac_v"] = 380
         self.assertEqual(ac_operating_limit(data), (380, "Prosjektdata"))
         data.update(order_code="Annen artikkel", max_operating_ac_v=690)
