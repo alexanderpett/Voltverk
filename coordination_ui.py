@@ -5,6 +5,7 @@ from copy import deepcopy
 from math import isfinite
 from tkinter import ttk
 
+from coordination_cable import CableReadout, critical, current_record, field, index_rows
 from coordination_plot import (
     PENS,
     VISUAL_LABELS,
@@ -117,6 +118,7 @@ class CoordinationWindow(tk.Toplevel):
         self.probe = None
         self.pair_details = {}
         self.focus_device = None
+        self.cable_context = {}
         self._pending_draw = None
         self._probe_job = None
         self.status = tk.StringVar(self)
@@ -160,6 +162,9 @@ class CoordinationWindow(tk.Toplevel):
         )
         text.pack(side="left", fill="x", expand=True)
         wrap_at_width(text, footer, 0.58, 12)
+        self.cables = CableReadout(self, self._cable_selected, self._show_cable_basis)
+        self.cables.pack(side="bottom", fill="x")
+        ttk.Separator(self).pack(side="bottom", fill="x", padx=8)
         outer = ttk.Panedwindow(self, orient="horizontal")
         outer.pack(fill="both", expand=True, padx=8, pady=(7, 0))
         self.sidebar = ScrollableForm(outer, horizontal=False)
@@ -258,7 +263,8 @@ class CoordinationWindow(tk.Toplevel):
         refs = ttk.Frame(self.pair_page)
         self.pair_page.add(refs, weight=2)
         self.pair_text = browse_text(refs)
-        book.add(source_page, text="Kurvegrunnlag og last")
+        self.source_page = source_page
+        book.add(source_page, text="Grunnlag")
         book.bind("<<NotebookTabChanged>>", self._describe_pair)
         self.source_text = browse_text(source_page)
         self.test_page = ttk.Frame(book, padding=3)
@@ -349,8 +355,12 @@ class CoordinationWindow(tk.Toplevel):
         from protection_study import study_context
 
         model = self._scenario_project()
-        self.context = study_context(model, self.selection, rows)
+        self._cache_evaluation(rows)
+        self.context = study_context(model, self.selection, self.checks)
+        self.cable_context = self.context
         selected = self.context.get("device")
+        if selected and self.context.get("active"):
+            self.zone_contexts[selected["id"]] = self.context
         self.devices = list(self.context.get("chain") or ([selected] if selected else []))
         self.heading.configure(
             text="Strøm–tid · " + (node_name(selected) if selected else "Valgt krets")
@@ -377,12 +387,23 @@ class CoordinationWindow(tk.Toplevel):
         )
         self.motor_picker.current(selected_motor or (1 if self.motors else 0))
         self._update_models()
+        self.change_view(self.view_mode.get())
+        self._select_device()
+        options = self._probe_choices()
+        initial = positive(self.cable_context.get("ik_max_a")) or (
+            options[len(options) // 2] if options else None
+        )
+        self.cut.set(self._fmt_current(initial) if initial else "")
+        self._probe_update()
+        self.update_status()
+
+    def _probe_choices(self):
         options = [
             v
             for v in (
-                self.context.get("ik_min_a"),
-                self.context.get("ik_max_a"),
-                self.context.get("load_a"),
+                self.cable_context.get("ik_min_a"),
+                self.cable_context.get("ik_max_a"),
+                self.cable_context.get("load_a"),
             )
             if positive(v)
         ]
@@ -392,7 +413,7 @@ class CoordinationWindow(tk.Toplevel):
             options.extend(comparison_currents(self.series[idx + 1][1], self.series[idx][1]))
         options = sorted(set(options))
         prefixes = [
-            (title, self.context.get(field))
+            (title, self.cable_context.get(field))
             for title, field in (
                 ("IB", "load_a"),
                 ("Iz", "iz_a"),
@@ -402,14 +423,90 @@ class CoordinationWindow(tk.Toplevel):
         ]
         marked = [title + " · " + self._fmt_current(a) + " A" for title, a in prefixes if positive(a)]
         self.current_input.configure(values=[*marked, *[self._fmt_current(v) for v in options[:120]]])
-        initial = positive(self.context.get("ik_max_a")) or (
-            options[len(options) // 2] if options else None
-        )
-        self.cut.set(self._fmt_current(initial) if initial else "")
-        self.change_view(self.view_mode.get())
-        self._select_device()
-        self._probe_update()
-        self.update_status()
+        return options
+
+    def _cache_evaluation(self, rows=None):
+        from engineering import evaluate
+        from protection_picker import invalidate_replaced_time_bindings
+
+        model = self._scenario_project()
+        changed = {n["id"] for n in model["nodes"] if n["data"] != self.installed[n["id"]]["data"]}
+        if changed:
+            # Use the same evidence bindings as an accepted edit. Reverting a dial in
+            # the draft must still recover the original documents and project state.
+            model = deepcopy(model)
+            for n in model["nodes"]:
+                if n["id"] in changed:
+                    invalidate_replaced_time_bindings(model, self.installed[n["id"]], n["data"])
+        self.review_project = model
+        self.checks = evaluate(model) if rows is None else list(rows)
+        self.cable_values = index_rows(self.checks)
+        self.endpoint_values = {}
+        for row in self.checks:
+            if row["scope"] == "edge" and row["key"] == "endpoint_protection" and row["status"] != "skipped":
+                self.endpoint_values.setdefault(row["id"], []).append(row)
+        self.edges = {e["id"]: e for e in model["edges"]}
+        self.zone_contexts = {}
+
+    def _cable_zone(self):
+        from protection_study import study_context
+
+        uid = self.focus_device
+        if uid not in self.zone_contexts:
+            selection = ("node", uid) if uid else self.selection
+            self.zone_contexts[uid] = study_context(self.review_project, selection, self.checks)
+        self.zone = self.zone_contexts[uid]
+        ids = self.zone.get("protected_cables", [])
+        chosen = self.selection[1] if self.selection and self.selection[0] == "edge" else None
+        # Retain a directly selected cable even in a disconnected or unresolved circuit.
+        if not uid and chosen in self.edges and self.edges[chosen]["data"].get("kind") != "wire":
+            ids = [chosen]
+        device = self.zone.get("device")
+        self.cables.set_zone([self.edges[i] for i in ids if i in self.edges], uid,
+                             node_name(device) if device else "", self.cable_values, chosen)
+
+    def _cable_selected(self):
+        from protection_study import conductor_limits
+
+        self.cable_context = dict(self.zone)
+        ident = self.cables.selected
+        if ident:
+            checks = self.cable_values.get(ident, {})
+            amp = critical(checks.get("ampacity", []))
+            prot = critical(checks.get("protection", []))
+            if amp.get("status") == "skipped":
+                amp = {}
+            if prot.get("status") == "skipped":
+                prot = {}
+            ib = current_record(prot, "ib_a", "actual")
+            iz = current_record(prot, "iz_a", "limit")
+            if iz is None:
+                iz = field(amp, "iz_a", "limit")
+            # Only rows and thermal data for the selected cable belong on this overlay.
+            self.cable_context.update(
+                load_a=ib if ib is not None else field(amp, "ib_a", "actual"),
+                iz_a=iz if iz is not None else (amp.get("cable_capacity") or {}).get("iz_a"),
+                conductor_limits=conductor_limits([self.edges[ident]]),
+            )
+            cases = self.endpoint_values.get(ident, [])
+            if cases:
+                known = [r for r in cases if positive(r.get("ik_min_a"))]
+                least = min(known, key=lambda r: r["ik_min_a"], default={})
+                self.cable_context.update(ik_min_a=least.get("ik_min_a"), ik_min_kind=least.get("fault_type"))
+                missing = sorted({r["fault_type"] for r in cases if not positive(r.get("ik_min_a"))})
+                if missing:
+                    self.cable_context["notes"] = [*self.zone.get("notes", ()),
+                        f"Ik min ved {self.cables.choice.get()} er uavklart for {', '.join(missing)}."]
+            elif len(self.zone.get("protected_cables", ())) > 1:
+                self.cable_context.update(ik_min_a=None, ik_min_kind=None)
+        self._source_details()
+        self._probe_choices()
+        self.schedule_draw()
+
+    def _show_cable_basis(self):
+        self.book.select(self.source_page)
+        self.source_text.yview_moveto(0)
+        self.source_text.focus_set()
 
     @staticmethod
     def _fmt_current(a):
@@ -517,7 +614,7 @@ class CoordinationWindow(tk.Toplevel):
             self._update_tests(None)
             self.device_spec.configure(text="")
             self.setting_hint.configure(text="")
-            self._source_details()
+            self._cable_zone()
             return
         node = self.devices[idx]
         focus_changed = self.focus_device != node["id"]
@@ -571,7 +668,7 @@ class CoordinationWindow(tk.Toplevel):
             ttk.Button(
                 self.setting_box, text="Fyll inn prøveinnstillinger", command=self.trial_defaults
             ).grid(row=len(options), column=0, columnspan=2, sticky="ew", pady=(6, 2))
-        self._source_details()
+        self._cable_zone()
         self.sidebar.bind_fields()
 
     def _update_tests(self, idx):
@@ -640,6 +737,7 @@ class CoordinationWindow(tk.Toplevel):
         for k in old.keys() - after.keys():
             node["data"].pop(k, None)
         node["data"].update({k: v for k, v in after.items() if v != old.get(k)})
+        self._cache_evaluation()
         self._update_models()
         self._select_device()
         self._probe_update()
@@ -669,6 +767,7 @@ class CoordinationWindow(tk.Toplevel):
                 new = apply_setting(new, key, value)
         node = self.devices[index]
         node["data"].update({key: value for key, value in new.items() if value != settings.get(key)})
+        self._cache_evaluation()
         self._update_models()
         self._select_device()
         self._probe_update()
@@ -691,8 +790,8 @@ class CoordinationWindow(tk.Toplevel):
 
     def _source_details(self):
         idx = self.device_picker.current()
-        c = self.context
-        lines = [f"Driftsscenario · {c.get('scenario') or 'Normalstilling'}"]
+        c = self.cable_context
+        lines = [*self.cables.details, "", f"Driftsscenario · {c.get('scenario') or 'Normalstilling'}"]
         if idx >= 0:
             label, curve, data = self.series[idx]
             lines.extend([f"{label} · {node_name(self.devices[idx])}", self.origins[idx]])
@@ -896,13 +995,16 @@ class CoordinationWindow(tk.Toplevel):
             self._pending_draw = self.after_idle(self._draw)
 
     def _draw(self):
+        # An immediate readout/redraw can precede an already queued idle draw.
+        if self._pending_draw is not None:
+            self.after_cancel(self._pending_draw)
         self._pending_draw = None
         self._read_device()
         motor = self.motor_picker.current()
         plot(
             self.canvas,
             self.series,
-            self.context,
+            self.cable_context,
             motor=self.motors[motor - 1] if 0 < motor <= len(self.motors) else None,
             current=self.probe,
             focus=self.device_picker.current(),

@@ -424,7 +424,20 @@ def _solve_scope(children, nodes, incoming, source, order, result, row_phases, b
             # Reuse phase-conductor cable verification; neutral ampacity is a
             # separate criterion because a smaller return conductor is possible.
             before = len(result.results)
-            result.cable_rating(e, amps, breaker, flow.missing)
+            # Use the protective device's actual pole connection for product tests.
+            device_phase = phase[breaker["id"]] if breaker else allocation
+            poles = number(breaker["data"], "poles") if breaker else None
+            device_system, product_voltage = d.get("system"), ll
+            if poles in (1, 2) and device_system == "AC3":
+                physical = branch_phases.get(e["id"])
+                if physical in (*PHASES, "LN"):
+                    device_system, product_voltage = "AC1", volts
+                elif physical == "LL":
+                    device_system, product_voltage = "AC1", ll
+                elif device_phase not in PHASES:
+                    device_system, product_voltage = None, None
+            result.cable_rating(e, amps, breaker, flow.missing, system=device_system, voltage=product_voltage,
+                                frequency=number(d, "frequency"))
             for row in result.results[before:]:
                 if row["key"] in ("ampacity", "protection"):
                     row.update(

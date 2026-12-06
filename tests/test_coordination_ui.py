@@ -188,6 +188,86 @@ class CoordinationLive(unittest.TestCase):
         self.assertTrue(w.canvas.find_withtag("graphic"))
         w.cancel()
 
+    def test_cable_readout_follows_draft_ir_and_upstream_focus(self):
+        edge = next(e for e in self.project["edges"] if e["id"] == "W3")
+        edge["data"]["iz"] = 550
+        w = self.window()
+        head, value = w.cables.cells["protection"]
+        self.assertEqual(w.cables.selected, "W3")
+        self.assertIn("Avvik", head.cget("text"))
+        self.assertIn("Ir 630 · Iz 550 A", value.cget("text"))
+        self.assertEqual(w.cable_context["iz_a"], 550)
+        w.change_setting("ir_a", 504)
+        self.assertIn("Innenfor", head.cget("text"))
+        self.assertIn("Ir 504", value.cget("text"))
+        w._focus_index(1)
+        self.assertEqual(w.cables.selected, "W2")
+        self.assertIn("Vern Q2", w.cables.scope.cget("text"))
+        self.assertIn("Ir 800", value.cget("text"))
+        w._focus_index(0)
+        w.change_setting("ir_a", 630)
+        self.assertIn("Avvik", head.cget("text"))
+        w.cables.more.invoke()
+        self.assertEqual(w.book.select(), str(w.source_page))
+        self.assertIn("Ir overstiger korrigert Iz", w.source_text.get("1.0", "end"))
+        self.assertTrue(w.canvas.find_withtag("continuous-rating"))
+        w.cancel()
+
+    def test_specific_cable_keeps_load_and_i2_separate_on_another_branch(self):
+        p = load_project(EXAMPLE.with_name("Automatsikring-C16.voltverk"))
+        other = copy.deepcopy(p["edges"][-1])
+        other.update(id="W2", target="L2")
+        other["data"].update(tag="W2", iz=12)
+        p["edges"].append(other)
+        p["nodes"].append(dict(id="L2", name="L2", kind="load", data={}, x=0, y=0))
+        w = CoordinationWindow(self.root, p, ("edge", "W1"), self.profiles)
+        self.root.update()
+        self.assertEqual(w.cables.selected, "W1")
+        self.assertIn("øvrige kabler med avvik: 1", w.cables.scope.cget("text"))
+        i2_head, i2 = w.cables.cells["i2"]
+        self.assertIn("Innenfor", i2_head.cget("text"))
+        self.assertIn("23,2 A / 1,45 × Iz 34,8 A", i2.cget("text"))
+        w.cables.choice.current(w.cables.cable_ids.index("W2"))
+        w.cables.choice.event_generate("<<ComboboxSelected>>")
+        self.root.update()
+        self.assertIn("Avvik", i2_head.cget("text"))
+        self.assertIn("17,4 A", i2.cget("text"))
+        self.assertEqual(w.cables.selected, "W2")
+        self.assertIn("IB – · In 16 · Iz 12 A", w.cables.cells["protection"][1].cget("text"))
+        self.assertIsNone(w.cable_context["load_a"])
+        self.assertEqual(w.cable_context["iz_a"], 12)
+        self.assertTrue(all("W2" in limit["label"] for limit in w.cable_context["conductor_limits"]))
+        w.cancel()
+
+    def test_energy_and_skipped_controls_keep_engine_status_and_units(self):
+        from engineering import evaluate
+
+        p = load_project(EXAMPLE.with_name("Automatsikring-C16.voltverk"))
+        rows = evaluate(p)
+        # Use two opposed reported statuses to exercise the presentation of
+        # limits and let-through energy without duplicating a manufacturer model.
+        for row in rows:
+            if row["scope"] == "edge" and row["id"] == "W1":
+                if row["key"] == "adiabatic":
+                    row.update(actual=400000, limit=327184, status="fail", detail="Kilde for faseleder")
+                if row["key"] == "pe_adiabatic":
+                    row.update(actual=None, limit=193600, status="pending", detail="PE-energien mangler")
+        w = CoordinationWindow(self.root, p, ("edge", "W1"), self.profiles, rows, read_only=True)
+        self.root.update()
+        self.assertIn("Avvik", w.cables.cells["adiabatic"][0].cget("text"))
+        self.assertIn("400 000 / k²S² 327 184 A²s", w.cables.cells["adiabatic"][1].cget("text"))
+        self.assertIn("Uavklart", w.cables.cells["pe_adiabatic"][0].cget("text"))
+        self.assertIn("I²t – / k²S² 193 600", w.cables.cells["pe_adiabatic"][1].cget("text"))
+        w.cancel()
+        p["settings"]["scenarios"]["Frakoblet"] = {"Q1": "open"}
+        w = CoordinationWindow(self.root, p, ("edge", "W1"), self.profiles)
+        w.scenario_picker.current(w.scenario_values.index("Frakoblet"))
+        w._change_scenario()
+        self.assertEqual(w.cables.selected, "W1")
+        self.assertTrue(all("Utelatt" in h.cget("text") for h, _ in w.cables.cells.values()))
+        self.assertIsNone(w.cable_context["iz_a"])
+        w.cancel()
+
     def test_modal_restores_parent_grab_after_closing(self):
         parent = tk.Toplevel(self.root)
         parent.update()

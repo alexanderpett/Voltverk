@@ -3,8 +3,9 @@ from dataclasses import dataclass
 import re
 
 from endpoint_cable import cable_reference_estimates
-from engine import fmt, number, protection_current
+from engine import fmt, number
 from engineering import evaluate
+from overload import assess_overload
 
 
 @dataclass(frozen=True)
@@ -14,6 +15,8 @@ class Indication:
     area: float | None
     qualifies: bool
     group: tuple
+    overload_label: str
+    sufficient_cable_reference: bool
 
 
 def _replace(project, edge_id, data):
@@ -59,19 +62,29 @@ class CableScreening:
         trial = _replace(project, self.edge_id, trial_data)
         rows = [r for r in evaluate(trial) if r["id"] == self.edge_id and r["scope"] == "edge"]
         self.cases = [r for r in rows if r["key"] == "endpoint_protection" and r["status"] != "skipped"]
-        self.load = next((n for r in rows if r["key"] == "ampacity"
-                          and (n := number(r, "current_a", zero=True)) is not None), None)
-        self.protector = None
-        ids = {r.get("device_id") for r in self.cases}
-        if len(ids) == 1:
-            self.protector = next((n for n in project["nodes"] if n["id"] in ids), None)
+        coordination = next((r for r in rows if r["key"] == "protection"), {})
+        self.load = number(coordination, "ib_a", zero=True)
+        self.overload_context = coordination.get("overload_context") or {"system": None}
+        self.disabled = {r["key"] for r in rows if r["status"] == "skipped"}
+        self.overload_available = {r["key"] for r in rows} >= {"protection", "i2"}
+        device_id = coordination.get("device_id")
+        self.protector = next((n for n in project["nodes"] if n["id"] == device_id), None)
+        if not self.protector:
+            # A documented fault response can still support the separate cable reference.
+            ids = {r.get("device_id") for r in self.cases}
+            if len(ids) == 1:
+                self.protector = next((n for n in project["nodes"] if n["id"] in ids), None)
 
     def indication(self, raw, after):
         """Cheap table screening. A positive indication never certifies a cable."""
         group, area = _group(raw), number(raw, "area")
 
+        overload_label, overload_failure = "Uavklart", ""
+
         def result(label, detail, qualifies=False):
-            return Indication(label, detail, area, qualifies, group)
+            if overload_failure:
+                detail = f"{detail} {overload_failure}"
+            return Indication(label, detail, area, qualifies and not overload_failure, group, overload_label, qualifies)
 
         basis = after.get("cable_basis") or {}
         if basis.get("usage") in ("instrument", "data"):
@@ -82,12 +95,17 @@ class CableScreening:
         if basis.get("rating_status") == "no_margin":
             return result("Ingen margin", basis.get("rating_reason") or "Ingen termisk margin ved valgt temperatur.")
         device = self.protector["data"] if self.protector else {}
-        setting = protection_current(device)
         iz = number(after, "iz")
-        if iz and setting and setting > iz:
-            return result("Iz < Ir/In", f"Korrigert Iz = {fmt(iz)} A er lavere enn vernets Ir/In = {fmt(setting)} A.")
-        if iz and self.load is not None and self.load > iz:
-            return result("Iz < Ib", f"Korrigert Iz = {fmt(iz)} A er lavere enn Ib = {fmt(self.load)} A.")
+        checks = assess_overload({**self.electrical, **after}, device, load_a=self.load, **self.overload_context)
+        states = {("skipped" if key in self.disabled else check["status"]) for key, check in checks.items()}
+        if self.overload_available and states == {"pass"}:
+            overload_label = "Innen krav"
+        elif states == {"skipped"}:
+            overload_label = "Utelatt"
+        elif "fail" in states:
+            overload_label = "Avvik"
+            violation = next(check for key, check in checks.items() if key not in self.disabled and check["status"] == "fail")
+            overload_failure = violation["detail"]
         if (not self.cases or not self.protector or not number(after, "length")):
             return result("Uavklart", "Lengde og et aktivt oppstrøms vern på samme spenningsnivå trengs for kabelindikasjonen.")
         pairs = [r for r in self.cases if r.get("fault_type") in ("LN", "LL")]

@@ -10,7 +10,7 @@ from tkinter import ttk
 from native_layout import field_label_width, ui_font
 from cable_catalog import GENERAL, CUSTOM, WIRE_A1, WIRE_B1, GROUPS, WIRE_GROUPS, rating_issue
 from cable_table import cable_network, course_installation, rating_context, select_installed_cable
-from field_guidance import guided_input, inherited_context, reference_options
+from field_guidance import fill_iec_overload, guided_input, inherited_context, reference_options
 from engineering import resolve_settings
 from inspector import (
     AC_BREAKER,
@@ -23,6 +23,7 @@ from inspector import (
     CONVERTER,
     DC_SOURCE,
     DC_RETURN,
+    DC_ENERGY_RANGE,
     DC_TRIP,
     DROP,
     EARTH,
@@ -30,6 +31,7 @@ from inspector import (
     ENDPOINT_TIME,
     EXTENSION,
     FEEDTHROUGH,
+    I2_RULES,
     LOAD,
     LOOP,
     META,
@@ -412,7 +414,7 @@ def groups_for(project, scope, obj):
             ("Dokumentasjon av vedvarende DC-feilstrøm", tuple(
                 f for f in TIME if f.key in ("time_device_id", "time_case", "time_source_ref")),
              "Velg vernet og driftsbildet som dokumenterer at feilstrømmen opprettholdes frem til utkobling."),
-            ("Lederens termiske holdfasthet", PHASE_WITHSTAND, ""),
+            ("Lederens termiske holdfasthet", (*PHASE_WITHSTAND, *DC_ENERGY_RANGE), "Angi dokumentert Ik,maks ved kabelstart for dette driftsbildet og øvre DC-energi for hele feilområdet."),
         ])]
         def route_choice(key, title, available):
             existing = route.get(key)
@@ -459,6 +461,8 @@ def groups_for(project, scope, obj):
             (
                 "Kabelkontroll",
                 [
+                    ("Overbelastningsbeskyttelse", I2_RULES,
+                     "Velg det generelle IEC-kravet eller angi et dokumentert krav for denne kabelen. Tomme felt følger mateveien."),
                     ("Spenningsfall", DROP, ""),
                     ("Dokumentert brytetid for valgt feiltype", TIME if ac else tuple(
                         f for f in TIME if f.key not in ("time_case", "time_device_id", "time_source_ref")),
@@ -484,7 +488,7 @@ def groups_for(project, scope, obj):
                 [
                     (
                         "Verninnstilling",
-                        (RATING, *TRIP_SETTING, *PROTECTION, STATE),
+                        (RATING, *TRIP_SETTING, STATE),
                         "",
                     ),
                     ("Bryteevne", AC_BREAKER, ""),
@@ -496,6 +500,11 @@ def groups_for(project, scope, obj):
             (
                 "Utløsedata",
                 [
+                    ("Konvensjonell utløsestrøm", tuple(
+                        f for f in PROTECTION if f.key != "i2_setting_a" or data.get("adjustable_ir")
+                        or data.get("ir_a") is not None or data.get("i2_setting_a") is not None),
+                     "Dokumenterte prøveverdier hentes automatisk for støttede automatsikringer. "
+                     "Her kan du registrere produsentens verdier for en annen utløserspesifikasjon."),
                     (
                         "Garantert AC-brytetid",
                         BOUND,
@@ -871,6 +880,10 @@ class CircuitFields:
                     self._add_field(page, block, row, field)
                 if hint:
                     self._note(block, len(fields), hint)
+                if fields == I2_RULES:
+                    ttk.Button(block, text="Bruk generelt IEC-krav (1,45 × Iz)",
+                               command=lambda: fill_iec_overload(self.variables)).grid(
+                                   row=len(fields) + 1, column=0, columnspan=2, sticky="w", pady=4)
             if self.is_upstream and title == "Kortslutningsdata" and not groups:
                 self.fault_inputs = FaultInputs(page, self.data, self.effective)
             if self.is_upstream and title == ("Mating" if self.kind == "source" else "Nettsystem"):

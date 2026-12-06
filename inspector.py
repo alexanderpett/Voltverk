@@ -210,6 +210,10 @@ DC_TRIP = (
     Field("dc_trip_voltage", "DC-spenning for oppgitt brytetid (V)", positive=True),
     Field("dc_connection_ref", "Dokumentasjon av polkobling, polaritet og L/R"),
 )
+DC_ENERGY_RANGE = (
+    Field("dc_i2t_ik_max_a", "Prospektiv Ik,maks ved kabelstart (+/−, A)", positive=True),
+    Field("dc_i2t_ik_ref", "DC-feilstrømsstudie · kilde til maksimalverdi"),
+)
 DC_RETURN = Field("dc_return_path", "Utførelse av returleder", choices=(
     ("", "Ikke bekreftet"), ("equal", "Lik lengde, materiale og tverrsnitt som turleder"),
     ("other", "Annen returvei"),
@@ -260,7 +264,8 @@ ENDPOINT_TIME = (
 PHASE_WITHSTAND = (
     Field("adiabatic_k", "Faselederens materialfaktor k (A√s/mm²)", positive=True),
     Field("let_through_i2t", "Største gjennomslupne I²t (A²s)", positive=True),
-    Field("adiabatic_ref", "Feil- og temperaturgrunnlag · referanse"),
+    Field("adiabatic_ref", "Materiale og temperaturgrenser · kilde"),
+    Field("let_through_i2t_ref", "Øvre gjennomsluppet I²t · kilde"),
 )
 BOUND = (
     Field("bound_device_id", "ID for installert vern"),
@@ -399,11 +404,14 @@ PE = (
     Field("pe_area", "PE-lederens tverrsnitt (mm²)", positive=True),
     Field("pe_k", "PE-materialfaktor k", positive=True),
     Field("pe_i2t", "Gjennomsluppet I²t (A²s)", positive=True),
-    Field("pe_thermal_ref", "Grunnlag for termisk vurdering"),
+    Field("pe_thermal_ref", "PE-materiale og temperaturgrenser · kilde"),
+    Field("pe_i2t_ref", "Øvre gjennomsluppet I²t ved jordfeil · kilde"),
 )
 PROTECTION = (
     Field("i2_a", "Vernets konvensjonelle utløsestrøm I₂ (A)", positive=True),
     Field("i2_ref", "I₂ · dokumentreferanse"),
+    Field("i2_setting_a", "Ir for dokumentert I₂ (A)", positive=True),
+    Field("i2_time_s", "Dokumentert konvensjonell prøvetid (s)", positive=True),
 )
 I2_RULES = (
     Field("i2_factor", "Grensefaktor for I₂/Iz", positive=True),
@@ -1056,7 +1064,7 @@ class Inspector(ttk.Frame):
             )
             self._data_group("Kortslutning ved kursende · tidskrav", ENDPOINT_TIME)
             self._data_group("Dokumentert brytetid for valgt feiltype", TIME)
-            self._data_group("Termisk holdfasthet · faseleder", PHASE_WITHSTAND)
+            self._data_group("Termisk holdfasthet · faseleder", (*PHASE_WITHSTAND, *DC_ENERGY_RANGE) if self._effective.get("system") == "DC" else PHASE_WITHSTAND)
             self._data_group("Termisk holdfasthet · PE", PE)
         if kind == "junction_box":
             self._data_group(

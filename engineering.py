@@ -258,6 +258,14 @@ def _basis(project, nodes, edges):
             for key in ("voltage", "frequency", "earthing"):
                 out.pop(key, None)
                 src.pop(key, None)
+        # A replacement overload multiplier and its citation are one design
+        # decision. A partial local override must not silently borrow unrelated evidence.
+        rule_pair = ("i2_factor", "i2_rule_ref")
+        if isinstance(values, dict) and any(values.get(k) not in (None, "") for k in rule_pair):
+            for k in rule_pair:
+                if values.get(k) in (None, ""):
+                    out.pop(k, None)
+                    src.pop(k, None)
         for key in INHERITED:
             if isinstance(values, dict) and values.get(key) not in (None, ""):
                 out[key] = values[key]
@@ -893,6 +901,8 @@ def evaluate(project):
         rows.append(_row(node, "protection_system", "Spenningsart for valgt vernprofil",
                          status, detail, actual=actual, limit=documented))
     rows.extend(missing_endpoint_rows(project, rows))
+    from thermal_withstand import assess_rows
+    assess_rows(project, rows, basis)
     auxiliary = {n["id"]: n for n in nodes if "_ups_owner" in n}
     for row in rows:
         if row["scope"] == "node" and row["id"] in auxiliary:

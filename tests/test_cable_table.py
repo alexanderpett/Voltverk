@@ -335,7 +335,7 @@ class CableChoiceScreeningWindow(unittest.TestCase):
                 yield child
                 yield from descendants(child)
 
-        def choose(accept):
+        def choose(accept, *, expected_area="4", expected_overload="Avvik"):
             errors = []
             def interact():
                 win = next(w for w in root.winfo_children() if isinstance(w,tk.Toplevel))
@@ -355,8 +355,9 @@ class CableChoiceScreeningWindow(unittest.TestCase):
                     buttons["Vis minste kandidat"].invoke()
                     win.update()
                     picked = tree.selection()[0]
-                    self.assertEqual(tree.set(picked,"area"), "4")
+                    self.assertEqual(tree.set(picked,"area"), expected_area)
                     self.assertEqual(tree.set(picked,"fit"), "Mulig")
+                    self.assertEqual(tree.set(picked,"overload"), expected_overload)
                     review = next(w for w in controls if isinstance(w,tk.Text)
                                   and str(w).startswith(tabs.select()))
                     self.assertIn("Kortslutning ved kursenden", review.get("1.0","end"))
@@ -376,3 +377,9 @@ class CableChoiceScreeningWindow(unittest.TestCase):
         self.assertEqual(chosen["cable_product"]["area"], 4)
         self.assertIn(chosen["cable_basis"], rows)
         self.assertEqual(project,snapshot)
+        # At 45 °C the 4 mm² cable passes the ideal-source test. The stricter I₂
+        # limit needs 6 mm², which the recommendation now selects for review.
+        next(n for n in project["nodes"] if n["kind"] == "motor")["data"]["kw"] = 1
+        edge["data"].update(ambient_temp=45, i2_factor=.6, i2_rule_ref="Lokalt krav")
+        snapshot = deepcopy(project)
+        self.assertIsNone(choose(False, expected_area="6", expected_overload="Innen krav"))

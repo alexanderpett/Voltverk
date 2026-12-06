@@ -155,7 +155,7 @@ def plot(
     w, h = canvas.winfo_width(), canvas.winfo_height()
     if w < 170 or h < 115:
         return
-    legend_width = min(198, max(138, w * 0.205)) if w >= 535 and h >= 210 else 0
+    legend_width = min(198, max(138, w * 0.205)) if w >= 535 and h >= 170 else 0
     left, right, top, bottom = 62, w - 18 - legend_width, 29, h - 42
     canvas.create_rectangle(left, top, right, bottom, fill="#f9fcfc", outline="#92a5a9")
     font = ("TkDefaultFont", 8)
@@ -189,6 +189,9 @@ def plot(
         markers = [
             (label, positive(context.get(key)), color, dash) for label, key, color, dash in MARKERS
         ]
+        if context.get("ik_min_kind"):
+            markers = [(f"{label} {context['ik_min_kind']}" if label == "Ik min" else label, a, color, dash)
+                       for label, a, color, dash in markers]
         amps.extend(a for _, a, _, _ in markers if a)
     trace = motor.get("points", []) if motor and overlays else []
     for t, a in trace:
@@ -218,7 +221,8 @@ def plot(
     for label, a, color, dash in markers:
         if a:
             quantity = no(a / 1000) + " kA" if label.startswith("Ik") and a >= 1000 else no(a) + " A"
-            legend.append(("line", color, dash, f"{label}  {quantity}"))
+            description = f"{label}  {quantity}" + (" · varig" if label == "Iz" else "")
+            legend.append(("line", color, dash, description))
     if trace:
         legend.append(("test", "#953257", (), "Motorstart"))
     for limit, _ks in conductors:
@@ -329,7 +333,12 @@ def plot(
             if not a:
                 continue
             px = x(a)
-            canvas.create_line(px, top, px, bottom, fill=color, dash=dash, width=1.5, tags="criterion")
+            # Iz is a continuous rating, not a time-dependent limit through a fault.
+            if label == "Iz":
+                canvas.create_polygon(px - 4, top, px + 4, top, px, top + 8,
+                                      fill=color, tags=("criterion", "continuous-rating"))
+            else:
+                canvas.create_line(px, top, px, bottom, fill=color, dash=dash, width=1.5, tags="criterion")
             level = next(
                 (
                     level
@@ -342,7 +351,7 @@ def plot(
             canvas.create_text(
                 min(px + 3, right - 42),
                 top + 3 + 14 * level,
-                text=label,
+                text="Iz (varig)" if label == "Iz" else label,
                 anchor="nw",
                 font=font,
                 fill=color,

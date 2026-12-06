@@ -401,11 +401,15 @@
         "pe_area": 2.5,
         "pe_k": 176,
         "pe_thermal_ref": "Separat, isolert PE i Cu/XLPE, fra 30 °C til 250 °C. Schneider Electric, Electrical Installation Guide, figur G60. https://www.electrical-installation.org/enwiki/Sizing_of_protective_earthing_conductor",
-        "description": "Øvingskurs med 4 mm² Cu/XLPE faseledere og separat mekanisk beskyttet PE på 2,5 mm². Iz etter korreksjon er satt til 24 A for eksempelet."
+        "description": "Øvingskurs med 4 mm² Cu/XLPE faseledere og separat mekanisk beskyttet PE på 2,5 mm². Iz er oppgitt som korrigert strømføringsevne i øvingen."
       }
     }
   ],
   "settings": {
+    "defaults": {
+      "i2_factor": 1.45,
+      "i2_rule_ref": "IEC 60364-4-43:2023, 431.4.2 (3)"
+    },
     "scenario": "Normal drift",
     "scenarios": {
       "Normal drift": {}
@@ -413,6 +417,7 @@
     "import_notes": [
       "Syntetisk øvingsanlegg. Velg Q1 og åpne Strøm–tid og selektivitet. Automatsikringen er Siemens 5SL6316-7. Katalogopplysninger og kildereferanser følger vernet.",
       "For dette 16 A C-vernet ligger prøvestrømmene I1, I2, I3, I4 og I5 henholdsvis ved 18,08 A, 23,2 A, 40,8 A, 80 A og 160 A. Hver prøvestrøm har egne prøvingsvilkår.",
+      "I det opprinnelige oppsettet er det generelle overbelastningskravet fra IEC 60364-4-43:2023, 431.4.2 valgt. Aktuell I₂ og grense for W1 finnes i verifikasjonen.",
       "Motordrift, startprofil, forlegning og trefasede feilstrømmer er forutsatt for øvingen. PE-lederen har egen termisk grense. Vernets gjennomslupne energi og jordfeilstrøm er ikke oppgitt."
     ]
   }

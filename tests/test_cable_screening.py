@@ -27,6 +27,7 @@ class CableCandidateTests(unittest.TestCase):
         return screen.indication(raw, after)
 
     def test_smallest_comparable_section_is_conditional_and_tracks_length(self):
+        self.project["nodes"][-1]["data"]["kw"] = 1
         screen = CableScreening(self.project, self.edge, self.electrical)
         snapshot = deepcopy(self.project)
         thin, thicker = self.screen(2.5, screen), self.screen(4, screen)
@@ -45,6 +46,37 @@ class CableCandidateTests(unittest.TestCase):
         rows = screen.selection_checks(after)
         self.assertTrue(any("kursenden" in k and "Mangler grunnlag" in d for k, d in rows))
         self.assertEqual(self.project, snapshot)
+
+    def test_known_overload_cannot_be_recommended_even_with_adequate_fault_reference(self):
+        self.edge["data"]["ambient_temp"] = 45
+        screen = CableScreening(self.project, self.edge, self.electrical)
+        fit = self.screen(10, screen)
+        self.assertEqual(fit.overload_label, "Avvik")
+        self.assertTrue(fit.sufficient_cable_reference)
+        self.assertEqual(fit.label, "Mulig")
+        self.assertFalse(fit.qualifies)
+        self.assertIn("IB overstiger In", fit.detail)
+
+    def test_same_i2_result_in_catalogue_and_checked_installation(self):
+        self.project["nodes"][-1]["data"]["kw"] = 1
+        self.edge["data"]["ambient_temp"] = 45
+        self.edge["data"].update(i2_factor=.3, i2_rule_ref="Strengere prosjektkrav")
+        screen = CableScreening(self.project, self.edge, cable_network(self.project, self.edge))
+        raw = self.products[4]
+        proposal = select_installed_cable(self.edge["data"], raw, screen.electrical)
+        fit = screen.indication(raw, proposal)
+        self.assertEqual(fit.overload_label, "Avvik")
+        self.assertIn("I₂ = 23,2 A", fit.detail)
+        self.assertFalse(fit.qualifies)
+        actual = next(text for title, text in screen.selection_checks(proposal) if "I₂ ≤" in title)
+        self.assertIn("Avvik", actual)
+        self.assertIn("I₂ = 23,2 A", actual)
+        self.edge["data"].update(i2_factor=1.45, i2_rule_ref="Overlastkrav")
+        screen = CableScreening(self.project, self.edge, cable_network(self.project, self.edge))
+        self.assertEqual(self.screen(4, screen).overload_label, "Innen krav")
+        self.edge["data"]["skip_i2"] = True
+        screen = CableScreening(self.project, self.edge, cable_network(self.project, self.edge))
+        self.assertEqual(self.screen(4, screen).overload_label, "Uavklart")
 
     def test_candidate_never_reuses_previous_products_loop(self):
         raw = self.products[2.5]

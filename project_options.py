@@ -6,7 +6,7 @@ from tkinter import ttk, simpledialog, messagebox
 from engineering import SWITCHES, state_of
 from equipment_types import NAMES
 from ups_operation import MODES, operating_mode
-from field_guidance import guided_input
+from field_guidance import fill_iec_overload, guided_input
 
 
 def edit_basis(app):
@@ -16,8 +16,15 @@ def edit_basis(app):
     w = tk.Toplevel(app.root)
     w.title("Prosjektets beregningsgrunnlag")
     w.transient(app.root)
-    f = ttk.Frame(w, padding=16)
-    f.pack(fill="both", expand=True)
+    from native_layout import ScrollableForm, place_dialog
+    place_dialog(w, app.root, (710, 665))
+    bar = ttk.Frame(w, padding=(10, 6))
+    bar.pack(side="bottom", fill="x")
+    form = ScrollableForm(w)
+    form.pack(fill="both", expand=True)
+    f = form.content
+    f.configure(padding=16)
+    f.columnconfigure(1, weight=1)
     ttk.Label(f, text="Standarder og arvede verdier", font=("Segoe UI", 14, "bold")).grid(
         row=0, column=0, columnspan=2, sticky="w", pady=6
     )
@@ -28,6 +35,8 @@ def edit_basis(app):
         ("frequency", "Frekvens (Hz)"),
         ("earthing", "Fordelingssystem"),
         ("ambient_temp", "Omgivelsestemperatur for kabler (°C)"),
+        ("i2_factor", "Overbelastning · grensefaktor for I₂/Iz"),
+        ("i2_rule_ref", "Kravreferanse for I₂/Iz"),
         ("drop_limit", "Grense for spenningsfall (%)"),
         ("drop_ref", "Kravreferanse for spenningsfall"),
         ("time_limit", "Registrert feiltype · tillatt brytetid (s)"),
@@ -49,7 +58,7 @@ def edit_basis(app):
             widget = ttk.Combobox(f, values=tuple(systems.values()), state="readonly", textvariable=vs[k])
         else:
             widget = guided_input(f, vs[k], k, label=label, project=app.project, data=data,
-                                  numeric=k in ("voltage", "frequency", "time_limit", "endpoint_time_limit", "drop_limit", "ambient_temp"),
+                                  numeric=k in ("voltage", "frequency", "time_limit", "endpoint_time_limit", "i2_factor", "drop_limit", "ambient_temp"),
                                   width=35)
         widget.grid(row=i, column=1, sticky="ew")
     choices = ttk.Frame(f)
@@ -64,6 +73,7 @@ def edit_basis(app):
         ttk.Button(choices, text=short, command=lambda target=short: include_standard(target)).pack(
             side="left", padx=2
         )
+    ttk.Button(choices, text="Bruk 1,45 × Iz (IEC)", command=lambda: fill_iec_overload(vs)).pack(side="left", padx=2)
     ttk.Label(
         f,
         text="Velg standardene for anlegget og angi utgave. Skill flere med semikolon. En kurs kan ha eget grunnlag.",
@@ -87,7 +97,7 @@ def edit_basis(app):
                 if k == "ambient_temp":
                     from cable_catalog import ambient_value
                     out[k] = ambient_value(raw)
-                elif k in ("voltage", "frequency", "time_limit", "endpoint_time_limit", "drop_limit"):
+                elif k in ("voltage", "frequency", "time_limit", "endpoint_time_limit", "i2_factor", "drop_limit"):
                     val = float(raw.replace(",", "."))
                     if not math.isfinite(val) or val < 0 or (k != "drop_limit" and val == 0):
                         raise ValueError
@@ -106,10 +116,9 @@ def edit_basis(app):
             app.update_all()
         w.destroy()
 
-    bar = ttk.Frame(f)
-    bar.grid(row=len(fields) + 3, columnspan=2, sticky="e")
-    ttk.Button(bar, text="Avbryt", command=w.destroy).pack(side="left")
-    ttk.Button(bar, text="Bruk", command=save).pack(side="left", padx=5)
+    ttk.Button(bar, text="Bruk", command=save).pack(side="right", padx=5)
+    ttk.Button(bar, text="Avbryt", command=w.destroy).pack(side="right")
+    form.bind_fields()
     w.grab_set()
 
 

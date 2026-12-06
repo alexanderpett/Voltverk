@@ -5,12 +5,20 @@ from math import hypot, isfinite, sqrt
 import tkinter as tk
 from tkinter import ttk
 
+from overload import IEC_OVERLOAD_RULE
+
 
 @dataclass(frozen=True)
 class Advice:
     prompt: str
     help: str
     suggestions: tuple[str, ...] = ()
+
+
+def fill_iec_overload(variables):
+    """Apply the explicitly selected general overload criterion to the current draft."""
+    variables["i2_factor"].set("1,45")
+    variables["i2_rule_ref"].set(IEC_OVERLOAD_RULE)
 
 
 def _group(keys, prompt, help_, suggestions=()):
@@ -68,6 +76,10 @@ for rows in (
     _group("pf input_pf ext_pf feedthrough_pf generator_pf", "cos φ fra lastdata", "Bruk dokumentert effektfaktor for last og driftspunkt. Skriv et desimaltall over 0 til og med 1."),
     _group("efficiency", "η fra virkningsgradskurven", "Oppgi virkningsgraden ved aktuell last som andel. For eksempel registreres 96 % som 0,96."),
     _group("design_demand_factor", "Fra dokumentert lastliste", "Angi samtidighetsfaktoren fra lastlisten som andel over 0 til og med 1."),
+    _group("i2_factor", "Velg krav eller angi faktor", "Grensen i ampere er faktoren multiplisert med kabelens korrigerte Iz. Velg IEC-knappen for det generelle kravet, eller angi prosjektets verdi og kravreferanse."),
+    _group("i2_rule_ref", "Dokument, utgave og punkt", "Angi kravet til forholdet mellom vernets konvensjonelle utløsestrøm og kabelens strømføringsevne i denne kursen."),
+    _group("i2_setting_a", "Fra utløserens datablad", "Angi Ir som den dokumenterte I₂-verdien gjelder ved. Kontrollen bruker den aktuelle innstillingen."),
+    _group("i2_time_s", "Fra produsentens prøvedata", "Konvensjonell prøvetid for oppgitt I₂ i sekunder. Se prøvetiden i verndokumentasjonen."),
     _group("rating ir_a i2_a", "Fra verndata", "Bruk vernets merkedata eller faktiske utløserinnstilling. «Velg vern…» henter apparatdata fra produktbiblioteket."),
     _group("iz neutral_iz", "Fra korrigert kabelgrunnlag", "Bruk strømføringsevnen etter korreksjon for den aktuelle lederens forlegning, omgivelsestemperatur og gruppering."),
     _group("rho neutral_rho ext_rho dc_rho_max", "Fra kabelens lederdata", "Oppgi resistivitet for angitt materiale og temperatur i Ω·mm²/m. Kabelvelgeren kan hente dokumenterte lederdata."),
@@ -86,7 +98,7 @@ for rows in (
     _group("endpoint_time_override", "Valgfritt prosjektkrav", "Oppgi avvikende tidsgrense i sekunder sammen med en dokumentert begrunnelse."),
     _group("endpoint_time_reason", "Begrunnelse og dokument", "Beskriv hva som begrunner prosjektets avvikende kortslutningsgrense."),
     _group("adiabatic_k", "Fra kabelens temperaturgrunnlag", "Oppgi k i A√s/mm² for ledermaterialet, isolasjonen og start- og sluttemperaturene som gjelder ved feilen."),
-    _group("drop_limit time_limit ext_drop_limit ext_fault_time_limit i2_factor", "Fra prosjektets kravgrunnlag", "Oppgi grensen som gjelder denne kursen, fra angitt standardpunkt eller prosjektkrav. Registrer tilhørende kravreferanse."),
+    _group("drop_limit time_limit ext_drop_limit ext_fault_time_limit", "Fra prosjektets kravgrunnlag", "Oppgi grensen som gjelder denne kursen, fra angitt standardpunkt eller prosjektkrav. Registrer tilhørende kravreferanse."),
     _group("time_override drop_override", "Prosjektets lokale grense", "Angi avvikende prosjektgrense for denne kursen og fyll inn begrunnelsen. Sammenlign også med referansekravet."),
     _group("time_reason drop_reason", "Begrunnelse og referanse", "Oppgi årsak, kravstiller og dokumentreferanse for den lokale grensen."),
     _group("time bound_t_s trip_s ext_fault_trip_s ex_trip_s", "Total brytetid fra vernkurve", "Bruk dokumentert øvre totale brytetid ved aktuell feilstrøm, driftsinnstilling og feiltype."),
@@ -99,7 +111,9 @@ for rows in (
     _group("ex_trip_ia_in", "Fra vernvurderingen", "Oppgi IA/In som ble brukt til å bestemme brytetiden til motorvernet."),
     _group("ext_current", "Fra forventet belastning", "Oppgi dimensjonerende strøm gjennom skjøteledningen for lasten som skal tilkobles."),
     _group("adiabatic_k pe_k", "Fra leder- og isolasjonsdata", "Bruk k-verdien for ledermateriale, isolasjon og de aktuelle start- og sluttemperaturene."),
-    _group("let_through_i2t pe_i2t", "Fra vernets I²t-kurve", "Hent største gjennomslupne energi i A²s ved dimensjonerende feilstrøm og spenning fra produsentens kurve."),
+    _group("let_through_i2t pe_i2t", "Fra vernets I²t-kurve", "Oppgi dokumentert øvre total gjennomsluppet energi for installert vern, innstilling og hele feilstrømområdet ved aktuell spenning."),
+    _group("dc_i2t_ik_max_a dc_i2t_ik_ref", "Fra DC-feilstrømsstudien", "Bruk prospektiv maksimal pol–pol-strøm ved starten av kabelen, med aktuell driftstilstand, spenning og kildeimpedans."),
+    _group("let_through_i2t_ref pe_i2t_ref", "Fra energi- eller prøvedokumentasjonen", "Oppgi dokument, revisjon og tabell eller figur som gir øvre total I²t for dette vernet. Bekreft gyldighetsområdet i Kursdata."),
     _group("earth_roles", "Velg eller skriv funksjoner", "Oppgi dokumenterte jordingsfunksjoner. Flere kan skilles med komma i samsvar med anleggets jordingsfilosofi.", ("PE", "IE", "IS", "FE", "PE, IE", "PE, IS")),
     _group("mesh_op_r mesh_op_x mesh_op_e mesh_op_angle", "Fra stasjonær kildemodell", "Hent verdien fra dokumentert stasjonær modell ved tomgang. Spenning og fasevinkel må ha felles referanse for samkjørte kilder."),
     _group("rated_kva generator_kw generator_xdpp", "Fra maskinens merkedata", "Bruk ytelsen eller reaktansen på produsentens merkegrunnlag for det aktuelle utstyret."),

@@ -789,7 +789,7 @@ class EquipmentDialog:
             columns = [
                 ("make", "Fabrikat", 82), ("class", "Bryterklasse", 95),
                 ("unit", "Utløser / kar.", 92), ("poles", "Poler", 43), ("amp", "In (A)", 55),
-                ("drift", "IB / In, Ir", 92), ("motor", "Start", 100), ("time", "Kortsl. ved ende", 109),
+                ("drift", "IB / In, Ir", 92), ("overload", "Overlastvern", 98), ("motor", "Start", 100), ("time", "Kortsl. ved ende", 109),
                 ("breaking", "Bryteevne", 107),
             ]
         if self.screening:
@@ -856,6 +856,7 @@ class EquipmentDialog:
                     "Registrert tidsgrunnlag",
                     "Motorstart",
                     "Dimensjonerende strøm IB",
+                    "Overlastbeskyttelse",
                     "Bryteevne",
                     "Produktdata",
                 ),
@@ -935,7 +936,7 @@ class EquipmentDialog:
             self.details()
             return
         field = {"fit": "Egnethet", "time": self.time_caption, "motor": "Motorstart", "drift": "Dimensjonerende strøm IB",
-                 "breaking": "Bryteevne"}.get(column)
+                 "breaking": "Bryteevne", "overload": "Overlastbeskyttelse"}.get(column)
         if field:
             self.detail_mode.set(field)
             self.pages.select(1)
@@ -1008,19 +1009,19 @@ class EquipmentDialog:
         for index, r in enumerate(rows):
             d = r["data"]
             scores = (
-                [v.label for v in self.screening.assess(r, full=False)]
+                [v.label for v in self.screening.assess_with_overload(r, full=False)]
                 if self.screening
                 else []
             )
             if scores and scores[0] == PENDING_TIME:
                 self._pending_candidates.add(r["id"])
             if self.screening:
-                score_time, score_motor, score_load = scores
+                score_time, score_motor, score_load, score_overload = scores
                 breaking = self.screening.breaking(r)
-                fit = self.screening.suitability(r, self.screening.assess(r, full=False), breaking)
+                fit = self.screening.suitability(r, self.screening.assess_with_overload(r, full=False), breaking)
                 capacity = breaking.label
                 values = (fit.label, d.get("manufacturer", "—"), device_class(r), d.get("trip_unit") or characteristic(d) or "—",
-                          pole_label(d.get("poles")), facet_value(r, "rating"), score_load, score_motor, score_time, capacity)
+                          pole_label(d.get("poles")), facet_value(r, "rating"), score_load, score_overload, score_motor, score_time, capacity)
             else:
                 values = (d.get("manufacturer", ""), d.get("rating", ""))
             if self.shows_basis:
@@ -1088,6 +1089,7 @@ class EquipmentDialog:
                     self.screening.cache[ident] = results
                     self._pending_candidates.discard(ident)
                     self.tree.set(ident, "time", results[0].label)
+                    self.tree.set(ident, "overload", results[3].label)
                     r = self.rows[ident]
                     self.tree.set(ident, "fit", self.screening.suitability(r, results, self.screening.breaking(r)).label)
                     changed.add(ident)
@@ -1110,7 +1112,8 @@ class EquipmentDialog:
                 try:
                     result = screen.calculate_candidate(row)
                 except (ValueError, ArithmeticError) as exc:
-                    result = (Result("Uavklart", str(exc)), *partial)
+                    error = Result("Uavklart", str(exc))
+                    result = (error, *partial[:2], error)
                 outcomes.append((ident, result))
             return outcomes
         if self._executor is None:
@@ -1240,18 +1243,18 @@ class EquipmentDialog:
                 if isinstance(rating, dict) and all(k in rating for k in ("min_v","max_v","ka")):
                     text += f"\nIcu ved {rating['min_v']}–{rating['max_v']} V AC · {rating['ka']} kA"
         if self.screening and row:
-            labels = (self.time_caption, "Motorstart", "Dimensjonerende strøm IB", "Bryteevne")
+            labels = (self.time_caption, "Motorstart", "Dimensjonerende strøm IB", "Overlastbeskyttelse", "Bryteevne")
             from protection_picker import PENDING_TIME
 
             if self.staged_id == row["id"] and self.staged_screen:
                 screen = self.staged_screen
                 mounted = {"id": row["id"], "installed": True}
-                results = (*screen.assess(mounted), screen.breaking(mounted))
+                results = (*screen.assess_with_overload(mounted), screen.breaking(mounted))
             else:
-                results = (*self.screening.assess(row, full=False), self.screening.breaking(row))
+                results = (*self.screening.assess_with_overload(row, full=False), self.screening.breaking(row))
             if results[0].label != PENDING_TIME:
                 self._pending_candidates.discard(row["id"])
-            for column, result in zip(("time", "motor", "drift", "breaking"), results):
+            for column, result in zip(("time", "motor", "drift", "overload", "breaking"), results):
                 self.tree.set(row["id"], column, result.label)
             details = [
                 f"{title} · {result.label}\n{result.reason}"
@@ -1260,7 +1263,7 @@ class EquipmentDialog:
             mode = self.detail_mode.get()
             check = self.staged_screen if self.staged_id == row["id"] and self.staged_screen else self.screening
             assessed = {"id": row["id"], "installed": True} if check is self.staged_screen else row
-            fit = check.suitability(assessed, results[:3], results[3])
+            fit = check.suitability(assessed, results[:4], results[4])
             self.tree.set(row["id"], "fit", fit.label)
             if mode == "Egnethet":
                 text = fit.label + "\n" + fit.reason
@@ -1487,6 +1490,9 @@ def apply_equipment(node, profile):
         "ex_marking",
         "i2_a",
         "i2_ref",
+        "i2_setting_a",
+        "i2_time_s",
+        "previous_i2_evidence",
         "ac_breaking_ka",
         "ac_breaking_ref",
         "trip_a",

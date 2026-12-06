@@ -47,28 +47,11 @@ def _earthing(obj):
                   if document else f"Angi dokumentreferanse for vurdering av {EARTH[role]}.")
         yield _result(obj, key, f"{role} · dokumentasjon", "pass" if document else "pending",
                       detail, actual=document or None, limit="Dokumentert vurdering")
-    if "source" not in obj or not any(k in data for k in ("pe_area","pe_k","pe_i2t","pe_thermal_ref")):
-        return
-    area = number(data, "pe_area")
-    k = number(data, "pe_k")
-    energy = number(data, "pe_i2t")
-    document = ref(data, "pe_thermal_ref")
-    if "PE" not in roles or not all((area, k, energy, document)):
-        yield _result(obj, "pe_adiabatic", "PE · adiabatisk holdfasthet", "pending",
-                      "Angi PE-funksjon, PE-tverrsnitt, material-/temperaturfaktor k, største "
-                      "gjennomslupne I²t og grunnlag for feilområdet, vernet og kabelens temperaturgrenser.")
-        return
-    ks = k * area
-    maximum = ks * ks
-    if not math.isfinite(maximum) or maximum <= 0:
-        yield _result(obj, "pe_adiabatic", "PE · adiabatisk holdfasthet", "pending",
-                      "Inndata overskrider beregningsområdet.")
-        return
-    yield _result(obj, "pe_adiabatic", "PE · adiabatisk holdfasthet",
-                  "pass" if energy <= maximum else "fail",
-                  f"Største gjennomslupne energi {fmt(energy)} A²s. (kS)² = "
-                  f"({fmt(k)} × {fmt(area)} mm²)² = {fmt(maximum)} A²s. Grunnlag: {document}.",
-                  actual=energy, limit=maximum, unit="A²s")
+    if "source" in obj and data.get("kind") != "wire" and (
+        "PE" in roles or any(k in data for k in ("pe_area", "pe_k", "pe_i2t", "pe_thermal_ref"))
+    ):
+        from thermal_withstand import PE, material_row
+        yield material_row(obj, PE)
 
 
 def _motor(node, nodes, incoming, topology):

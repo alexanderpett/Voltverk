@@ -180,6 +180,24 @@ class DesktopCircuitWorkflow(unittest.TestCase):
         self.assertEqual(self.app.project, original)
         self.assertFalse(self.app.history)
 
+    def test_opt_in_iec_overload_requirement_saves_factor_with_citation(self):
+        from field_guidance import IEC_OVERLOAD_RULE
+        from tkinter import ttk
+
+        self.app.basis()
+        dialog = next(w for w in self.root.winfo_children() if isinstance(w, tk.Toplevel))
+        stack = [dialog]
+        buttons = {}
+        while stack:
+            widget = stack.pop()
+            stack.extend(widget.winfo_children())
+            if isinstance(widget, ttk.Button):
+                buttons[widget["text"]] = widget
+        buttons["Bruk 1,45 × Iz (IEC)"].invoke()
+        buttons["Bruk"].invoke()
+        defaults = self.app.project["settings"]["defaults"]
+        self.assertEqual((defaults["i2_factor"], defaults["i2_rule_ref"]), (1.45, IEC_OVERLOAD_RULE))
+
     def test_tooltip_setting_is_available_to_nested_dialogs(self):
         self.app.help_bubbles.set(False)
         self.app.toggle_help()

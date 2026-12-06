@@ -39,13 +39,13 @@ BASE_RELEASE_HASHES = {
 # engineering fixtures, debug tools, customer data and temporary helper scripts.
 MODULES = frozenset("""
 ac_fault cable_catalog cable_screening cable_table circuit_editor circuit_fields coupled_sources
-coordination_export coordination_plot coordination_tables coordination_ui
+coordination_cable coordination_export coordination_plot coordination_tables coordination_ui
 dc_endpoint endpoint_cable endpoint_protection endpoint_report fault_trip_evidence
 diagram_symbols drawing editor_actions engine engineering equipment_library equipment_types field_guidance
-inspector main manufacturer_curves mcb_characteristic mcp_server native_layout nsx630_characteristic phase_loads
+inspector main manufacturer_curves mcb_characteristic mcp_server native_layout nsx630_characteristic overload phase_loads
 project project_options project_history_ui project_sessions protection_picker
 protection_characteristics protection_curves protection_study protective_catalog remedies report report_print result_values special_checks
-spreadsheet table_import time_current upstream ups_operation
+spreadsheet table_import thermal_withstand time_current upstream ups_operation
 """.split())
 PUBLIC_DATA = (
     "Brukerveiledning.md", "Faggrunnlag.html", "README.md", "CONTRIBUTING.md", "THIRD_PARTY.md", "LICENSE", "cable_catalog_data.csv",
@@ -74,7 +74,7 @@ except Exception:
     ctypes.windll.user32.MessageBoxW(None, traceback.format_exc(), 'Voltverk', 16)
     raise SystemExit(1)
 """
-INSTRUCTIONS = """Voltverk 2.6.0-rc.4 for Windows x64
+INSTRUCTIONS = """Voltverk 2.6.0-rc.5 for Windows x64
 
 Velg «Pakk ut alle» på ZIP-filen, åpne mappen Voltverk og dobbeltklikk
 Voltverk.exe. Hele mappen kan flyttes samlet. Programmet kjører lokalt.

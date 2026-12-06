@@ -295,6 +295,43 @@ class CandidateTests(unittest.TestCase):
         screen.context["ik_max_a"] = 7000
         self.assertIn("for lav", screen.breaking(candidate).label)
 
+    def test_candidate_overload_covers_every_protected_cable_and_uses_proposed_device(self):
+        p, q, c, mounted, profiles = fixture()
+        c.update(area=6, iz=50, i2_factor=1.45, i2_rule_ref="Krav A")
+        p["nodes"].append(dict(id="last2", name="Last 2", kind="load", x=0, y=0, data=dict(kw=1, pf=.9)))
+        p["edges"].append(dict(id="W2", source=q["id"], target="last2", name="Lysavgang",
+                               data=dict(kind="cable", area=6, iz=50, i2_factor=1, i2_rule_ref="Strengere lyskrav")))
+        before = deepcopy(p)
+        screen = Screening(p, q)
+        actual = screen.assess_with_overload(mounted)[3]
+        self.assertEqual(actual.label, "Avvik")
+        self.assertIn("Lysavgang", actual.reason.splitlines()[0])
+        self.assertIn("I₂ 58 A · tillatt I₂ 50 A", actual.reason)
+        self.assertIn("Strengere lyskrav", actual.reason)
+        proposed = profiles["ABB-S203-C32"]
+        self.assertEqual(screen.assess_with_overload(proposed, full=False)[3].label, "Beregner…")
+        self.assertEqual(screen.assess_with_overload(proposed)[3].label, "Innen krav")
+        self.assertIn("I₂ 46,4 A", screen.assess_with_overload(proposed)[3].reason)
+        self.assertEqual(p, before)
+        del c["i2_rule_ref"]
+        self.assertEqual(Screening(p, q).assess_with_overload(proposed)[3].label, "Uavklart")
+        c.update(i2_rule_ref="Krav A", skip_i2=True)
+        self.assertEqual(Screening(p, q).assess_with_overload(proposed)[3].label, "Uavklart")
+
+    def test_replacement_and_manual_rating_edit_invalidate_product_i2(self):
+        p, q, _, _, profiles = fixture()
+        q["data"].update(i2_a=55, i2_ref="Prøve av dette apparatet", i2_setting_a=40, i2_time_s=3600)
+        replaced = apply_equipment(q, profiles["ABB-S203-C32"])
+        for key in ("i2_a", "i2_ref", "i2_setting_a", "i2_time_s"):
+            self.assertNotIn(key, replaced)
+        altered = dict(q["data"], rating=32)
+        invalidate_replaced_time_bindings(p, q, altered)
+        self.assertNotIn("i2_a", altered)
+        self.assertEqual(altered["previous_i2_evidence"]["i2_a"], 55)
+        documented = dict(q["data"], ir_a=32, i2_setting_a=32, i2_ref="Prøve ved 32 A")
+        invalidate_replaced_time_bindings(p, q, documented)
+        self.assertEqual(documented["i2_a"], 55)
+
     def test_delay_change_detaches_old_time_evidence(self):
         p, q, cable, installed, _ = fixture()
         q["data"].update(tr_s=1, trip_a=300, trip_s=0.2, trip_ref="DC-prøve", bound_device_id=q["id"],
@@ -333,9 +370,13 @@ class PickerViewTests(unittest.TestCase):
             self.assertGreaterEqual(ui.use_button.winfo_height(), ui.use_button.winfo_reqheight())
             self.assertEqual(
                 tuple(ui.tree["columns"]),
-                ("fit", "basis", "make", "class", "unit", "poles", "amp", "drift", "motor", "time", "breaking")
+                ("fit", "basis", "make", "class", "unit", "poles", "amp", "drift", "overload", "motor", "time", "breaking")
             )
             self.assertEqual(ui.tree.set(ui.current()["id"], "time"), "Uavklart")
+            ui.detail_mode.set("Overlastbeskyttelse")
+            ui.details()
+            self.assertIn("I₂ 58 A", ui.info.get("1.0", "end"))
+            self.assertEqual(ui.tree.set(ui.current()["id"], "overload"), "Uavklart")
             ui.detail_mode.set("Registrert tidsgrunnlag")
             ui.details()
             self.assertIn("Innen krav", ui.info.get("1.0", "end"))

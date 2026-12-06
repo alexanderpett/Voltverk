@@ -177,7 +177,7 @@ def dc_endpoint_rows(project, model, rows, basis):
                               title="Kortslutning ved kursenden · DC (+/−)", fault_type="DC",
                               status=time_status, device_id=device["id"] if device else None,
                               device_name=device_data.get("tag") or (device.get("name") if device else None),
-                              end_node_id=edge["target"], connection_confirmed=known is True,
+                              source_node_id=root["id"], end_node_id=edge["target"], connection_confirmed=known is True,
                               ik_min_a=current, pickup_a=trip,
                               pickup_status=pickup_status, time_status=time_status,
                               upper_s=upper, lower_s=None, time_kind="total_clearing" if upper else None,

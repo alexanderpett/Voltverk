@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_ICONS = ("assets/voltverk-16.png", "assets/voltverk-32.png", "assets/voltverk.ico", "assets/voltverk.svg")
 GUIDE_FILES = (
     "docs/verndekning.md", "docs/kurveavlesning.md",
-    "docs/vernkoordinering.png", "docs/vernvalg.png", "docs/automatsikring-C16.png", "docs/nsx630n.png",
+    "docs/vernkoordinering.png", "docs/vernvalg.png", "docs/automatsikring-C16.png", "docs/kabelvern-C16-avvik.png", "docs/nsx630n.png",
 )
 PUBLIC_PROJECTS = (
     "examples/AB-fordeling.voltverk", "examples/Selektivitet.voltverk",
@@ -42,6 +42,7 @@ PUBLIC_TESTS = (
     "tests/test_coordination_tables.py",
     "tests/test_coordination_ui.py",
     "tests/test_conductor_curve.py",
+    "tests/test_thermal_withstand.py",
     "tests/test_mcb_characteristic.py",
     "tests/test_manufacturer_curves.py",
     "tests/test_nsx630.py",

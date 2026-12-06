@@ -263,7 +263,8 @@ class Checks:
                     continue
                 load = demand[j]
                 amps = None if load.missing else load.amps(volts, factor)
-                self.cable_rating(edge, amps, breaker, load.missing)
+                self.cable_rating(edge, amps, breaker, load.missing, system=system, voltage=volts,
+                                  frequency=number(root["data"], "frequency"))
                 total_drop[j] = self.voltage_drop(
                     edge, total_drop[i], load, system, volts
                 )
@@ -338,7 +339,7 @@ class Checks:
             limit=limit,
         )
 
-    def cable_rating(self, e, amps, breaker, missing):
+    def cable_rating(self, e, amps, breaker, missing, *, system=None, voltage=None, frequency=None):
         d = e.get("data", {})
         issue, thermal_note = rating_issue(d)
         iz = None if issue else number(d, "iz")
@@ -373,86 +374,14 @@ class Checks:
                 actual=amps,
                 limit=iz,
             )
-        device = breaker.get("data", {}) if breaker else {}
-        rating = protection_current(device)
-        symbol = "Ir" if device.get("adjustable_ir") or device.get("ir_a") not in (None, "") else "In"
-        title = f"Koordinering av leder og vern · IB ≤ {symbol} ≤ Iz"
-        if needed or rating is None:
-            self.put(
-                e,
-                "protection",
-                title,
-                "pending",
-                thermal_note or f"Krever kjent last, tverrsnitt, korrigert Iz og gyldig {symbol} for nærmeste oppstrøms vern.",
-            )
-        else:
-            self.put(
-                e,
-                "protection",
-                title,
-                "pass" if amps <= rating <= iz else "fail",
-                f"IB {fmt(amps)} A, {symbol} {fmt(rating)} A ({breaker['name']}), Iz {fmt(iz)} A. "
-                "Utløsebetingelsen for I₂ vurderes separat.",
-                actual=amps,
-                limit=iz,
-                device_rating_a=rating,
-            )
-
-        if (
-            d.get("i2_factor") is not None
-            or breaker
-            and breaker["data"].get("i2_a") is not None
-        ):
-            i2 = number(breaker["data"], "i2_a") if breaker else None
-            factor, rule = number(d, "i2_factor"), ref(d, "i2_rule_ref")
-            proof = ref(breaker["data"], "i2_ref") if breaker else ""
-            if i2 and factor and iz and proof and rule:
-                maximum = factor * iz
-                self.put(
-                    e,
-                    "i2",
-                    "Konvensjonell utløsestrøm I₂",
-                    "pass" if i2 <= maximum else "fail",
-                    f"I₂ {fmt(i2)} A ({proof}), krav ≤ {fmt(factor)} × Iz = {fmt(maximum)} A ({rule}).",
-                    actual=i2,
-                    limit=maximum,
-                )
-            else:
-                self.put(
-                    e,
-                    "i2",
-                    "Konvensjonell utløsestrøm I₂",
-                    "pending",
-                    thermal_note or "Angi nærmeste verns I₂ med dokumentasjon, korrigert Iz og dokumentert kravfaktor.",
-                )
-        if any(
-            d.get(k) not in (None, "")
-            for k in ("adiabatic_k", "let_through_i2t", "adiabatic_ref")
-        ):
-            k, j, doc = (
-                number(d, "adiabatic_k"),
-                number(d, "let_through_i2t"),
-                ref(d, "adiabatic_ref"),
-            )
-            if k and area and j and doc and isfinite((k * area) * (k * area)):
-                maximum = (k * area) * (k * area)
-                self.put(
-                    e,
-                    "adiabatic",
-                    "Faseleder · adiabatisk I²t",
-                    "pass" if j <= maximum else "fail",
-                    f"Øvre gjennomsluppet energi {fmt(j)} A²s, (kS)² = {fmt(maximum)} A²s. {doc}",
-                    actual=j,
-                    limit=maximum,
-                )
-            else:
-                self.put(
-                    e,
-                    "adiabatic",
-                    "Faseleder · adiabatisk I²t",
-                    "pending",
-                    "Angi korrekt k, tverrsnitt og dokumentert høyeste gjennomsluppet I²t for feilområdet.",
-                )
+        from overload import assess_overload
+        checks = assess_overload(d, breaker["data"] if breaker else {}, load_a=None if missing else amps,
+                                 system=system, voltage_v=voltage, frequency_hz=frequency)
+        for key, fields in checks.items():
+            self.put(e, key, device_id=breaker["id"] if breaker else None, **fields)
+        from thermal_withstand import PHASE, material_row
+        row = material_row(e, PHASE)
+        self.put(e, **{k: v for k, v in row.items() if k not in ("scope", "id")})
 
     def voltage_drop(self, e, upstream, load, system, volts):
         d = e.get("data", {})

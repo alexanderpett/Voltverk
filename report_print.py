@@ -719,6 +719,11 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
                 value = quantity(r, "actual")
                 if r.get("limit") is not None:
                     value += "\nGrense: " + quantity(r, "limit")
+                if r["key"] == "protection" and "ib_a" in r and r["status"] != "skipped":
+                    from engine import fmt
+                    readings = (("IB", "ib_a"), (r.get("rating_symbol", "In"), "device_rating_a"), ("Iz", "iz_a"))
+                    value = "\n".join(label + "   " + (fmt(r[key], 3) + " A" if r.get(key) is not None else "—")
+                                      for label, key in readings)
                 cells.append(
                     [
                         p(r["title"] + "\n" + basis, "small"),

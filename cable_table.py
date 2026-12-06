@@ -642,7 +642,7 @@ def _library(master, project=None, edge=None, *, ambient=None):
     holder.grid(row=2, sticky="nsew")
     columns = [("name", "Variant", 315), ("area", "mm²", 58)]
     if not manager:
-        columns.append(("fit", "Forhåndsvurdering", 142))
+        columns.extend([("fit", "Kabelreferanse", 126), ("overload", "Overlastvern", 108)])
     columns.extend([("voltage", "U₀/U", 86), ("ampacity", "Tabellstrøm [A]", 116), ("source", "Katalog", 80)])
     fields = [c[0] for c in columns]
     tree = ttk.Treeview(
@@ -718,7 +718,7 @@ def _library(master, project=None, edge=None, *, ambient=None):
 
     # The cable, upstream source and installation are fixed for this dialog. Only the
     # selected variant needs a full calculation; catalogue rows use the quick screen.
-    indications, minimum, selection_results = {}, {}, {}
+    indications, minimum, coordinated_minimum, selection_results = {}, {}, {}, {}
     if screening:
         for src, catalog in (("Prosjekt", project_rows), ("Bedrift", company), ("Standard", standard)):
             for idx, item in enumerate(catalog):
@@ -731,17 +731,21 @@ def _library(master, project=None, edge=None, *, ambient=None):
                     indications[key] = None
                     continue
                 indications[key] = fit
-                if fit.qualifies and fit.group is not None and fit.area is not None:
+                if fit.sufficient_cable_reference and fit.group is not None and fit.area is not None:
                     prior = minimum.get(fit.group)
                     if prior is None or fit.area < prior[0]:
                         minimum[fit.group] = (fit.area, key)
+                    if fit.qualifies and fit.overload_label == "Innen krav":
+                        previous = coordinated_minimum.get(fit.group)
+                        if previous is None or fit.area < previous[0]:
+                            coordinated_minimum[fit.group] = (fit.area, key)
 
     def review(source, idx, after):
         key = (source, idx)
         fit = indications.get(key)
         if not fit:
             return "Uavklart. Grunnlaget for denne kabelvarianten er ufullstendig."
-        lines = [f"{fit.label} · {fit.detail}"]
+        lines = [f"{fit.label} · {fit.detail}", f"Overlastbeskyttelse · {fit.overload_label}"]
         if key not in selection_results:
             selection_results[key] = list(screening.selection_checks(after))
         if selection_results[key]:
@@ -752,7 +756,7 @@ def _library(master, project=None, edge=None, *, ambient=None):
     def reveal_minimum():
         source, idx, _ = selection()
         fit = indications.get((source, idx))
-        best = minimum.get(fit.group) if fit else None
+        best = (coordinated_minimum.get(fit.group) or minimum.get(fit.group)) if fit else None
         if not best:
             return
         target = next((str(i) for i, (src, j, _) in enumerate(rows) if (src, j) == best[1]), "")
@@ -819,10 +823,17 @@ def _library(master, project=None, edge=None, *, ambient=None):
                 evaluation = notes = str(exc)
         if screening:
             fit = indications.get((source, idx))
-            best = minimum.get(fit.group) if fit else None
-            if best:
-                suggested.set(f"Ideell kilde · minste tverrsnitt med tilstrekkelig kabelreferanse: "
-                              f"{_fmt(best[0])} mm² (samme kabelutførelse og lederantall).")
+            geometric = minimum.get(fit.group) if fit else None
+            coordinated = coordinated_minimum.get(fit.group) if fit else None
+            best = coordinated or geometric
+            if geometric:
+                text = f"Minste tverrsnitt ved ideell kilde er {_fmt(geometric[0])} mm²."
+                if coordinated:
+                    text += f" Minste som også oppfyller overlastkravene er {_fmt(coordinated[0])} mm²."
+                else:
+                    state = indications[geometric[1]].overload_label.lower()
+                    text += f" Overlastbeskyttelse for denne kabelreferansen er {state}."
+                suggested.set(text)
             elif row:
                 suggested.set("Ingen sammenlignbar kandidat med dokumentert tilstrekkelig kabelreferanse.")
             else:
@@ -885,8 +896,8 @@ def _library(master, project=None, edge=None, *, ambient=None):
             if screening:
                 effect = indications.get((src, idx))
                 label = effect.label if effect else "Uavklart"
-                values.append(label)
-                if label.startswith(("Under ", "Iz < ")) or label == "Ingen margin":
+                values.extend((label, effect.overload_label if effect else "Uavklart"))
+                if label.startswith("Under ") or label == "Ingen margin" or effect and effect.overload_label == "Avvik":
                     tags = ("below",)
                 elif label == "Uavklart":
                     tags = ("unresolved",)

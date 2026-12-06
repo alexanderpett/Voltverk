@@ -799,6 +799,7 @@ class CircuitEditor(tk.Toplevel):
             if self.key[0] == "edge":
                 if obj["data"].get("kind", "cable") == "cable":
                     action("Velg kabel…", self.pick_cable)
+                    action("Bekreft I²t-grunnlag…", self.confirm_energy)
             else:
                 if obj["kind"] in ("breaker", "motor_protection"):
                     action("Velg vern…", self.pick_equipment)
@@ -1027,6 +1028,41 @@ class CircuitEditor(tk.Toplevel):
             self.results = None
             self.render("Kontroller")
         return "break"
+
+    def confirm_energy(self):
+        from tkinter import messagebox
+        from engine import fmt
+        from thermal_withstand import FIELDS, bind_energy
+
+        if self.read_only or not self.commit_fields():
+            return
+        self._evaluate()
+        checks = [row for row in self.results if row["scope"] == "edge" and row["id"] == self.key[1]
+                  and row["key"] in FIELDS and row["status"] != "skipped"]
+        available = [row for row in checks if row.get("available_energy_binding")]
+        if not available:
+            messagebox.showinfo("I²t-grunnlag", "\n\n".join(row["title"] + "\n" + row["detail"] for row in checks)
+                                or "Mangler grunnlag for dette kabelstrekket.", parent=self)
+            return
+        for row in available:
+            b = row["available_energy_binding"]
+            labels = {"rating": "In", "ir_a": "Ir", "tr_s": "tr", "isd_a": "Isd", "short_delay_s": "tsd",
+                      "short_i2t": "I²t", "ii_a": "Ii", "magnetic_setting_a": "Im"}
+            settings = ", ".join(f"{labels[k]} = {v}" for k, v in b["settings"].items())
+            ranges = "\n".join(f"{kind}: {fmt(bound['min_a'])}–{fmt(bound['max_a'])} A ved {fmt(bound['voltage_v'])} V"
+                               for kind, bound in b["ranges"].items())
+            supply = (f"{b['system']} {fmt(b['voltage_v'])} V"
+                      + (f" / {fmt(b['frequency_hz'])} Hz" if b.get("frequency_hz") else ""))
+            conditions = "polkobling, polaritet og tidskonstant L/R" if b["system"] == "DC" else "polkobling"
+            prompt = (f"{row['title']} · {b['device']} ({b['model']})\n"
+                      f"{b['case']} · {supply}\n"
+                      f"{settings}\n{ranges}\n\nGrunnlag: {b['energy_ref']}\n"
+                      f"Dekker øvre total I²t = {fmt(b['energy'])} A²s alle feilområdene ovenfor, med denne "
+                      f"verninnstillingen og dokumentert {conditions}, ved total brytetid ≤ 5 s og de oppgitte temperaturgrensene?")
+            if messagebox.askyesno("Bekreft I²t-grunnlag", prompt, parent=self, default="no"):
+                bind_energy(self.obj["data"], row)
+        self.results = None
+        self.render("Kontroller")
 
     def advanced(self):
         if not self.commit_fields():

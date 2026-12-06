@@ -5,10 +5,8 @@ skipped evidence stays None. Terminal fault current in a coupled network is
 not the current seen by any one breaker.
 """
 from collections import defaultdict
-from math import isfinite
 
 from engine import number, ref
-from special_checks import _roles
 from engineering import CONVERTERS, LOADS, _active, _basis, evaluate
 
 PROTECTION = {"breaker", "motor_protection"}
@@ -80,23 +78,14 @@ def _point_values(index, scope, obj):
 
 def conductor_limits(cables):
     """Thermal limit of each individual conductor, independent of breaker let-through."""
+    from thermal_withstand import PE, PHASE, material_row
     result = []
     for edge in cables:
-        data = edge["data"]
-        for role, label, area_key, k_key, ref_key in (
-            ("phase", "Fase", "area", "adiabatic_k", "adiabatic_ref"),
-            ("pe", "PE", "pe_area", "pe_k", "pe_thermal_ref"),
-        ):
-            if role == "pe" and "PE" not in _roles(data.get("earth_roles")):
-                continue
-            area, k, doc = number(data, area_key), number(data, k_key), ref(data, ref_key)
-            if not area or not k or not doc:
-                continue
-            ks = k * area
-            if not isfinite(ks * ks):
-                continue
-            result.append({"role": role, "label": f"{label} · {_name(edge)}",
-                           "ks_a_sqrt_s": ks, "reference": doc})
+        for key, role, label in ((PHASE, "phase", "Fase"), (PE, "pe", "PE")):
+            row = material_row(edge, key)
+            if row["limit"] is not None:
+                result.append({"role": role, "label": f"{label} · {_name(edge)}",
+                               "ks_a_sqrt_s": row["limit"] ** 0.5, "reference": row["material_ref"]})
     return result
 
 
