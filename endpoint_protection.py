@@ -256,7 +256,7 @@ def _evidence_context(root, device, phase, kind, cfg):
 
 def endpoint_rows(project, model, rows, basis, voltage_failures):
     from endpoint_cable import cable_reference_estimates
-    from fault_trip_evidence import assess_fault, operating_voltage_conflict
+    from fault_trip_evidence import assess_fault, documented_ac_breaking_capacity, operating_voltage_conflict
 
     results = []
     available = _fault_index(rows)
@@ -311,6 +311,17 @@ def endpoint_rows(project, model, rows, basis, voltage_failures):
             if dynamic:
                 ctx["sustained"] = False
             evidence = assess_fault(data, ctx, observed, kind, need)
+            duty = documented_ac_breaking_capacity(data, ctx, kind) if observed is not None else None
+            duty_conflict = ""
+            if duty and observed > duty:
+                duty_conflict = (
+                    f"Ik,min ({kind}) overstiger vernets dokumenterte bryteevne "
+                    f"{fmt(duty, 4)} A ved denne spenningen og polkoblingen."
+                )
+                if ref(d, "time_fault_kind") in (kind, "external"):
+                    for r in timed[id_]:
+                        if r["status"] in ("pass", "fail"):
+                            r.update(status="pending", actual=None, detail=duty_conflict)
             device_name = data.get("tag") or (device.get("name") if device else None)
             estimate = next((r for r in estimates if r.get("fault_type") == kind), {})
             if observed is not None or phase == ALL and estimate.get("relation") not in ("below", "inside"):
@@ -334,10 +345,10 @@ def endpoint_rows(project, model, rows, basis, voltage_failures):
             if evidence.pickup_a:
                 message.append(f"Garantert innslagsterskel {fmt(evidence.pickup_a, 4)} A.")
             if device and confirmed:
-                message.append(evidence.reason)
+                message.append(duty_conflict or evidence.reason)
             if dynamic and observed is not None:
                 message.append("Generator- eller omformermating krever også dokumentert feilstrømsforløp gjennom utkoblingstiden.")
-            elif confirmed and device and observed is not None:
+            elif confirmed and device and observed is not None and not duty_conflict:
                 if evidence.status == "documented" and evidence.stage in ("S", "I", "I5"):
                     pickup_status = "pass"
                 if evidence.requirement == "met":
@@ -349,7 +360,7 @@ def endpoint_rows(project, model, rows, basis, voltage_failures):
             # External results concern one installed device, case and fault type.
             # Preserve validated total times without adopting an externally
             # assessed earth fault or a result from a previous setting.
-            if (not voltage_issue and observed and confirmed and device and kind == ref(d, "time_fault_kind")
+            if (not voltage_issue and not duty_conflict and observed and confirmed and device and kind == ref(d, "time_fault_kind")
                     and device["id"] == ref(d, "time_device_id") and "time" not in disabled
                     and not d.get("skip_time") and not data.get("bound_invalidated_by")
                     and ref(d, "time_case") == (project.get("settings", {}).get("scenario") or "Normal")):
@@ -392,7 +403,7 @@ def endpoint_rows(project, model, rows, basis, voltage_failures):
                 lower_s=lower if observed is not None else None, time_kind=time_kind,
                 required_s=need, source_reference=fault_row.get("source_reference") or "",
                 protection_reference=protection_ref, criterion_reference=criterion,
-                stage=evidence.stage, end_device_rule=evidence.reason,
+                stage=evidence.stage, end_device_rule=duty_conflict or evidence.reason,
                 actual=observed, limit=evidence.pickup_a, unit="A", evidence_context=ctx, detail=" ".join(message),
                 **{k:v for k,v in estimate.items() if k not in ("fault_type","note")},
             ))

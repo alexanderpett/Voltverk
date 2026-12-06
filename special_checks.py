@@ -309,8 +309,12 @@ def _extension_fault(node, resolved, incoming, index, topology, nodes):
     proposed = number(data, "ext_length", zero=True)
     if data.get("ext_length") not in (None, "") and proposed is None:
         return pending("Foreslått lengde må være et endelig, ikke-negativt tall.")
-    status = ("fail" if not feasible else "calculated" if proposed is None else
-              "pass" if proposed <= maximum or math.isclose(proposed, maximum, rel_tol=1e-13) else "fail")
+    assumptions = ref(station, "dc_model_assumptions")
+    if assumptions:
+        status = "calculated" if proposed is None else "pending"
+    else:
+        status = ("fail" if not feasible else "calculated" if proposed is None else
+                  "pass" if proposed <= maximum or math.isclose(proposed, maximum, rel_tol=1e-13) else "fail")
     display = math.floor(math.nextafter(maximum, math.inf) * 100) / 100 if maximum < 1e15 else maximum
     info = (f"Maks. {fmt(display)} m ved {_section_text(data, area)} etter Ik,min-kriteriet. " if feasible else
             "Strømterskelen nås ikke ved selve kontakten. Ingen lengde tilfredsstiller kriteriet. ")
@@ -318,9 +322,9 @@ def _extension_fault(node, resolved, incoming, index, topology, nodes):
              f"{fmt(r0, 6)} + j{fmt(x0, 6)} Ω ({station.get('source_reference', '')}). "
              f"Varm forlengelsessløyfe {fmt(r_km, 5)} + j{fmt(x_km, 5)} Ω/km ({cable_ref}). "
              f"{device}: garantert øvre total brytetid {fmt(trip_s, 4)} s fra {fmt(trip_a)} A "
-             f"i hele aktuelt feilstrømområde ({doc}), tillatt {fmt(time_limit, 4)} s ({rule}). "
-             "Gjelder metallisk feil med dokumentert returvei. Strømføringsevne, "
-             "temperaturholdfasthet og kontaktkrav vurderes separat.")
+             f"i hele aktuelt feilstrømområde ({doc}), tillatt {fmt(time_limit, 4)} s ({rule}). ")
+    info += assumptions or "Gjelder metallisk feil med dokumentert returvei."
+    info += " Strømføringsevne, temperaturholdfasthet og kontaktkrav vurderes separat."
     return _result(node, "extension", title, status, info, actual=proposed, limit=maximum, unit="m",
                    max_length_m=maximum, ext_area_mm2=area, criterion="minimum_fault_current",
                    criterion_label="Ik,min", min_loop_voltage_v=voltage, fault_kind=wanted,
@@ -346,7 +350,7 @@ def _selected_extension(node, resolved, incoming, index, topology, nodes):
     max_drop, max_fault = drop["max_length_m"], fault["max_length_m"]
     smallest = min(max_drop, max_fault)
     governs = "ΔU" if max_drop <= max_fault else "Ik,min"
-    status = "fail" if "fail" in statuses else "pass" if "pass" in statuses else "calculated"
+    status = next(status for status in ("fail", "pending", "pass", "calculated") if status in statuses)
     return _result(node, "extension", title, status, f"Dimensjonerende kriterium: {governs}. " + text,
                    actual=drop["actual"], limit=smallest, unit="m", max_length_m=smallest,
                    max_voltage_drop_m=max_drop, max_fault_m=max_fault, ext_area_mm2=drop["ext_area_mm2"],

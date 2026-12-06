@@ -154,6 +154,7 @@ class ProtectionStudyTests(unittest.TestCase):
         self.assertIsNone(ctx["ik_max_a"])
         self.assertAlmostEqual(ctx["ik_min_a"],100/(.5+2*.05))
         self.assertEqual(ctx["ik_min_kind"],"DC")
+        self.assertTrue(any("Returveien er ikke bekreftet" in note for note in ctx["notes"]))
 
 
 if __name__ == "__main__":

@@ -19,6 +19,12 @@ def _return_path(data):
     return True if data.get("dc_return_path") == "equal" else None
 
 
+def _breaking_voltage(data):
+    """Read a documented DC voltage limit for this pole wiring."""
+    spec = re.match(r"^\s*([0-9]+(?:[.,][0-9]+)?)\s*V\s*DC\b", ref(data, "icu_voltage"), re.I)
+    return number({"v": spec[1]}, "v") if spec and ref(data, "icu_ref") else None
+
+
 def _trip_basis(device, voltage):
     """Check both the installed connection and the voltage of the stated DC time guarantee."""
     d = device["data"] if device else {}
@@ -31,11 +37,6 @@ def _trip_basis(device, voltage):
     study_v = number(d, "dc_trip_voltage")
     if not voltage or not study_v or not isclose(study_v, voltage):
         return "DC-kurvens dokumenterte kretsspenning må samsvare med kursens nominelle spenning."
-    # Some DC catalogues state a single maximum for a particular pole wiring
-    # (for example 250 V on one pole). A user-entered study must not exceed it.
-    spec = re.match(r"^\s*([0-9]+(?:[.,][0-9]+)?)\s*V\s*DC\b", ref(d, "icu_voltage"), re.I)
-    if spec and ref(d, "icu_ref") and voltage > float(spec[1].replace(",", ".")):
-        return "Kretsspenningen overskrider DC-spenningen dokumentert for denne vernkoplingen."
     if d.get("curve_invalidated_by") or d.get("bound_invalidated_by"):
         return "Bekreft DC-vernets innstillinger etter endringen."
     return ""
@@ -91,8 +92,13 @@ def dc_endpoint_rows(project, model, rows, basis):
         trip = assumed_point if has_point else _magnetic_threshold(device_data)
         reference = trip_ref if has_point else ref(device_data, "curve_ref") if trip else ""
         voltage = number(basis["edge", uid], "voltage")
+        voltage_limit = _breaking_voltage(device_data)
+        voltage_conflict = bool(voltage and voltage_limit and voltage > voltage_limit)
         issue = _trip_basis(device, voltage)
+        if voltage_conflict:
+            issue = "Kretsspenningen overskrider DC-spenningen dokumentert for denne vernkoplingen."
         messages = []
+        model_assumptions = []
         if excluded:
             messages.append("DC-feilstrømsberegningen er utelatt i kontrollvalget.")
         elif known is not True:
@@ -102,6 +108,8 @@ def dc_endpoint_rows(project, model, rows, basis):
                 raw.update(status="pending", detail="Returveien avviker fra modellens to like DC-ledere.")
                 for key in ("actual", "loop_r_ohm", "loop_x_ohm", "min_loop_voltage_v"):
                     raw.pop(key, None)
+            elif known is None:
+                model_assumptions.append("Beregningen forutsetter like varme tur- og returledere. Returveien er ikke bekreftet.")
         if modeled is None:
             messages.append("Minste kildespenning, største indre resistans og varm ledermotstand må være dokumentert.")
         bound_to_case = (ref(d, "time_case") == case and device is not None
@@ -113,12 +121,18 @@ def dc_endpoint_rows(project, model, rows, basis):
         if dynamic and not sustained:
             current = None
             messages.append("Omformerens strømbegrensning og feilstrømsforløp må dokumenteres for driftsbildet.")
+            model_assumptions.append("Strømverdien er resistiv. Omformerens strømbegrensning og strømvarighet er ikke bekreftet.")
+        if modeled is not None and not excluded and known is not False and model_assumptions:
+            raw["dc_model_assumptions"] = " ".join(model_assumptions)
+            raw["detail"] += " " + raw["dc_model_assumptions"]
         if current:
             messages.append(f"Ik,min = {fmt(current, 4)} A ved metallisk topolet feil.")
         if issue:
             messages.append(issue)
         duty = number(device_data, "icu_ka") if ref(device_data, "icu_ref") else None
-        if not issue and current and duty and current > duty * 1000:
+        above_duty = bool(current and duty and current > duty * 1000)
+        qualified_duty_conflict = bool(above_duty and voltage and voltage_limit and not voltage_conflict)
+        if qualified_duty_conflict or (above_duty and not issue):
             issue = "Feilstrømmen er større enn vernets oppgitte DC-bryteevne."
             messages.append(issue)
         if not issue and trip and current and not sustained:
@@ -168,7 +182,8 @@ def dc_endpoint_rows(project, model, rows, basis):
         for legacy in time_rows.get(uid, ()):
             conflict = (not external and (upper is None or ref(d, "time_fault_kind") != "DC")
                         or external and (device_data.get("operating_system") not in ("DC", "", None)
-                            or known is False or ref(d, "time_fault_kind") == "DC" and (current is None or issue)))
+                            or voltage_conflict or qualified_duty_conflict or known is False
+                            or ref(d, "time_fault_kind") == "DC" and (current is None or issue)))
             if conflict and legacy["status"] in ("pass", "fail"):
                 legacy.update(status="pending", actual=None,
                               detail="DC-vern, feilstrøm, tidsgrunnlag eller feiltype er ikke bekreftet. "

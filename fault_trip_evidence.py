@@ -99,6 +99,20 @@ def _capacity(data, voltage, system, hz, mcb, fault_type):
     return None
 
 
+def documented_ac_breaking_capacity(data, context, fault_type):
+    """Return the largest applicable documented AC breaking rating, in amperes."""
+    system = context.get("system")
+    voltage, hz = _positive(context.get("voltage_v")), _positive(context.get("frequency_hz"))
+    poles = _positive(data.get("poles"))
+    if (system not in ("AC1", "AC3") or not voltage or hz not in (50, 60)
+            or _text(data, "operating_system") not in (system, "AC") or poles not in (1, 2, 3, 4)
+            or fault_type not in ("3P", "LL", "LN", "LPE")
+            or fault_type == "3P" and (system != "AC3" or poles not in (3, 4))):
+        return None
+    limits = (_capacity(data, voltage, system, hz, mcb, fault_type) for mcb in (False, True))
+    return max((limit for limit in limits if limit is not None), default=None)
+
+
 def _finish(result, *, status, kind, low=None, high=None, reference, reason, required_kind):
     outcome = result.requirement
     if result.required_s is not None:

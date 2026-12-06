@@ -2,6 +2,7 @@
 import unittest
 
 from engineering import evaluate
+from equipment_library import supplied_profiles
 
 
 def node(uid, kind, **data):
@@ -94,11 +95,16 @@ class DCEndTests(unittest.TestCase):
         project["edges"].append(cable("l0", "T1", "Q1", kind="wire"))
         self.assertIsNone(row(project)["ik_min_a"])
         self.assertEqual(row(project, "time")["status"], "pending")
+        modeled = row(project, "fault")
+        self.assertAlmostEqual(modeled["actual"], 100 / .3)
+        self.assertEqual(modeled["status"], "calculated")
+        self.assertIn("Returveien er ikke bekreftet", modeled["dc_model_assumptions"])
         project["edges"][0]["data"]["dc_return_path"] = "other"
         self.assertIsNone(row(project)["ik_min_a"])
         self.assertIsNone(row(project, "fault").get("actual"))
         project["edges"][0]["data"]["dc_return_path"] = "equal"
         self.assertAlmostEqual(row(project)["ik_min_a"], 100 / .3)
+        self.assertNotIn("dc_model_assumptions", row(project, "fault"))
         project["edges"][-1]["data"]["kind"] = "wire"
         project["settings"]["disabled_checks"] = ["fault"]
         self.assertIsNone(row(project)["ik_min_a"])
@@ -134,6 +140,45 @@ class DCEndTests(unittest.TestCase):
         project["edges"][1]["data"].update(time=.10, time_ref="Ekstern tid", time_fault_a=500)
         self.assertEqual(row(project, "time")["status"], "pending")
 
+    def test_external_study_cannot_exceed_documented_dc_pole_voltage(self):
+        project = circuit()
+        profiles = {p["id"]: p["data"] for p in supplied_profiles()}
+        project["nodes"][1]["data"] = dict(profiles["Eaton-279129"], dc_connection_ref="Dokumentert én pol")
+        project["edges"][1]["data"].update(
+            time=.10, time_ref="Ekstern tid for hele feilområdet", time_fault_kind="external",
+        )
+        source = project["nodes"][0]["data"]
+        for voltage, status in ((220, "pass"), (250, "pass"), (440, "pending")):
+            with self.subTest(voltage=voltage):
+                source["voltage"] = voltage
+                result = row(project, "time")
+                self.assertEqual(result["status"], status)
+                if voltage > 250:
+                    self.assertIsNone(result["actual"])
+                    self.assertIn("overskrider DC-spenningen", result["detail"])
+                    self.assertIsNone(row(project)["upper_s"])
+        project["nodes"][1]["data"] = dict(profiles["Eaton-279134"], dc_connection_ref="Dokumentert to poler")
+        self.assertEqual(row(project, "time")["status"], "pass")
+
+    def test_external_study_cannot_exceed_documented_dc_breaking_current(self):
+        project = circuit()
+        profile = next(p["data"] for p in supplied_profiles() if p["id"] == "Eaton-279129")
+        project["nodes"][1]["data"] = dict(profile, dc_connection_ref="Dokumentert én pol")
+        project["edges"][1]["data"].update(
+            length=.05, time=.10, time_ref="Ekstern tid for hele feilområdet",
+            time_fault_kind="external",
+        )
+        source = project["nodes"][0]["data"]
+        for amps, status in ((9999, "pass"), (10000, "pass"), (10001, "pending")):
+            with self.subTest(amps=amps):
+                source.update(voltage=250, dc_umin=200, dc_rmax=200 / amps - .0001)
+                self.assertAlmostEqual(row(project)["ik_min_a"], amps)
+                result = row(project, "time")
+                self.assertEqual(result["status"], status)
+                if amps > 10000:
+                    self.assertIsNone(result["actual"])
+                    self.assertIn("større enn vernets oppgitte DC-bryteevne", result["detail"])
+
     def test_external_total_time_is_scoped_to_endpoint_and_active_case(self):
         project = circuit()
         d = project["nodes"][1]["data"]
@@ -154,5 +199,9 @@ class DCEndTests(unittest.TestCase):
         project["edges"][1]["data"]["time_source_ref"] = ""
         self.assertIsNone(row(project)["ik_min_a"])
         self.assertIsNone(row(project)["upper_s"])
+        modeled = row(project, "fault")
+        self.assertEqual(modeled["actual"], 500)
+        self.assertIn("strømvarighet er ikke bekreftet", modeled["dc_model_assumptions"])
         project["edges"][1]["data"]["time_source_ref"] = "Feilforløp ved laveste forsyning, 0,3 s"
         self.assertEqual(row(project)["status"], "pass")
+        self.assertNotIn("dc_model_assumptions", row(project, "fault"))

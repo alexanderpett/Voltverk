@@ -113,6 +113,10 @@ def _terminal_context(node, basis, index):
 def _design_limits(context, node, cables, index):
     terminal = context["fault_points"]
     ends = [point for e in cables for point in _point_values(index, "edge", e)]
+    for edge in cables:
+        for fault in index.get(("edge", edge["id"], "fault"), ()):
+            if assumptions := ref(fault, "dc_model_assumptions"):
+                context["notes"].append(f"{_name(edge)} · {assumptions}")
     context["fault_points"] = terminal + ends
     selected = ends if cables else terminal
     seen = {p["id"] for p in selected if p["min_a"] is not None}

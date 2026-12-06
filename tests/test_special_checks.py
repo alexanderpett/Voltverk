@@ -124,6 +124,18 @@ class SpecialChecks(unittest.TestCase):
         self.assertEqual(get()["status"], "calculated")
         self.assertAlmostEqual(get()["max_length_m"], 75)
         self.assertEqual(get()["criterion_label"], "Ik,min")
+        s["data"]["ext_length"] = 50
+        self.assertEqual(get()["status"], "pending")
+        self.assertAlmostEqual(get()["max_length_m"], 75)
+        self.assertIn("forutsetter like", get()["detail"])
+        s["data"].update(ext_criteria="both", ext_rho=.02, ext_drop_limit=3)
+        p["edges"][-1]["data"]["rho"] = .025
+        self.assertEqual(get()["status"], "pending")
+        self.assertAlmostEqual(get()["max_fault_m"], 75)
+        p["edges"][-1]["data"]["dc_return_path"] = "equal"
+        self.assertEqual(get()["status"], "pass")
+        s["data"]["ext_criteria"] = "fault"
+        del s["data"]["ext_length"]
         s["data"]["ext_fault_trip_a"] = 501
         self.assertEqual(get()["status"], "fail")
         self.assertFalse(get()["feasible"])

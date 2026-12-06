@@ -252,6 +252,33 @@ class ACSeriesEndpointTests(unittest.TestCase):
             self.assertEqual(endpoints(p)["LN"]["time_status"],"pending")
             e[key]=old
 
+    def test_external_time_cannot_exceed_documented_ac_breaking_current(self):
+        p = circuit("AC3", length=.05)
+        source, device, load = p["nodes"]
+        profile = next(data for data in PROFILES.values() if data.get("order_code") == "2CDS252001R0164")
+        device["data"] = deepcopy(profile)
+        load["data"]["phase"] = "L1-L2"
+        source["data"].update(loop_kind="LL", loop_u=400, loop_r_min=.04, loop_x_min=0, loop_x_max=0)
+        tail = p["edges"][-1]["data"]
+        tail.update(loop_kind="LL", loop_x=0, time=.12, time_ref="External clearing study",
+                    time_case="Normal", time_device_id="Q", time_limit=.20, time_rule_ref="LL criterion")
+        for amps, status in ((5999, "pass"), (6000, "pass"), (6001, "pending"), (6500, "pending")):
+            source["data"]["loop_r_max"] = .95 * 400 / amps - .00005 * tail["loop_r_hot"]
+            for fault_type in ("LL", "external"):
+                with self.subTest(amps=amps, fault_type=fault_type):
+                    tail.update(time_fault_kind=fault_type, time_fault_a=amps)
+                    rows = [r for r in evaluate(p) if r["id"] == "wire-end"]
+                    timing = next(r for r in rows if r["key"] == "time")
+                    endpoint = next(r for r in rows if r["key"] == "endpoint_protection")
+                    self.assertAlmostEqual(endpoint["ik_min_a"], amps)
+                    self.assertEqual(timing["status"], status)
+                    if fault_type == "LL":
+                        self.assertEqual(endpoint["time_status"], status)
+                    if status == "pending":
+                        self.assertIsNone(timing["actual"])
+                        self.assertIsNone(endpoint["upper_s"])
+                        self.assertIn("overstiger vernets dokumenterte bryteevne", timing["detail"])
+
 
 if __name__ == "__main__":
     unittest.main()
