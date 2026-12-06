@@ -14,7 +14,7 @@ Ved **Fil → Nytt prosjekt…** kan du starte med tom tegning eller velge matin
 
 ### Ny last på en eksisterende avgang
 
-Tegn lasten, marker den og velg **Rediger → Koble last til ledig avgang…**. Søk for eksempel etter **C16**, **C20** eller tavlens tag. Listen viser vern på tavlen som står uten utgående forbindelse i tegningen. En åpen bryter som allerede har en tegnet kurs, regnes som opptatt. Sjekk at tegningen stemmer med den eksisterende tavlen.
+Tegn lasten, marker den og velg **Rediger → Koble last til ledig avgang…**. Søk for eksempel etter **C16**, **C20** eller tavlens tag. Listen viser vern uten utgående forbindelse og uten registrert belastning. Kolonnen **Stilling** viser vernets stilling i aktivt driftsscenario. En ledig avgang kan stå åpen. Sjekk at tegningen stemmer med den eksisterende tavlen.
 
 Velg avgang og angi avstanden til lasten. **Koble til og velg kabel…** åpner kabeltabellen for den nye forbindelsen. **Koble til** lar deg legge inn kabeldata senere. Trykk F5 for å se tavlebelastning, spenningsfall og hvilke feilstrømmer det valgte vernet kan koble ut ved kursenden.
 
@@ -22,7 +22,9 @@ Velg avgang og angi avstanden til lasten. **Koble til og velg kabel…** åpner 
 
 Åpne kursdata på utstyret eller forbindelsen og velg **Beskyttelse mot elektrisk sjokk**. Registrer beskyttelsestiltaket for kursen. Ved automatisk utkobling viser kontrollen hvilke opplysninger som finnes om PE-kontinuitet, utjevningsforbindelse og utkobling ved jordfeil. En egen utjevningsleder og beskyttelse via kursens PE er ulike utførelser.
 
-Har du en dokumentert jordfeilstudie, legg inn feiltype, vern, brytetid og krav for kursen. **Bekreft studie for aktiv matevei** knytter studien til konfigurasjonen i tegningen. Etter en endring i mating, kabel eller vern viser F5 om studien må bekreftes på nytt. En minste topolet kortslutningsstrøm på et IT-nett er et eget feiltilfelle.
+Har du en dokumentert jordfeilstudie, legg inn utkoblingsprinsipp, vern, brytetid og krav for kursen. **Bekreft studie for aktiv matevei** knytter studien til tegningen. Åpner du et prosjekt med tidligere bekreftede studier, kontroller underlaget og bekreft studiene på nytt én gang. Etter en endring i mating, kabel, vern eller nettgrunnlag viser F5 om studien må bekreftes på nytt.
+
+For IT dokumenterer du berøringsspenning og varsling eller utkobling ved første jordfeil. Brytetiden og tidsgrensen gjelder andre jordfeil på en annen spenningsførende leder. Angi om studien dekker felles beskyttelsesjord, separate jordelektroder eller begge utførelser. Kontrollen bygger på dokumentene du oppgir. En minste topolet kortslutningsstrøm på et IT-nett er et eget feiltilfelle.
 
 For dobbel eller forsterket isolasjon, elektrisk adskillelse, SELV og PELV viser dialogen egne felt for den valgte utførelsen. For en stikkontakt må også selve kursen, kontakten og bruksstedet vurderes. Et klasse II-apparat som kan plugges inn, dokumenterer bare apparatets utførelse. Rapporten viser grunnlaget for kontrollen som er utført.
 

@@ -21,7 +21,16 @@ STANDARD = "IEC 60364-4-41:2005+AMD1:2017"
 TITLE = "Beskyttelse mot elektrisk sjokk"
 EXTERNAL_ADS = ("shock_ads_mode", "shock_ads_device_id", "shock_ads_source_id", "shock_ads_case",
                 "shock_ads_time_s", "shock_ads_limit_s", "shock_ads_ref", "shock_ads_rule_ref",
-                "shock_ads_tt_ra_ohm", "shock_ads_tt_ul_v")
+                "shock_ads_tt_ra_ohm", "shock_ads_tt_ul_v", "shock_ads_it_first", "shock_ads_it_first_ref",
+                "shock_ads_it_second_bonding")
+IT_SCHEMES = {"IT", "IMPEDANSJORDET", "DC ISOLERT"}
+DIRECT_AC_SCHEMES = {"TN", "TN-C", "TN-S", "TN-C-S", "TT"}
+DIRECT_DC_SCHEMES = {"DC POLJORDET", "DC MIDTPUNKTSJORDET"}
+IT_SECOND_BONDING = {
+    "common": "felles beskyttelsesjord",
+    "separate": "separate jordelektroder",
+    "mixed": "felles beskyttelsesjord og separate jordelektroder",
+}
 NODE_KINDS = {"board", "load", "lamp", "motor", "socket", "junction_box", "switch",
               "contactor", "breaker", "motor_protection", "bus_tie", "ups", "transformer",
               "inverter", "vfd"}
@@ -54,7 +63,7 @@ def _earth_scheme(cfg):
 
 
 def _conversion_boundary(node):
-    return node["kind"] in CONVERTERS and node.get("_ups_path") != "ups_bypass"
+    return node.get("kind") in CONVERTERS and node.get("_ups_path") != "ups_bypass"
 
 
 def _affirmed(data, key, reference, subject):
@@ -65,6 +74,25 @@ def _affirmed(data, key, reference, subject):
     if confirmation != "yes" or not basis:
         return "pending", f"Bekreft {subject.lower()} og angi dokumentreferanse."
     return "pass", f"{subject} dokumentert i {basis}."
+
+
+def _bypass_basis(cfg, upstream, settings):
+    inherited = ""
+    for bypass in reversed(upstream):
+        if bypass.get("_ups_path") != "ups_bypass":
+            continue
+        incoming = _earth_scheme(settings[_key(bypass)]) or inherited
+        outgoing = _earth_scheme({"earthing": bypass["data"].get("output_earthing")})
+        if ((incoming in DIRECT_AC_SCHEMES and outgoing in IT_SCHEMES)
+                or (incoming in IT_SCHEMES and outgoing in DIRECT_AC_SCHEMES)
+                or (incoming in DIRECT_AC_SCHEMES and outgoing in DIRECT_AC_SCHEMES
+                    and (incoming == "TT") != (outgoing == "TT"))):
+            return cfg, (f"{_label(bypass)}: Avklar jordingssystemet på bypassmating og utgang. "
+                         "Direkte omløp gir ingen elektrisk adskillelse.")
+        inherited = outgoing or incoming
+    if inherited and not _earth_scheme(cfg):
+        cfg = dict(cfg, earthing=inherited)
+    return cfg, ""
 
 
 def _bonding(obj, method):
@@ -178,25 +206,44 @@ class _Network:
                 todo.extend(children)
         return receivers
 
-    def ads_signature(self, obj, cfg, case):
+    def ads_signature(self, obj, settings, case):
         upstream, lead = self.supply(obj)
         downstream, onward = self.downstream(obj)
-        design_keys = ("system", "voltage", "frequency", "earthing", "standard", "standard_profile")
+        source = upstream[-1]
+        covered = {_key(part): part for part in (*upstream, *lead, *downstream, *onward)}
+        design_keys = ("system", "voltage", "frequency", "earthing", "ambient_temp", "installation",
+                       "standard", "standard_profile", "standard_conflict")
+        output = source is not obj and _conversion_boundary(source)
+        in_it_section = any(_earth_scheme(settings[key]) in IT_SCHEMES
+                            for key, part in covered.items() if part is not source or not output)
+        if in_it_section:
+            # Energized sibling circuits contribute to leakage and can contain the other fault.
+            todo = list(self.children[source["id"]])
+            seen = {source["id"]}
+            while todo:
+                edge = todo.pop()
+                node = self.nodes[edge["target"]]
+                covered[_key(edge)] = edge
+                covered[_key(node)] = node
+                if node["id"] not in seen and not _conversion_boundary(node):
+                    todo.extend(self.children[node["id"]])
+                seen.add(node["id"])
         inputs = tuple(obj["data"].get(k) for k in EXTERNAL_ADS)
-        electrical = (
-            inputs, case, tuple(cfg.get(k) for k in design_keys),
-            [_physical(n) for n in (*upstream, *sorted(downstream, key=lambda n: n["id"]))],
-            [_physical(e) for e in (*lead, *sorted(onward, key=lambda e: e["id"]))],
-        )
-        return sha256(json.dumps(electrical, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+        electrical = []
+        for key, part in sorted(covered.items()):
+            cfg = {} if part is source and output else settings[key]
+            it_earth = tuple(part["data"].get(k) for k in ("shock_metal", "shock_bonding", "shock_pe")) if in_it_section else ()
+            electrical.append((_physical(part), tuple(cfg.get(k) for k in design_keys), it_earth))
+        snapshot = (inputs, case, electrical)
+        return sha256(json.dumps(snapshot, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
 def _physical(obj):
     # Keep case-relevant electrical input apart from names, load and unrelated
     # review choices. Include the conductor models and installed device data.
     display_and_load = {"tag", "description", "course_no", "terminal_ref", "kw", "pf", "feedthrough_kw",
-                        "feedthrough_pf", "existing_a", "existing_a_ref", "report_notes"}
-    shape = tuple(obj.get(k) for k in ("id", "kind", "source", "target"))
+                        "feedthrough_pf", "existing_a", "existing_a_ref", "report_notes", "state"}
+    shape = tuple(obj.get(k) for k in ("id", "kind", "source", "target", "_ups_path"))
     data = {k: v for k, v in obj["data"].items()
             if k not in display_and_load and not k.startswith(("shock_", "skip_", "_"))}
     return shape, data
@@ -212,7 +259,7 @@ def ads_binding(project, scope, ident):
     if active is None:
         return ""
     case = project.get("settings", {}).get("scenario") or "Normal"
-    return network.ads_signature(active, _basis(project, nodes, edges)[scope, ident], case)
+    return network.ads_signature(active, _basis(project, nodes, edges), case)
 
 
 def _pe(edges):
@@ -268,31 +315,66 @@ def _alternative(data, method, cfg, has_socket, receiver_count, *, ground=""):
     return checks
 
 
-def _ads(data, cfg, upstream, circuit, case, signature, invalid_devices):
+def _supply_neutral(supply, settings):
+    fallback = ""
+    without_neutral = False
+    for part in supply:
+        if _conversion_boundary(part):
+            neutral = ref(part["data"], "output_network_neutral")
+            scheme = _earth_scheme({"earthing": part["data"].get("output_earthing")})
+        else:
+            neutral = ref(part["data"], "network_neutral")
+            scheme = _earth_scheme(settings[_key(part)])
+        if part is supply[-1] and scheme == "TN-C":
+            return "PEN", without_neutral
+        if neutral.upper() in ("N", "PEN"):
+            return neutral.upper(), without_neutral
+        if neutral.casefold() == "none":
+            without_neutral = True
+        if scheme == "TN-C":
+            fallback = "PEN"
+    return fallback, without_neutral
+
+
+def _ads(data, cfg, upstream, circuit, settings, case, signature, invalid_devices):
     reference, rule = ref(data, "shock_ads_ref"), ref(data, "shock_ads_rule_ref")
     mode = ref(data, "shock_ads_mode")
     ident = ref(data, "shock_ads_device_id")
     device = next((n for n in upstream if n["id"] == ident and n["kind"] in PROTECTORS), None)
     seconds, limit = number(data, "shock_ads_time_s"), number(data, "shock_ads_limit_s")
     network = _earth_scheme(cfg)
-    schemes = ("TN", "TN-C", "TN-S", "TN-C-S", "TT", "IT", "IMPEDANSJORDET",
-               "DC ISOLERT", "DC POLJORDET", "DC MIDTPUNKTSJORDET")
-    if network not in schemes or not number(cfg, "voltage") or cfg.get("system") not in ("AC1", "AC3", "DC"):
+    schemes = DIRECT_AC_SCHEMES | DIRECT_DC_SCHEMES | IT_SCHEMES
+    voltage, system = number(cfg, "voltage"), cfg.get("system")
+    if network not in schemes or not voltage or system not in ("AC1", "AC3", "DC"):
         return [("pending", "Angi spenningssystem, nominell spenning og jordingssystem for aktiv mating.")]
+    if voltage > (1500 if system == "DC" else 1000):
+        return [("pending", "Nominell spenning ligger utenfor denne lavspenningskontrollen. Vurder jordfeil etter relevant spenningsgrunnlag.")]
+    source = upstream[-1]
+    output = _conversion_boundary(source)
+    ground = "" if output else ref(source["data"], "network_ground")
+    supply_scheme = _earth_scheme({"earthing": source["data"].get("output_earthing")} if output else settings[_key(source)])
+    direct = DIRECT_AC_SCHEMES | DIRECT_DC_SCHEMES
+    dc_schemes = DIRECT_DC_SCHEMES | {"DC ISOLERT"}
+    if ((system == "DC" and ground == "neutral")
+            or (system != "DC" and (ground in ("pole", "mid") or bool({network, supply_scheme} & dc_schemes)))):
+        return [("pending", "Jordreferansen ved aktiv kilde eller kursens jordingssystem strider mot strømarten.")]
+    if ((network in IT_SCHEMES and (ground in ("neutral", "pole", "mid") or supply_scheme in direct))
+            or (network in direct and (ground in ("isolated", "impedance") or supply_scheme in IT_SCHEMES))):
+        return [("pending", "Jordreferansen ved aktiv kilde strider mot kursens jordingssystem. Avklar jordingsutførelsen.")]
     if mode not in ("overcurrent", "rcd") or not device:
         return [("pending", "Velg utkoblingsprinsipp og dokumentert aktivt oppstrøms vern.")]
-    if (ref(data, "shock_ads_source_id") != upstream[-1]["id"]
+    if (ref(data, "shock_ads_source_id") != source["id"]
             or ref(data, "shock_ads_case") != case):
-        return [("pending", f"Knytt jordfeilstudien til aktiv kilde {upstream[-1]['id']} og driftsbilde {case}.")]
+        return [("pending", f"Knytt jordfeilstudien til aktiv kilde {source['id']} og driftsbilde {case}.")]
     if not all((reference, rule, seconds, limit)):
         return [("pending", "Angi dokumentert øvre total utkoblingstid ved jordfeil, tidsgrense og begge referansene.")]
     if ident in invalid_devices:
         return [("fail", f"{_label(device)} har dokumentert avvik i spenning eller strømart i aktiv krets.")]
     residual = {number(device["data"], k) for k in ("residual_ma", "rcd_ma")} - {None}
     if mode == "rcd":
-        supply = circuit[circuit.index(device):]
-        neutral = next((ref(obj["data"], "network_neutral").upper() for obj in supply
-                        if ref(obj["data"], "network_neutral")), "")
+        neutral, without_neutral = _supply_neutral(circuit[circuit.index(device):], settings)
+        if network != "TN-C" and neutral == "PEN" and without_neutral:
+            return [("pending", "Dokumenter hvor separat PE er tatt ut fra PEN foran jordfeilvernet på kurs uten nøytralleder.")]
         if network == "TN-C" or neutral == "PEN":
             return [("fail", "Jordfeilvern kan ikke brukes i delen med kombinert PEN.")]
         device_type = ref(device["data"], "rcd_type").upper()
@@ -304,10 +386,19 @@ def _ads(data, cfg, upstream, circuit, case, signature, invalid_devices):
         return [("fail", "Den valgte jordfeilbryteren har ingen dokumentert overstrømsfunksjon.")]
     if ref(data, "shock_ads_binding") != signature:
         return [("pending", "Bekreft at jordfeilstudien gjelder gjeldende matevei, nettdata og verninnstillinger.")]
-    checks = [("pass" if seconds <= limit else "fail",
-               f"Jordfeil i {network}, {_label(device)}, {case}. Total tid {fmt(seconds, 4)} s mot {fmt(limit, 4)} s. "
-               f"Dokumentasjonskontroll av jordfeilstudie {reference}. Tidskrav {rule}. "
-               "Kontroller eventuelle krav til tilleggsbeskyttelse på bruksstedet.")]
+    checks = []
+    fault = "Jordfeil"
+    if network in IT_SCHEMES:
+        checks.append(_affirmed(data, "shock_ads_it_first", "shock_ads_it_first_ref",
+                                "Beskyttelse ved første jordfeil"))
+        bonding = IT_SECOND_BONDING.get(ref(data, "shock_ads_it_second_bonding"))
+        if not bonding:
+            return [*checks, ("pending", "Angi jordingsutførelsen som studien av andre jordfeil dekker.")]
+        fault = f"Utkobling ved andre jordfeil på en annen spenningsførende leder ({bonding})"
+    checks.append(("pass" if seconds <= limit else "fail",
+                   f"{fault} i {network}, {_label(device)}, {case}. Total tid {fmt(seconds, 4)} s mot {fmt(limit, 4)} s. "
+                   f"Dokumentasjonskontroll av jordfeilstudie {reference}. Tidskrav {rule}. "
+                   "Kontroller eventuelle krav til tilleggsbeskyttelse på bruksstedet."))
     if mode == "rcd" and network == "TT":
         ra, ul = number(data, "shock_ads_tt_ra_ohm"), number(data, "shock_ads_tt_ul_v")
         if not ra or not ul:
@@ -341,9 +432,12 @@ def shock_rows(project, nodes, edges, settings, existing):
                    if r["key"] in ("scenario", "topology") and r["status"] in ("skipped", "pending", "fail")}
     invalid_devices = {r["id"] for r in existing if r["scope"] == "node"
                        and r["key"] in ("protection_system", "protection_voltage") and r["status"] == "fail"}
+    conflicting_conductors = {(r["scope"], r["id"]) for r in existing
+                              if r.get("phase_assignment") == "konflikt" or r.get("phase_connection") == "konflikt"}
     unknown_transfers = {r["id"] for r in existing if r["scope"] == "node"
                          and r["key"] == "ups_path" and r["status"] == "pending"}
     case = project.get("settings", {}).get("scenario") or "Normal"
+    signatures = {}
     for original in (*project["nodes"], *project["edges"]):
         scope, uid = key = _key(original)
         if not (_has_review(original) or (_cable(original) if scope == "edge" else original["kind"] in METAL_OBJECTS)):
@@ -369,15 +463,20 @@ def shock_rows(project, nodes, edges, settings, existing):
             yield _row(active, method, [("pending", "Avklar aktiv matevei gjennom UPS før beskyttelsen vurderes.")])
             continue
         cfg = settings.get(key, {})
+        bypass_conflict = ""
+        if method == "ads":
+            cfg, bypass_conflict = _bypass_basis(cfg, upstream, settings)
         source = upstream[-1]
         ground = ref(source["data"], "network_ground") if source["kind"] not in CONVERTERS else ""
         downstream, onward = network.downstream(active)
+        conductor_conflict = any(_key(part) in conflicting_conductors for part in (*upstream, *lead, *downstream, *onward))
         devices = upstream[:-1]
         area = devices
         if method == "insulation" and scope == "node" and owner is active:
             # Class II equipment may itself connect to an ADS socket. Its
             # equipment insulation assessment covers the equipment alone.
             area, lead = [active], []
+        pe_lead = lead
         if method == "ads":
             selected = ref(data, "shock_ads_device_id")
             for i, device in enumerate(devices):
@@ -385,6 +484,10 @@ def shock_rows(project, nodes, edges, settings, existing):
                     area = devices[:i]
                     lead = lead[:i + (scope == "edge")]
                     break
+            # In TN the fault return includes the supply-side PE/PEN. TT and IT
+            # may instead terminate at an installation or local earth electrode.
+            if not _earth_scheme(cfg).startswith("TN"):
+                pe_lead = lead
         # The documented scope can include adjoining boards, boxes and
         # terminations. A load fed through a socket never defines the socket.
         metal = [obj for obj in (*area, *downstream, *lead, *onward)
@@ -400,10 +503,16 @@ def shock_rows(project, nodes, edges, settings, existing):
                     receivers = len(network.separated_receivers(upstream[-1]["id"])) if local == "separation" else 0
                     bond.extend(_alternative(part["data"], local, settings.get(_key(part), {}),
                                              part.get("kind") == "socket", receivers, ground=ground))
-        pe = _pe((*lead, *onward)) if method == "ads" else []
+        pe = _pe((*pe_lead, *onward)) if method == "ads" else []
         if method == "ads":
-            signature = network.ads_signature(owner, settings.get(_key(owner), {}), case) if ref(data, "shock_ads_binding") else "unconfirmed"
-            evidence = _ads(data, cfg, upstream, circuit, case, signature, invalid_devices)
+            evidence = [("pending", bypass_conflict)] if bypass_conflict else []
+            if conductor_conflict:
+                evidence.append(("pending", "Motstridende lederføring på kursen. Avklar fasevalg og vernets tilkobling."))
+            if not evidence:
+                owner_key = _key(owner)
+                if owner_key not in signatures:
+                    signatures[owner_key] = network.ads_signature(owner, settings, case) if ref(data, "shock_ads_binding") else "unconfirmed"
+                evidence = _ads(data, cfg, upstream, circuit, settings, case, signatures[owner_key], invalid_devices)
         else:
             evidence = _alternative(data, method, cfg,
                                     any(n.get("kind") == "socket" for n in (*area, *downstream)),

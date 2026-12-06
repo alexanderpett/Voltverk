@@ -9,6 +9,7 @@ from engineering import evaluate
 from project import new_project
 from report import write_report
 from shock_protection import ads_binding
+from test_ups_operation import twin_feed
 
 
 def node(uid, kind, **data):
@@ -51,6 +52,231 @@ def rebind(p, uid="C"):
 
 
 class ShockProtectionTests(unittest.TestCase):
+    def test_tn_pe_continuity_extends_upstream_of_selected_breaker(self):
+        p = installation()
+        p["edges"][0]["data"].update(kind="cable", **pe())
+        rebind(p)
+        self.assertEqual(results(p)["C"]["status"], "pass")
+        p["edges"][0]["data"]["shock_pe"] = "no"
+        for uid in ("C", "L"):
+            with self.subTest(uid=uid):
+                row = results(p)[uid]
+                self.assertEqual((row["status"], row["circuit_pe_status"]), ("fail", "fail"))
+                self.assertIn("I: PE-kontinuitet", row["detail"])
+
+    def test_it_needs_distinct_first_and_second_fault_evidence(self):
+        p = installation("IT")
+        p["nodes"][0]["data"]["network_ground"] = "isolated"
+        d = p["edges"][1]["data"]
+        rebind(p)
+        self.assertEqual(results(p)["C"]["method_evidence_status"], "pending")
+        d.update(shock_ads_it_first="yes", shock_ads_it_first_ref="Berøringsspenning og overvåking J-IT-1")
+        rebind(p)
+        self.assertEqual(results(p)["C"]["method_evidence_status"], "pending")
+        d["shock_ads_it_second_bonding"] = "separate"
+        rebind(p)
+        row = results(p)["C"]
+        self.assertEqual(row["status"], "pass")
+        self.assertIn("første jordfeil", row["detail"])
+        self.assertIn("andre jordfeil", row["detail"])
+        self.assertIn("separate jordelektroder", row["detail"])
+        d["shock_ads_it_first"] = "no"
+        rebind(p)
+        self.assertEqual(results(p)["C"]["method_evidence_status"], "fail")
+
+    def test_it_study_tracks_other_energized_circuits_on_same_secondary(self):
+        p = installation("IT")
+        d = p["edges"][1]["data"]
+        d.update(shock_ads_it_first="yes", shock_ads_it_first_ref="Berøringsspenning J-IT-1",
+                 shock_ads_it_second_bonding="common")
+        p["nodes"].extend((node("S", "switch"), node("L2", "load", **metal())))
+        p["edges"].extend((edge("IS", "G", "S", "wire"), edge("C2", "S", "L2", length=12, **pe())))
+        rebind(p)
+        self.assertEqual(results(p)["C"]["status"], "pass")
+        p["edges"][-1]["data"]["length"] = 300
+        self.assertEqual(results(p)["C"]["method_evidence_status"], "pending")
+        rebind(p)
+        p["nodes"][-2]["data"]["state"] = "open"
+        self.assertEqual(results(p)["C"]["method_evidence_status"], "pending")
+        rebind(p)
+        p["edges"][-1]["data"]["length"] = 400
+        self.assertEqual(results(p)["C"]["status"], "pass")
+
+    def test_ads_flags_conflicting_imported_source_grounding(self):
+        p = installation("IT")
+        p["nodes"][0]["data"]["network_ground"] = "neutral"
+        p["edges"][1]["data"].update(shock_ads_it_first="yes", shock_ads_it_first_ref="Studie J-IT-1",
+                                    shock_ads_it_second_bonding="common")
+        rebind(p)
+        row = results(p)["C"]
+        self.assertEqual(row["method_evidence_status"], "pending")
+        self.assertIn("Jordreferansen ved aktiv kilde", row["detail"])
+
+    def test_low_voltage_ads_does_not_cover_medium_voltage_earthing(self):
+        p = installation("Impedansjordet")
+        p["nodes"][0]["data"].update(system="AC3", voltage=6600, network_ground="impedance")
+        p["edges"][1]["data"].update(shock_ads_it_first="yes", shock_ads_it_first_ref="Studie MV-1",
+                                    shock_ads_it_second_bonding="common")
+        rebind(p)
+        row = results(p)["C"]
+        self.assertEqual(row["method_evidence_status"], "pending")
+        self.assertIn("lavspenningskontroll", row["detail"])
+
+    def test_ads_requires_source_grounding_compatible_with_ac_or_dc(self):
+        cases = (
+            (dict(system="AC3", earthing="DC poljordet", network_ground="pole"), "pending"),
+            (dict(system="AC3", earthing="TN-S", network_ground="neutral"), "pass"),
+            (dict(system="DC", earthing="TN-S", network_ground="neutral"), "pending"),
+            (dict(system="DC", earthing="TN-S", network_ground="mid"), "pass"),
+        )
+        for source_data, expected in cases:
+            with self.subTest(source=source_data):
+                p = installation()
+                p["nodes"][0]["data"].update(source_data)
+                rebind(p)
+                row = results(p)["C"]
+                self.assertEqual(row["method_evidence_status"], expected)
+                if expected == "pending":
+                    self.assertIn("strømarten", row["detail"])
+
+    def test_ads_study_cannot_cover_an_explicit_conductor_conflict(self):
+        p = installation()
+        p["nodes"][0]["data"].update(system="AC3", voltage=400, network_secondary="Y", network_neutral="N")
+        p["nodes"][1]["data"].update(poles=2, phase="L1-N")
+        p["nodes"][2]["data"]["phase"] = "L2-L3"
+        rebind(p)
+        for uid in ("C", "L"):
+            row = results(p)[uid]
+            self.assertEqual(row["method_evidence_status"], "pending")
+            self.assertIn("Motstridende lederføring", row["detail"])
+        p["nodes"][2]["data"]["phase"] = "L1-N"
+        rebind(p)
+        self.assertEqual(results(p)["C"]["status"], "pass")
+
+    def test_covered_endpoint_basis_change_invalidates_inherited_ads(self):
+        p = installation()
+        rebind(p)
+        self.assertEqual(results(p)["L"]["status"], "pass")
+        p["settings"]["branches"] = {"L": {"earthing": "TT"}}
+        for uid in ("C", "L"):
+            with self.subTest(uid=uid):
+                row = results(p)[uid]
+                self.assertEqual(row["method_evidence_status"], "pending")
+                self.assertIn("gjeldende matevei", row["detail"])
+
+    def test_inactive_default_switch_state_does_not_invalidate_study(self):
+        p = installation()
+        p["settings"].update(scenario="Normal", scenarios={"Normal": {"Q": "closed"}})
+        rebind(p)
+        p["nodes"][1]["data"]["state"] = "open"
+        self.assertEqual(results(p)["C"]["status"], "pass")
+
+    def test_transformer_secondary_must_have_documented_qualified_output(self):
+        p = installation()
+        transformer = node("T", "transformer", output_system="AC1", output_voltage=230,
+                           output_earthing="TN-S", output_ref="Merkedata T")
+        p["nodes"].append(transformer)
+        p["edges"][0]["source"] = "T"
+        p["edges"].append(edge("GT", "G", "T", "wire", shock_pe="no"))
+        p["edges"][1]["data"]["shock_ads_source_id"] = "T"
+        rebind(p)
+        self.assertEqual(results(p)["C"]["status"], "pass")
+        transformer["data"].pop("output_ref")
+        rebind(p)
+        self.assertEqual(results(p)["C"]["status"], "pending")
+        transformer["data"].update(output_ref="Merkedata T", output_frequency=60)
+        rebind(p)
+        self.assertEqual(results(p)["C"]["status"], "pending")
+
+    def test_rcd_cannot_ignore_converter_secondary_pen(self):
+        p = installation()
+        p["nodes"].append(node("T", "transformer", output_system="AC1", output_voltage=230,
+                               output_earthing="TN-C-S", output_network_neutral="PEN", output_ref="Merkedata T"))
+        p["edges"][0]["source"] = "T"
+        p["edges"].append(edge("GT", "G", "T", "wire"))
+        p["nodes"][1]["data"].update(residual_ma=30, rcd_type="A")
+        p["edges"][1]["data"].update(shock_ads_source_id="T", shock_ads_mode="rcd")
+        rebind(p)
+        row = results(p)["C"]
+        self.assertEqual(row["method_evidence_status"], "fail")
+        self.assertIn("kombinert PEN", row["detail"])
+
+    def test_direct_ups_bypass_uses_active_source_earthing(self):
+        p = twin_feed()
+        p["nodes"][2]["data"].update(earthing="TN-S", network_ground="neutral")
+        p["nodes"][-1]["data"].update(metal())
+        ups = p["nodes"][-2]["data"]
+        d = p["edges"][-1]["data"]
+        d.update(ads(), **pe())
+        d.update(shock_ads_device_id="QBypass", shock_ads_source_id="Bypass", shock_ads_case="Bypass")
+        p["settings"]["scenario"] = "Bypass"
+        rebind(p, "UPSLast")
+        self.assertEqual(results(p)["UPSLast"]["status"], "pass")
+        ups["output_earthing"] = "IT"
+        rebind(p, "UPSLast")
+        row = results(p)["UPSLast"]
+        self.assertEqual(row["method_evidence_status"], "pending")
+        self.assertIn("bypassmating og utgang", row["detail"])
+        ups.pop("output_earthing")
+        p["settings"]["scenario"] = "Normal"
+        self.assertEqual(results(p)["UPSLast"]["status"], "pending")
+
+    def test_direct_ups_bypass_does_not_infer_a_pen_split_or_tt_boundary(self):
+        p = twin_feed()
+        source = p["nodes"][2]["data"]
+        source.update(earthing="TN-C", network_ground="neutral")
+        device = p["nodes"][3]["data"]
+        device.update(residual_ma=30, rcd_type="A")
+        p["nodes"][-1]["data"].update(metal())
+        ups = p["nodes"][-2]["data"]
+        ups["output_earthing"] = "TN-S"
+        d = p["edges"][-1]["data"]
+        d.update(ads(), **pe())
+        d.update(shock_ads_mode="rcd", shock_ads_device_id="QBypass", shock_ads_source_id="Bypass", shock_ads_case="Bypass")
+        p["settings"]["scenario"] = "Bypass"
+        rebind(p, "UPSLast")
+        self.assertEqual(results(p)["UPSLast"]["method_evidence_status"], "fail")
+        device["network_neutral"] = "none"
+        rebind(p, "UPSLast")
+        self.assertEqual(results(p)["UPSLast"]["method_evidence_status"], "pending")
+        device["network_neutral"] = "N"
+        rebind(p, "UPSLast")
+        self.assertEqual(results(p)["UPSLast"]["status"], "pass")
+        source["earthing"] = "TT"
+        rebind(p, "UPSLast")
+        self.assertEqual(results(p)["UPSLast"]["method_evidence_status"], "pending")
+
+    def test_cascaded_direct_ups_bypasses_check_all_active_inputs(self):
+        p = twin_feed()
+        p["settings"]["scenario"] = "Bypass"
+        p["settings"]["scenarios"]["Bypass"]["UPS2"] = "ups_bypass"
+        p["nodes"][2]["data"].update(earthing="TN-S", network_ground="neutral")
+        p["nodes"][-1]["data"].update(metal())
+        first_ups = p["nodes"][-2]["data"]
+        first_ups["output_earthing"] = "TT"
+        second_ups = node("UPS2", "ups", **first_ups)
+        second_ups["data"].update(ups_rectifier_feed_id="QAux", ups_bypass_feed_id="QSecond")
+        p["nodes"].extend((node("QAux", "breaker", rating=63), node("QSecond", "breaker", rating=63),
+                           node("Aux", "source", system="AC3", voltage=400, frequency=50), second_ups))
+        c = p["edges"][-1]
+        c["source"] = "UPS2"
+        c["data"].update(ads(), **pe())
+        c["data"].update(shock_ads_device_id="QBypass", shock_ads_source_id="Bypass", shock_ads_case="Bypass")
+        p["edges"].extend((edge("AuxIn", "Aux", "QAux", "wire"), edge("AuxUPS2", "QAux", "UPS2", "wire"),
+                           edge("UPSSecond", "UPS", "QSecond", "wire"), edge("DirectUPS2", "QSecond", "UPS2", "wire")))
+        rebind(p, "UPSLast")
+        row = results(p)["UPSLast"]
+        self.assertEqual(row["method_evidence_status"], "pending")
+        self.assertIn("UPS", row["detail"])
+        first_ups["output_earthing"] = "TN-S"
+        second_ups["data"]["output_earthing"] = "TN-S"
+        rebind(p, "UPSLast")
+        self.assertEqual(results(p)["UPSLast"]["status"], "pass")
+        first_ups.pop("output_earthing")
+        second_ups["data"].pop("output_earthing")
+        rebind(p, "UPSLast")
+        self.assertEqual(results(p)["UPSLast"]["status"], "pass")
+
     def test_ads_requires_documented_pe_bonding_and_active_trip_evidence(self):
         p = installation()
         d = p["edges"][1]["data"]

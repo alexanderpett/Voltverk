@@ -12,7 +12,7 @@ from cable_catalog import GENERAL, CUSTOM, WIRE_A1, WIRE_B1, GROUPS, WIRE_GROUPS
 from cable_table import cable_network, course_installation, rating_context, select_installed_cable
 from field_guidance import fill_iec_overload, guided_input, inherited_context, reference_options
 from engineering import resolve_settings
-from shock_protection import METHODS as SHOCK_METHODS, NODE_KINDS as SHOCK_NODE_KINDS, TITLE as SHOCK_TAB
+from shock_protection import IT_SECOND_BONDING, METHODS as SHOCK_METHODS, NODE_KINDS as SHOCK_NODE_KINDS, TITLE as SHOCK_TAB
 from inspector import (
     AC_BREAKER,
     AC_CABLE,
@@ -285,14 +285,20 @@ def _shock_groups(scope):
             choice("shock_ads_mode", "Jordfeilutkobling med", (("overcurrent", "Overstrømsvern"), ("rcd", "Jordfeilvern"))),
             F("shock_ads_device_id", "Vern som kobler ut"), F("shock_ads_source_id", "Kilde / omformerutgang"),
             F("shock_ads_case", "Driftsbilde"),
-            positive("shock_ads_time_s", "Øvre total utkoblingstid ved jordfeil (s)"),
-            positive("shock_ads_limit_s", "Største tillatte utkoblingstid (s)"),
+            positive("shock_ads_time_s", "Øvre total utkoblingstid · andre jordfeil i IT (s)"),
+            positive("shock_ads_limit_s", "Største tillatte utkoblingstid · andre jordfeil i IT (s)"),
             F("shock_ads_ref", "Dokumentert jordfeilstudie for kursen"),
             F("shock_ads_rule_ref", "Krav og avsnitt for jordfeilutkobling"),
             positive("shock_ads_tt_ra_ohm", "TT med jordfeilvern · Rₐ (Ω)"),
             positive("shock_ads_tt_ul_v", "TT med jordfeilvern · Uₗ (V)"),
+            choice("shock_ads_it_first", "IT · Beskyttelse ved første jordfeil", yes_no),
+            F("shock_ads_it_first_ref", "IT · Berøringsspenning, varsling eller utkobling ved første jordfeil"),
+            choice("shock_ads_it_second_bonding", "IT · Jordingsutførelse ved andre jordfeil",
+                   tuple((key, label.capitalize()) for key, label in IT_SECOND_BONDING.items())),
         ), "Studien må dekke grunnbeskyttelse og feilbeskyttelse, minste jordfeil og vilkår for aktivt nett. "
-           "For TT med jordfeilvern omfatter den jordelektrode og berøringsspenning. For IT omfatter den første og andre feil."),
+           "For TT med jordfeilvern omfatter den jordelektrode og berøringsspenning. "
+           "For IT dokumenteres første jordfeil særskilt. Utkoblingstiden og tidsgrensen gjelder andre "
+           "jordfeil på en annen spenningsførende leder, med dokumentert jordingsutførelse."),
         (SHOCK_METHODS["insulation"][0], (
             choice("shock_insulation", "Utførelse med dobbel eller forsterket isolasjon", yes_no),
             F("shock_insulation_ref", "Produkt- eller installasjonsgrunnlag"),
