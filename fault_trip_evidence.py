@@ -48,10 +48,12 @@ def ac_operating_limit(data):
     """Read the documented operating voltage separately from fault ratings."""
     limit = _positive(data.get("max_operating_ac_v"))
     reference = _text(data, "max_operating_ac_ref")
+    catalogue_limit, catalogue_ref = abb_s202_operating_limit(data)
+    if catalogue_limit and (not limit or not reference or catalogue_limit < limit):
+        return catalogue_limit, catalogue_ref
     if limit and reference:
         return limit, reference
-    # Older project snapshots carry the same article without the new fields.
-    return abb_s202_operating_limit(data)
+    return None, ""
 
 
 def operating_voltage_conflict(data, voltage):

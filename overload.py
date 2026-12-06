@@ -52,6 +52,10 @@ def _known_mismatch(data, system, voltage, hz):
     family = ref(data, "operating_system").upper()
     if system not in ("AC1", "AC3", "DC") or family and family not in (system, "AC" if system.startswith("AC") else "DC"):
         return "Vernets oppgitte strømart eller faseantall passer ikke til kretsen."
+    if system in ("AC1", "AC3"):
+        from fault_trip_evidence import operating_voltage_conflict
+        if conflict := operating_voltage_conflict(data, voltage):
+            return conflict
     # A device's AC declaration must not be transferred to an incompatible bus.
     # A user can explicitly document product I2 for another application using its own profile.
     if family and (data.get("icn_voltage") or data.get("icu_voltage") or data.get("icu_ratings")):

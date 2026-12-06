@@ -113,6 +113,36 @@ class ABBTwoPoleTests(TestCase):
                             self.assertIn("overstiger vernets dokumenterte maksimum", timing["detail"])
                             self.assertNotIn("Dokumentert øvre total brytetid ved samme feil", endpoint["detail"])
 
+    def test_project_voltage_entry_cannot_extend_a_verified_article_rating(self):
+        from fault_trip_evidence import ac_operating_limit
+
+        data = dict(self.select(rating="16", curve="C")[0]["data"])
+        catalogue_reference = data["max_operating_ac_ref"]
+        data.update(max_operating_ac_v=690, max_operating_ac_ref="Prosjektdata")
+        self.assertEqual(ac_operating_limit(data), (440, catalogue_reference))
+        data["max_operating_ac_v"] = 380
+        self.assertEqual(ac_operating_limit(data), (380, "Prosjektdata"))
+        data.update(order_code="Annen artikkel", max_operating_ac_v=690)
+        self.assertEqual(ac_operating_limit(data), (690, "Prosjektdata"))
+
+    def test_overload_checks_require_device_operating_voltage_even_with_product_i2(self):
+        project = circuit()
+        source, breaker = project["nodes"][:2]
+        source["data"].update(network_pair="LL", network_neutral="none", earthing="IT", loop_kind="LL")
+        breaker["data"] = dict(rating=16, poles=2, operating_system="AC",
+                               max_operating_ac_v=440, max_operating_ac_ref="Prøvevernets datablad",
+                               i2_a=23.2, i2_ref="Konvensjonell utløseprøve")
+        project["edges"][-1]["data"].update(area=6, iz=32, loop_kind="LL")
+        for voltage, expected in ((400, "pass"), (440, "pass"), (690, "pending")):
+            with self.subTest(voltage=voltage):
+                source["data"].update(voltage=voltage, loop_u=voltage)
+                checks = {r["key"]: r for r in evaluate(project) if r["id"] == "wire-end"}
+                for key in ("protection", "i2"):
+                    self.assertEqual(checks[key]["status"], expected)
+                    if voltage == 690:
+                        self.assertIn("440 V", checks[key]["detail"])
+                self.assertEqual(checks["ampacity"]["status"], "pass")
+
     def test_b4_family_plot_not_extrapolated_below_6_a(self):
         b4 = self.select(rating="4", curve="B")[0]["data"]
         self.assertFalse(curve_evidence(b4, "AC1").bands)
