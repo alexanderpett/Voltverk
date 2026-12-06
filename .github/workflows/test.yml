@@ -32,6 +32,9 @@ jobs:
       - name: Check branched feeders and breaker response
         if: ${{ !cancelled() }}
         run: python qa/fault_sweep.py --output qa/results/fault-sweep.json
+      - name: Check direct-current fault studies and return paths
+        if: ${{ !cancelled() }}
+        run: python qa/dc_sweep.py --output qa/results/dc-sweep.json
       - name: Upload QA report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

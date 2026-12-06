@@ -19,4 +19,6 @@ Kjør `python qa/inventory.py` for å lage testinventar med resultat per metode 
 
 Kjør `python qa/fault_sweep.py --output qa/results/fault-sweep.json` for å prøve forgrenede 690/230 V-nett, vern og driftsbilder. Rapporten angir nettdata og avvik for hver variant som feiler.
 
-GitHub Actions kjører testinventaret, begge seriene av beregningsforsøk og dekningsmatrisen ved kodeendringer. Kjøringene bruker ingen modell. Koordinatoren starter de utforskende agentene i avgrensede puljer. En økt med en fast ukesreserve trenger oppdatert informasjon om ukekvoten. Ved manglende måling kan brukeren velge å kjøre videre med ukjent restkvote.
+Kjør `python qa/dc_sweep.py --output qa/results/dc-sweep.json` for å prøve likestrømskursene. Loggen dekker blant annet returvei, polspenning og vernets utkoblingsgrunnlag.
+
+GitHub Actions kjører testinventaret, de tre seriene av beregningsforsøk og dekningsmatrisen ved kodeendringer. Kjøringene bruker ingen modell. Koordinatoren starter de utforskende agentene i avgrensede puljer. En økt med en fast ukesreserve trenger oppdatert informasjon om ukekvoten. Ved manglende måling kan brukeren velge å kjøre videre med ukjent restkvote.

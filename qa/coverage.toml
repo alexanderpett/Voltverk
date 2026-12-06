@@ -1041,3 +1041,31 @@ tests = [
     "test_shock_protection.ShockProtectionTests.test_direct_ups_bypass_does_not_infer_a_pen_split_or_tt_boundary",
     "test_shock_protection.ShockProtectionTests.test_cascaded_direct_ups_bypasses_check_all_active_inputs",
 ]
+
+[[cases]]
+id = "STRESS-EKSTERN-BRYTETID"
+role = "stress"
+state = "automated"
+check = "Prøv en manuelt oppgitt brytetid på og utenfor vernets dokumenterte bryteevne ved aktuell spenning og polkobling. Kontroller både kursens tidsrad og resultatet ved kabelenden."
+boundary = "Eksakte AC- og DC-vern med dokumentert bruksområde i de syntetiske kursene. Strøm ved kursenden og maksimal kortslutningsstrøm ved vernet har egne kontrollpunkter."
+tests = [
+    "test_dc_endpoint.DCEndTests.test_external_study_cannot_exceed_documented_dc_breaking_current",
+    "test_dc_endpoint.DCEndTests.test_external_study_cannot_exceed_documented_dc_pole_voltage",
+    "test_endpoint_protection.ACSeriesEndpointTests.test_external_time_cannot_exceed_documented_ac_breaking_current",
+]
+
+[[cases]]
+id = "STRESS-ENERGI-MATEVEI"
+role = "stress"
+state = "automated"
+check = "Bytt kildegrunnlag og matevei med samme impedans. Prøv energidokumentasjonen på nytt med endret bryteevne, spenningsgrense, polkobling og jordingsgrunnlag på transformatorens sekundærside."
+boundary = "Kontrollerer anvendelsen av oppgitt maksimal gjennomsluppet energi for fase og PE i de prøvde feilstrømsområdene. Fysisk installasjon og energi må dokumenteres særskilt."
+tests = [
+    "test_thermal_withstand.ThermalWithstand.test_ac_energy_cannot_override_documented_voltage_and_breaking_duty",
+    "test_thermal_withstand.ThermalWithstand.test_legacy_binding_requires_reconfirmation_with_saved_energy_intact",
+    "test_thermal_withstand.ThermalWithstand.test_multipole_breaking_rating_is_not_an_individual_pole_rating",
+    "test_thermal_withstand.ThermalWithstand.test_duty_between_icn_and_icu_requires_applicable_energy_standard",
+    "test_thermal_withstand.ThermalWithstand.test_omitted_lpe_loop_cannot_bind_phase_or_pe_energy",
+    "test_thermal_withstand.ThermalWithstand.test_source_reference_and_path_changes_invalidate_equal_current_ranges",
+    "test_thermal_withstand.ThermalWithstand.test_transformer_pe_requires_its_own_secondary_earthing_and_fault_study",
+]

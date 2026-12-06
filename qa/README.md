@@ -18,13 +18,13 @@ python qa/run.py --case NORM-OVERLOAD --output qa/results/overload
 
 `report.json` inneholder test-ID, status og logg for hver navngitte test, koblingen til dekningsmatrisen, plattformen og eventuell GitHub-revisjon. `summary.md` viser status og hva hver kontroll dekker. En automatisert test som feiler, hoppes over, markerer forventet feil eller ikke lastes, gir feilkode. Et åpent `pending`-punkt står i rapporten uten å gi feilkode. Et utvalg som bare inneholder åpne punkter rapporteres samlet som `pending`.
 
-GitHub Actions kjører både den ordinære testpakken og dekningsmatrisen på Windows og Linux ved push, pull request og manuell kjøring av arbeidsflyten **Voltverk**. Begge plattformer får egen oppsummering og egen `voltverk-qa-*`-artefakt. Testkjøringen bruker lokale testdata og krever ingen modelltjeneste eller API-nøkkel.
+GitHub Actions kjører testinventaret, dekningsmatrisen og tre serier med syntetiske kurs- og vernvarianter på Windows og Linux ved push, pull request og manuell kjøring av arbeidsflyten **Voltverk**. Begge plattformer får egen oppsummering og egen `voltverk-qa-*`-artefakt. Testkjøringen bruker lokale testdata og krever ingen modelltjeneste eller API-nøkkel.
 
 ## Agentroller for gjennomgang på forespørsel
 
 [Arbeidskø og funnlogg](kampanje.md) beskriver kartlegging, tegning, stresstesting, normvurdering, retting og uavhengig kontroll.
 
-Åpne prosjektets rotmappe i Codex og be eksplisitt om å delegere. Velg den rollen endringen gjelder, eller be om alle tre for en gjennomgang før utgivelse. Tegne- og stressrollen bruker `gpt-6.2-sol` med middels resonneringsnivå. Normrollen arver modellen fra økten. Modellvalg kan tilpasses i en lokal kopi av konfigurasjonen. Rollene kan også utføres manuelt ved å følge instruksjonene i TOML-filene. [Prosjektlokale rolledefinisjoner](../.codex/agents) · [OpenAI om prosjektlokale underagenter](https://learn.chatgpt.com/docs/agent-configuration/subagents)
+Åpne prosjektets rotmappe i Codex og be eksplisitt om å delegere. Velg fagrollen endringen gjelder. Ved en større kampanje kan en kartlegger fordele oppgavene, en egen agent rette funn og en annen etterprøve rettelsene. Tegne- og stressrollen bruker `gpt-6.2-sol` med middels resonneringsnivå. Normrollen arver modellen fra økten. Modellvalg kan tilpasses i en lokal kopi av konfigurasjonen. Rollene kan også utføres manuelt ved å følge instruksjonene i TOML-filene. [Prosjektlokale rolledefinisjoner](../.codex/agents) · [OpenAI om prosjektlokale underagenter](https://learn.chatgpt.com/docs/agent-configuration/subagents)
 
 | Agent | Rolle | Lokal kommando |
 | --- | --- | --- |
