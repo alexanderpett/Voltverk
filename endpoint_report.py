@@ -135,7 +135,10 @@ class EndCase:
             ("Vern", "protection_reference"),
             ("Utløsestrøm", "pickup_reference"),
             ("Krav til utkoblingstid", "criterion_reference"),
-            ("Standard", "standard"),
+            ("Krav fastsatt på", "criterion_source"),
+            ("Standardgrunnlag", "standard"),
+            ("Grunnlag valgt på", "standard_source"),
+            ("Konflikt i standardgrunnlag", "standard_conflict"),
         )
         return [
             (label, str(row[key]).strip())

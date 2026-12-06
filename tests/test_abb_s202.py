@@ -3,10 +3,14 @@ from collections import Counter
 from math import sqrt
 from unittest import TestCase
 
+from engineering import evaluate
 from equipment_library import apply_equipment, filter_profiles, supplied_profiles
 from fault_trip_evidence import assess_fault
 from mcb_characteristic import test_points as mcb_tests
+from project import new_project
 from protection_curves import curve_evidence
+from protection_picker import Screening
+from test_endpoint_protection import circuit, endpoints
 
 
 class ABBTwoPoleTests(TestCase):
@@ -46,6 +50,68 @@ class ABBTwoPoleTests(TestCase):
         ctx = {"system":"AC1", "voltage_v":230, "frequency_hz":50}
         self.assertIsNone(assess_fault(d, ctx, 100, "LL").upper_s)
         self.assertIsNone(assess_fault(d, dict(ctx, voltage_v=690), 100, "LL").upper_s)
+
+    def test_operating_voltage_uses_actual_conductors_and_exact_legacy_article(self):
+        row = self.select(rating="16", curve="C")[0]
+        mounted = {**row["data"], "phase": "L1-N"}
+        mounted.pop("max_operating_ac_v")
+        mounted.pop("max_operating_ac_ref")
+        project = new_project()
+        source = dict(system="AC3", voltage=690, frequency=60,
+                      network_neutral="N", network_secondary="Y", earthing="TN-S")
+        breaker = dict(id="Q", kind="breaker", name="Q", x=0, y=100, data=mounted)
+        project["nodes"] = [dict(id="S", kind="source", name="S", x=0, y=0, data=source), breaker]
+        project["edges"] = [dict(id="F", source="S", target="Q", data=dict(kind="wire"))]
+
+        def check():
+            return next(r for r in evaluate(project) if r["key"] == "protection_voltage")
+
+        ln = check()
+        self.assertEqual(ln["status"], "pass")
+        self.assertAlmostEqual(ln["actual"], 690 / sqrt(3))
+        mounted["phase"] = "L1-L2"
+        ll = check()
+        self.assertEqual((ll["status"], ll["actual"], ll["limit"]), ("fail", 690, 440))
+        self.assertEqual(Screening(project, breaker).breaking({"installed": True}).label, "For høy spenning")
+        mounted.update(model="S202M-C16", order_code="2CDS272001R0164")
+        self.assertFalse(any(r["key"] == "protection_voltage" for r in evaluate(project)))
+
+    def test_external_point_and_envelope_cannot_qualify_above_operating_voltage(self):
+        row = self.select(rating="16", curve="C")[0]
+        for voltage, expected in ((400, "pass"), (690, "pending")):
+            with self.subTest(voltage=voltage):
+                project = circuit()
+                source, breaker = project["nodes"][:2]
+                breaker["data"] = apply_equipment(breaker, row)
+                source["data"].update(voltage=voltage, network_pair="LL", network_neutral="none",
+                                      earthing="IT", loop_kind="LL", loop_u=voltage)
+                cable = project["edges"][-1]["data"]
+                cable.update(loop_kind="LL")
+                amps = endpoints(project)["LL"]["ik_min_a"]
+                self.assertGreater(amps, 0)
+                cable.update(time=.06, time_ref="Site total clearing test", time_fault_kind="LL",
+                             time_device_id="Q", time_fault_a=amps, time_case="Normal",
+                             time_limit=.08, time_rule_ref="LL time criterion")
+                for method in ("point", "certified_range"):
+                    with self.subTest(method=method):
+                        if method == "certified_range":
+                            cable.update(time_method=method, time_source_ref="Stationary fault study")
+                            breaker["data"].update(
+                                bound_device_id="Q", bound_setting_a=16, bound_voltage=voltage,
+                                bound_hz=50, bound_system="AC1", bound_fault_kind="LL",
+                                bound_i_min=1, bound_i_max=10000, bound_t_s=.06,
+                                bound_ref="Site total clearing test over the interval",
+                                bound_conditions="Cold and reset",
+                            )
+                        rows = evaluate(project)
+                        timing = next(r for r in rows if r["key"] == "time" and r["id"] == "wire-end")
+                        endpoint = next(r for r in rows if r["key"] == "endpoint_protection" and r["id"] == "wire-end")
+                        self.assertEqual((timing["status"], endpoint["time_status"]), (expected, expected))
+                        self.assertEqual(endpoint["upper_s"], .06 if expected == "pass" else None)
+                        if voltage == 690:
+                            self.assertIsNone(timing["actual"])
+                            self.assertIn("overstiger vernets dokumenterte maksimum", timing["detail"])
+                            self.assertNotIn("Dokumentert øvre total brytetid ved samme feil", endpoint["detail"])
 
     def test_b4_family_plot_not_extrapolated_below_6_a(self):
         b4 = self.select(rating="4", curve="B")[0]["data"]

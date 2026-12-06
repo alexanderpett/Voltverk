@@ -10,7 +10,9 @@ from engineering import evaluate, state_of
 from native_layout import place_dialog, wrap_at_width
 from equipment_types import LOAD_TYPES, NAMES, source_caption, ups_input_offsets
 from diagram_symbols import SYMBOL_KINDS, draw_symbol_tk, equipment_symbol
-from result_values import quantity, requirement
+from report import rule_lines
+from result_values import quantity
+from standard_basis import FIELDS as STANDARD_FIELDS
 
 NAVY = "#163341"
 PAPER = "#edf4f5"
@@ -43,7 +45,7 @@ def _load_specific_keys(data):
     shared = {
         "tag", "description", "course_no", "terminal_ref", "kw", "pf", "phase",
         "feedthrough_kw", "feedthrough_pf", "system", "voltage", "frequency",
-        "earthing", "standard", "design_basis", "inherit_settings", "local_only_settings",
+        "earthing", "design_basis", "inherit_settings", "local_only_settings", *STANDARD_FIELDS,
     }
     product_fields = set(data.get("equipment_profile_fields", []))
     if data.get("equipment_profile_id") and not product_fields:
@@ -53,7 +55,7 @@ def _load_specific_keys(data):
     specific = product_fields.difference(shared)
     specific.update(("equipment_profile_id", "equipment_profile_fields", "rating",
                      "skip_extension", "extension_rule_ref"))
-    specific.update(key for key in data if key.startswith(("ext_", "start_")))
+    specific.update(key for key in data if key.startswith(("ext_", "start_", "shock_")))
     return specific.intersection(data)
 
 
@@ -122,14 +124,14 @@ class CircuitDraft:
             return f"Utstyrsdata for {NAMES[previous].lower()} er bevart under den lasttypen."
         return ""
 
-    def apply_fields(self, key, patch, name, *, source_prepared=False):
+    def apply_fields(self, key, patch, name, *, source_prepared=False, confirm_shock=False):
         from inspector import review_input_change
 
         obj = self.items[key]
         old = obj["data"]
         changed = {k: v for k, v in patch.items() if v != old.get(k)}
         note = ""
-        if changed:
+        if changed or confirm_shock:
             updated = deepcopy(old)
             for k, v in changed.items():
                 if v is None:
@@ -150,6 +152,17 @@ class CircuitDraft:
                 prefix, _, caption = name.partition(" · ")
                 if re.fullmatch(r"G[1-9][0-9]*", prefix) and caption == source_caption(old):
                     name = f"{prefix} · {source_caption(updated)}"
+            if confirm_shock and updated.get("shock_method") == "ads":
+                from shock_protection import ads_binding
+
+                scope, ident = key
+                group = "edges" if scope == "edge" else "nodes"
+                model = {**self.project, group: [dict(obj, data=updated) if item is obj else item
+                                                  for item in self.project[group]]}
+                binding = ads_binding(model, scope, ident)
+                if not binding:
+                    raise ValueError("Jordfeilstudien kan knyttes til kursen når mateveien er avklart og aktiv.")
+                updated["shock_ads_binding"] = binding
             self.change_data(key, updated)
         # Older edges can lack a name. Browsing must preserve that distinction.
         if name != obj.get("name", ""):
@@ -707,6 +720,7 @@ class CircuitEditor(tk.Toplevel):
                     before=page.view, anchor="w", padx=8, pady=(4, 0))
 
     def _open_endpoint_source(self, key):
+        from phase_loads import LINE_PAIRS, PHASES
         from upstream import TYPES, compatible_faults
         original = self.key
         phase = self.fields.variables.get("phase")
@@ -717,7 +731,7 @@ class CircuitEditor(tk.Toplevel):
             return
         self._select_tab("Kortslutningsdata")
         panel = self.fields.fault_inputs
-        fault = "LN" if pairing in ("LN", "L1-N", "L2-N", "L3-N") else "LL" if pairing == "LL" else ""
+        fault = "LN" if pairing in ("LN", *PHASES) else "LL" if pairing in ("LL", *LINE_PAIRS) else ""
         if panel and fault in compatible_faults(panel.network):
             panel.kind_var.set(TYPES[fault])
             panel.switch_kind()
@@ -825,6 +839,13 @@ class CircuitEditor(tk.Toplevel):
                     control = self.fields.widgets.get(key)
                     if control is not None:
                         control.bind("<<ComboboxSelected>>", self._network_selection, add=True)
+            from native_layout import ScrollableForm
+            from standard_profile_ui import ProfileEditor
+            self.norm_page = ScrollableForm(self.book, horizontal=False)
+            self.book.add(self.norm_page, text="Normgrunnlag")
+            self.norms = ProfileEditor(self.norm_page.content, self.session.project, self.key)
+            self.norms.pack(fill="x")
+            self.norm_page.bind_fields()
             self._result_tab()
             self._changed_indicator = False
 
@@ -905,17 +926,19 @@ class CircuitEditor(tk.Toplevel):
 
     def commit_fields(self):
         try:
-            patch = self.fields.values()
+            patch = {**self.fields.values(), **self.norms.changes()}
             previous = self.obj["data"].get("tag", "")
             if self.tag.get() != previous:
                 patch = dict(patch, tag=self.tag.get().strip() or None)
-            dirty = self.name.get() != self.obj.get("name", "") or any(
+            dirty = self.fields.confirm_shock or self.name.get() != self.obj.get("name", "") or any(
                 self.obj["data"].get(k) != v for k, v in patch.items()
             )
             if dirty:
                 self.pending_message = self.session.apply_fields(
-                    self.key, patch, self.name.get(), source_prepared=self.fields.is_upstream
+                    self.key, patch, self.name.get(), source_prepared=self.fields.is_upstream,
+                    confirm_shock=self.fields.confirm_shock,
                 )
+                self.fields.confirm_shock = False
                 self.results = None
             return True
         except ValueError as err:
@@ -994,7 +1017,7 @@ class CircuitEditor(tk.Toplevel):
             ids = self.tree.selection()
             if ids:
                 row = self.rows[int(ids[0])]
-                self.detail.configure(text=row["detail"] + "\n" + requirement(row))
+                self.detail.configure(text="\n".join([row["detail"], *rule_lines(row)]))
 
         self.tree.bind("<<TreeviewSelect>>", detail)
         if self.rows:
@@ -1014,6 +1037,10 @@ class CircuitEditor(tk.Toplevel):
                     self.render("Kortslutningsdata")
                 else:
                     self.book.select(0)
+            return
+        if self._tab() == "Normgrunnlag":
+            if self.commit_fields() and self.results is None:
+                self.render("Normgrunnlag")
             return
         if self._tab() != "Kontroller":
             return

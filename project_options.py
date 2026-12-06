@@ -7,6 +7,7 @@ from engineering import SWITCHES, state_of
 from equipment_types import NAMES
 from ups_operation import MODES, operating_mode
 from field_guidance import fill_iec_overload, guided_input
+from standard_profile_ui import ProfileEditor, patched
 
 
 def edit_basis(app):
@@ -20,16 +21,21 @@ def edit_basis(app):
     place_dialog(w, app.root, (710, 665))
     bar = ttk.Frame(w, padding=(10, 6))
     bar.pack(side="bottom", fill="x")
-    form = ScrollableForm(w)
-    form.pack(fill="both", expand=True)
+    book = ttk.Notebook(w)
+    book.pack(fill="both", expand=True, padx=8, pady=(8, 0))
+    standards = ScrollableForm(book, horizontal=False)
+    book.add(standards, text="Normgrunnlag")
+    w.norms = ProfileEditor(standards.content, app.project)
+    w.norms.pack(fill="x")
+    form = ScrollableForm(book)
+    book.add(form, text="Elektriske data og egne krav")
     f = form.content
     f.configure(padding=16)
     f.columnconfigure(1, weight=1)
-    ttk.Label(f, text="Standarder og arvede verdier", font=("Segoe UI", 14, "bold")).grid(
+    ttk.Label(f, text="Elektriske data og egne krav", font=("Segoe UI", 14, "bold")).grid(
         row=0, column=0, columnspan=2, sticky="w", pady=6
     )
     fields = (
-        ("standard", "Standarder og utgaver"),
         ("system", "Strømart og faseantall"),
         ("voltage", "Nominell spenning Un (V)"),
         ("frequency", "Frekvens (Hz)"),
@@ -64,26 +70,30 @@ def edit_basis(app):
     choices = ttk.Frame(f)
     choices.grid(row=len(fields) + 1, column=0, columnspan=2, sticky="w", pady=4)
 
-    def include_standard(name):
-        entered = vs["standard"].get().strip()
-        if name not in (term.strip() for term in entered.split(";")):
-            vs["standard"].set("; ".join(filter(None, (entered, name))))
+    ttk.Button(choices, text="Bruk 1,45 × Iz (IEC)", command=lambda: fill_iec_overload(vs)).pack(side="left")
 
-    for short in ("IEC 61892", "IEC 60364", "NEK 400:2026", "IEC 60079"):
-        ttk.Button(choices, text=short, command=lambda target=short: include_standard(target)).pack(
-            side="left", padx=2
-        )
-    ttk.Button(choices, text="Bruk 1,45 × Iz (IEC)", command=lambda: fill_iec_overload(vs)).pack(side="left", padx=2)
-    ttk.Label(
-        f,
-        text="Velg standardene for anlegget og angi utgave. Skill flere med semikolon. En kurs kan ha eget grunnlag.",
-        wraplength=450,
-    ).grid(row=len(fields) + 2, columnspan=2, sticky="w", pady=7)
+    def reset_overload():
+        for key in ("i2_factor", "i2_rule_ref"):
+            vs[key].set("")
+
+    ttk.Button(choices, text="Følg profilens I₂-krav", command=reset_overload).pack(side="left", padx=5)
+
+    w.norms.rule_preview = lambda: {
+        key: vs[key].get().strip() or None for key in ("i2_factor", "i2_rule_ref")
+        if vs[key].get() != initial[key]
+    }
+    book.bind("<<NotebookTabChanged>>", lambda _e: w.norms.refresh_preview() if book.select() == str(standards) else None)
 
     def save():
         import math
 
-        out = dict(data)
+        try:
+            profile_patch = w.norms.changes()
+        except ValueError as exc:
+            book.select(standards)
+            messagebox.showerror("Normgrunnlag", str(exc), parent=w)
+            return
+        out = patched(data, profile_patch)
         try:
             for k, var in vs.items():
                 if var.get() == initial[k]:
@@ -119,7 +129,80 @@ def edit_basis(app):
     ttk.Button(bar, text="Bruk", command=save).pack(side="right", padx=5)
     ttk.Button(bar, text="Avbryt", command=w.destroy).pack(side="right")
     form.bind_fields()
+    standards.bind_fields()
     w.grab_set()
+
+
+def create_project(app):
+    from native_layout import ScrollableForm, place_dialog
+    from project import new_project
+
+    project = new_project()
+    dialog = tk.Toplevel(app.root)
+    dialog.title("Nytt prosjekt")
+    dialog.transient(app.root)
+    place_dialog(dialog, app.root, (660, 475), (465, 325))
+    footer = ttk.Frame(dialog, padding=8)
+    footer.pack(side="bottom", fill="x")
+    form = ScrollableForm(dialog, horizontal=False)
+    form.pack(fill="both", expand=True)
+    row = ttk.Frame(form.content, padding=(10, 10, 10, 3))
+    row.pack(fill="x")
+    ttk.Label(row, text="Prosjektnavn").pack(side="left", padx=(0, 8))
+    name = ttk.Entry(row, width=20)
+    name.pack(side="left", fill="x", expand=True)
+    name.insert(0, "Ny installasjon")
+    name.select_range(0, "end")
+    start_row = ttk.Frame(form.content, padding=(10, 4))
+    start_row.pack(fill="x")
+    ttk.Label(start_row, text="Start tegningen med").pack(side="left", padx=(0, 8))
+    layouts = {
+        "Tom tegning": "",
+        "Foranliggende nett og første lavspenningsfordeling": "network",
+        "Generator og første lavspenningsfordeling": "generator",
+        "Nett, transformator og første lavspenningsfordeling": "transformer",
+        "DC-kilde og første fordeling": "dc",
+    }
+    layout = ttk.Combobox(start_row, state="readonly", values=tuple(layouts), width=24)
+    layout.pack(side="left", fill="x", expand=True)
+    layout.current(0)
+    dialog.norms = ProfileEditor(form.content, project)
+    dialog.norms.pack(fill="x")
+    error = ttk.Label(footer, foreground="#9b3426")
+    error.pack(side="left")
+
+    def create():
+        if not name.get().strip():
+            error.configure(text="Angi et prosjektnavn.")
+            name.focus_set()
+            return
+        try:
+            delta = dialog.norms.changes()
+        except ValueError as exc:
+            error.configure(text=str(exc))
+            return
+        project["name"] = name.get().strip()
+        if delta:
+            settings = project["settings"]
+            settings["defaults"] = patched(settings.get("defaults", {}), delta)
+        source_type = layouts[layout.get()]
+        if source_type:
+            from project import start_supply
+
+            start_supply(project, source_type)
+        dialog.destroy()
+        app.switch(project)
+        if source_type:
+            app.editor_select(("node", project["nodes"][0]["id"]))
+            app.note("Dobbeltklikk på matingen for å velge fordelingssystem og legge inn kjente nettdata.")
+
+    ttk.Button(footer, text="Avbryt", command=dialog.destroy).pack(side="right")
+    ttk.Button(footer, text="Opprett prosjekt", command=create).pack(side="right", padx=5)
+    name.bind("<Return>", lambda _e: create())
+    dialog.bind("<Escape>", lambda _e: dialog.destroy())
+    form.bind_fields()
+    dialog.grab_set()
+    name.focus_set()
 
 
 def edit_scenarios(app):

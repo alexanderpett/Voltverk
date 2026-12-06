@@ -227,6 +227,23 @@ S202_ARTICLES = (
 )
 
 
+
+ABB_S202_C_VOLTAGE_REF = (
+    "https://library.e.abb.com/public/f99e5a323ad14a50baf08c4fd680f1ba/"
+    "Minikatalog_ABB_2020.pdf#page=7"
+)
+ABB_S202_C_MODELS = {f"S202-C{amps:g}": code for amps, _, code, _ in S202_ARTICLES if code}
+
+
+def abb_s202_operating_limit(data):
+    """ABB S200 catalogue, 2P C orders, maximum AC operating voltage."""
+    code = data.get("order_code")
+    model = str(data.get("model") or "")
+    if data.get("manufacturer") == "ABB" and code and ABB_S202_C_MODELS.get(model) == code:
+        return 440, ABB_S202_C_VOLTAGE_REF
+    return None, ""
+
+
 def abb_s202_profiles():
     for amps, *codes in S202_ARTICLES:
         for char, sku in zip("BCD", codes):
@@ -252,4 +269,7 @@ def abb_s202_profiles():
             item["data"].update(description=f"S200 · 2P · {char} · to beskyttede poler",
                                 icn1_ka=6, icn1_voltage="230 V AC, 50/60 Hz", icn1_ref=cert,
                                 icn_standard="EN 60898-1:2003", product_standard="EN 60898-1:2003")
+            limit, reference = abb_s202_operating_limit(item["data"])
+            if limit:
+                item["data"].update(max_operating_ac_v=limit, max_operating_ac_ref=reference)
             yield item

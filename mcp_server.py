@@ -134,6 +134,7 @@ def definitions(writable):
 def contract():
     import inspector
     from inspector import Field
+    from standard_basis import DEFAULT_PROFILE, PROFILE_LABELS, PROFILE_STANDARDS
 
     fields = {}
     for item in vars(inspector).values():
@@ -155,7 +156,7 @@ def contract():
                 "tag": "T1",
                 "system": "AC3",
                 "voltage": 400,
-                "standard": "NEK 400",
+                "standard_profile": "quarters",
                 "source_reference": "Dokument, revisjon, side og tabell",
             },
         },
@@ -176,7 +177,15 @@ def contract():
             "existing_a": "A excluding drawn loads",
         },
         fields=fields,
-        inheritance="settings.defaults → aktiv matevei → objekt.data. inherit_settings=false avbryter arven. Lokal standard kan settes på både komponent og forbindelse.",
+        inheritance="Elektriske driftsdata følger aktiv matevei. Normgrunnlaget følger anleggsdelen på tegningen, også ved bytte av mating.",
+        standards={
+            "default": DEFAULT_PROFILE,
+            "profiles": {key: {"label": label, "standards": PROFILE_STANDARDS.get(key, "")}
+                         for key, label in PROFILE_LABELS.items()},
+            "project": "Sett standard_profile i settings.defaults. For custom ligger valgte standarder og utgaver i standard.",
+            "local": "Sett standard_profile i data for en komponent eller forbindelse. Utgående kurser arver valget. For bare objektet, legg standard_profile og standard i local_only_settings. Fjern det lokale valget for å gjenoppta arv.",
+            "results": "standard viser prosjekteringsgrunnlaget. criterion_reference viser grunnlaget for den enkelte kontrollen. Uavklarte eller manglende kontroller kan ikke brukes som bekreftelse på samsvar.",
+        },
         scenario={
             "settings": {
                 "scenario": "A forsyner B",
@@ -204,7 +213,7 @@ def handle(msg, model, out, history=None):
             {
                 "protocolVersion": requested if requested in PROTOCOLS else PROTOCOLS[0],
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "voltverk-local", "version": "2.6.0-rc.5"},
+                "serverInfo": {"name": "voltverk-local", "version": "2.6.0-rc.6"},
             }
         )
     if method == "ping":

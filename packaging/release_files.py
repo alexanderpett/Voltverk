@@ -6,12 +6,17 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_ICONS = ("assets/voltverk-16.png", "assets/voltverk-32.png", "assets/voltverk.ico", "assets/voltverk.svg")
 GUIDE_FILES = (
-    "docs/verndekning.md", "docs/kurveavlesning.md",
+    "docs/verndekning.md", "docs/kurveavlesning.md", "docs/kravdekning.md",
+    "docs/febdok-referanse.md", "qa/README.md", "qa/coverage.toml", "qa/run.py",
+    ".codex/agents/voltverk_drawing.toml", ".codex/agents/voltverk_stress.toml",
+    ".codex/agents/voltverk_standards.toml",
     "docs/vernkoordinering.png", "docs/vernvalg.png", "docs/automatsikring-C16.png", "docs/kabelvern-C16-avvik.png", "docs/nsx630n.png",
 )
 PUBLIC_PROJECTS = (
     "examples/AB-fordeling.voltverk", "examples/Selektivitet.voltverk",
     "examples/Automatsikring-C16.voltverk", "examples/NSX630N.voltverk",
+    "examples/Offshore-og-boligkvarter.voltverk",
+    "examples/Febdok-referanse-230V-IT.voltverk",
 )
 PUBLIC_TESTS = (
     "tests/test_engine.py",
@@ -50,6 +55,12 @@ PUBLIC_TESTS = (
     "tests/test_protection_curves.py",
     "tests/test_protection_study.py",
     "tests/test_selectivity_example.py",
+    "tests/test_standard_scope_acceptance.py",
+    "tests/test_febdok_reference.py",
+    "tests/test_installation_workflows.py",
+    "tests/test_spare_feeder.py",
+    "tests/test_shock_protection.py",
+    "tests/test_norm_stress.py",
 )
 
 

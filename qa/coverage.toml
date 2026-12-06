@@ -1,0 +1,340 @@
+# Each automated case names exact unittest IDs as printed by unittest discovery.
+# Use pending when the remaining work needs a reference fixture or human review.
+
+[sources.nek400]
+title = "NEK 400:2026 – Elektriske lavspenningsinstallasjoner"
+url = "https://www.nek.no/produkter/nek-400/"
+
+[sources.nek400-2022-823]
+title = "NEK 400:2022 – Kompendium, 823.431.3.1"
+url = "https://www.nek.no/wp-content/uploads/2025/02/NEK4002022kompendium2025.pdf#page=182"
+
+[sources.nek400-2022-533]
+title = "NEK 400:2022 – Kompendium, 533.2.1"
+url = "https://www.nek.no/wp-content/uploads/2025/02/NEK4002022kompendium2025.pdf#page=130"
+
+[sources.dsb-transition]
+title = "DSB – Overgangsregler for NEK 400"
+url = "https://www.dsb.no/elsikkerhet/elektriske-anlegg-og-utstyr/overgangsregler-for-nek-400/"
+
+[sources.iec60364-41]
+title = "IEC 60364-4-41:2005+A1:2017 – Protection against electric shock"
+url = "https://webstore.iec.ch/en/publication/60169"
+
+[sources.iec60364-43]
+title = "IEC 60364-4-43:2023 – Protection against overcurrent"
+url = "https://webstore.iec.ch/en/publication/28432"
+
+[sources.iec60079-14]
+title = "IEC 60079-14:2024 – Electrical installation design, selection and installation of equipment, including initial inspection"
+url = "https://webstore.iec.ch/en/publication/66049"
+
+[sources.iec61892-2]
+title = "IEC 61892-2:2019 – System design"
+url = "https://webstore.iec.ch/en/publication/33805"
+
+[sources.iec61892-6]
+title = "IEC 61892-6:2019 – Installation"
+url = "https://webstore.iec.ch/en/publication/29080"
+
+[sources.iec61892-7]
+title = "IEC 61892-7:2019 – Hazardous areas"
+url = "https://webstore.iec.ch/en/publication/27009"
+
+[sources.havtil-47]
+title = "Havtil – Innretningsforskriften § 47 og veiledning"
+url = "https://www.havtil.no/regelverk/alle-forskrifter/innretningsforskriften/VII/47/?expandGuideline=true&hideParagraph=false"
+
+[sources.havtil-10a]
+title = "Havtil – Innretningsforskriften § 10a og veiledning"
+url = "https://www.havtil.no/regelverk/alle-forskrifter/innretningsforskriften/III/10a/?expandGuideline=true&hideParagraph=false"
+
+[[cases]]
+id = "DRAW-CIRCUIT-EDIT"
+role = "drawing"
+state = "automated"
+check = "Åpne kurs fra tegning og tre, avbryt, og angre en endring. Lim inn én gang per tastetrykk."
+boundary = "Tk-arbeidsflyt og transaksjon i syntetisk prosjekt."
+tests = [
+    "test_pc_workflow.DesktopCircuitWorkflow.test_open_from_drawing_and_tree_cancel_then_undo",
+    "test_pc_workflow.DesktopCircuitWorkflow.test_one_paste_per_keypress_and_no_diagonal_stack",
+]
+
+[[cases]]
+id = "DRAW-690-IT"
+role = "drawing"
+state = "automated"
+check = "Bygg et 690 V IT-nett med 230 V trafo fra en tom tegning. Kjør kontroll og vis ulik anvendelighet av samme vern på primær- og sekundærsiden."
+boundary = "Vernets spenningsområde, 60 Hz og tegnet topologi i et syntetisk prosjekt. Sekundær rad om spenning dekker ett kriterium."
+tests = [
+    "test_installation_workflows.DesktopInstallationWorkflows.test_new_690_v_it_distribution_with_230_v_transformer",
+]
+
+[[cases]]
+id = "DRAW-EXISTING-BOARD"
+role = "drawing"
+state = "automated"
+check = "Åpne en eksisterende 230 V IT-fordeling, velg reserve C20 blant C16/C20, angi 100 m kabel, og bytt kabel etter spenningsfallsavvik før ny kontroll."
+boundary = "Spenningsfall for valgte kabler og dokumentert spenningsfallskrav. Manglende utkoblingsdata forblir uavklart."
+tests = [
+    "test_installation_workflows.DesktopInstallationWorkflows.test_existing_board_spare_breaker_cable_choice_and_recheck",
+]
+
+[[cases]]
+id = "DRAW-SPARE-BREAKER"
+role = "drawing"
+state = "automated"
+check = "Velg et ledig utgående vern fra en eksisterende fordeling selv om vernet står åpent. Avvis brukte vern og ugyldig kabellengde. Kontroller angre og at ny tavle og kilde er valgfrie, uten fiktive kildedata."
+boundary = "Syntetisk fordeling med tegnede reservevern. Underlag for et eksisterende fysisk vern må dokumenteres separat."
+tests = [
+    "test_spare_feeder.SpareOutgoingCircuit.test_choose_existing_c20_with_length_and_undo",
+    "test_spare_feeder.SpareOutgoingCircuit.test_only_unused_drawn_outgoers_on_board_even_when_open",
+    "test_spare_feeder.SpareOutgoingCircuit.test_new_supply_and_board_are_optional_without_fictitious_source_data",
+]
+
+[[cases]]
+id = "DRAW-EXPORT"
+role = "drawing"
+state = "automated"
+check = "Vis separate kildetilkoblinger i SVG og PDF og riktig lokalt normgrunnlag i kabelrapporten."
+boundary = "Tegnings- og rapportinnhold for testeksemplene."
+tests = [
+    "test_pc_workflow.ExportedTerminals.test_generators_parallel_branches_and_ups_inputs_in_svg_and_pdf",
+    "test_report_schedule.ReportSchedules.test_selected_cable_pdf_identifies_project_and_local_criteria_separately",
+]
+
+[[cases]]
+id = "STRESS-INCOMPLETE"
+role = "stress"
+state = "automated"
+check = "Ufullstendige grener, sløyfer, parallelle forsyninger og ukjente koblingsstillinger gir avgrensede eller uavklarte resultater."
+boundary = "Små, deterministiske topologier. Kapasitetsmåling for store anlegg krever en egen test."
+tests = [
+    "test_engine.DrawingChecks.test_blank_inputs_propagate_only_to_affected_branches",
+    "test_engine.DrawingChecks.test_partial_topology_and_parallel_feeds",
+    "test_protection_study.ProtectionStudyTests.test_ambiguous_unknown_open_and_changed_scenario_do_not_cross_feeds",
+]
+
+[[cases]]
+id = "STRESS-WRONG-EVIDENCE"
+role = "stress"
+state = "automated"
+check = "Åpen kurs, feil vern, uegnet spenning eller en ideell kildereferanse gir ikke positiv lokal vurdering."
+boundary = "Avgrenset til de modellerte vernene, kurssløyfene og kabelkandidatene i testene."
+tests = [
+    "test_endpoint_protection.ACSeriesEndpointTests.test_ambiguous_and_open_cable_ends_remain_visible",
+    "test_endpoint_protection.ACSeriesEndpointTests.test_external_total_time_requires_same_fault_and_device",
+    "test_cable_screening.CableCandidateTests.test_inadequate_voltage_rating_blocks_a_positive_suggestion",
+    "test_cable_screening.CableCandidateTests.test_full_candidate_check_does_not_promote_ideal_source_reference",
+]
+
+[[cases]]
+id = "STRESS-UPS"
+role = "stress"
+state = "automated"
+check = "Skill UPS-innganger og avvis slutninger om omkobling og belastning ved manglende data."
+boundary = "Stasjonære driftstilstander i syntetisk UPS-modell."
+tests = [
+    "test_ups_operation.UPSOperation.test_each_feeder_has_its_own_loading_and_nominal_source",
+    "test_ups_operation.UPSOperation.test_missing_bypass_data_and_unknown_charge_do_not_certify_currents",
+    "test_ups_operation.UPSOperation.test_active_bypass_alone_does_not_imply_transfer",
+]
+
+[[cases]]
+id = "STRESS-SAVE"
+role = "stress"
+state = "automated"
+check = "Ekstern filendring eller fjernet låsefil gir ingen skjult overskriving eller to samtidige skrivere."
+boundary = "Samme maskin og operativsystem som testkjøringen. Nettverksfilsystem trenger egen verifikasjon."
+tests = [
+    "test_project_sessions.SessionTests.test_external_edit_invalidates_write_and_retains_history",
+    "test_project_sessions.SessionTests.test_removing_live_guard_cannot_enable_two_writers",
+]
+
+[[cases]]
+id = "STRESS-FEBDOK-NUMERIC"
+role = "stress"
+state = "automated"
+check = "Sammenlign 690 V last og 230 V IT-kurs med uavhengige formler for strøm, effekt, spenningsfall, korrigert strømføringsevne og minste fase–fase-feilstrøm."
+boundary = "Brukeroppgitte FEBDOK-avlesninger for sammenligning. Formlene bruker dokumenterte øvingsforutsetninger, blant annet en egen korreksjon for strømføringsevne."
+tests = [
+    "test_febdok_reference.FebdokReference.test_690_v_balanced_power_at_both_rating_currents",
+    "test_febdok_reference.FebdokReference.test_transformer_nameplate_suggestion_and_explicit_secondary_equivalent",
+    "test_febdok_reference.FebdokReference.test_230_v_cable_drop_fault_and_rating_against_independent_formulas",
+    "test_febdok_reference.FebdokReference.test_mixed_pairs_use_phasors_and_own_pair_voltage_on_shared_feeder",
+    "test_febdok_reference.FebdokReference.test_four_wire_feeder_governs_by_worst_percentage_across_ll_and_ln",
+    "test_febdok_reference.FebdokReference.test_one_two_pole_device_cannot_supply_conflicting_pairs",
+    "test_febdok_reference.FebdokReference.test_line_pair_requires_two_breaker_poles_on_an_ac3_route",
+]
+
+[[cases]]
+id = "STRESS-FEBDOK-MISSING-INPUT"
+role = "stress"
+state = "automated"
+check = "Hold 3P-maksimum og LL-minimum adskilt. La lokal feilstrøm, vernvalg og utkoblingskontroll stå uavklart der sløyfe-, fase- eller produktdata mangler."
+boundary = "Testene modellerer valgte feiltilfeller og synliggjør manglende forutsetninger. De åpne verdiene må avklares fra kilde- og produktunderlag."
+tests = [
+    "test_febdok_reference.FebdokReference.test_boundary_studies_remain_distinct_and_partial",
+    "test_febdok_reference.FebdokReference.test_no_fault_or_candidate_claim_with_missing_evidence",
+    "test_abb_s202.ABBTwoPoleTests.test_external_point_and_envelope_cannot_qualify_above_operating_voltage",
+    "test_abb_s202.ABBTwoPoleTests.test_operating_voltage_uses_actual_conductors_and_exact_legacy_article",
+]
+
+[[cases]]
+id = "REF-BFOU-METODE-E"
+role = "stress"
+state = "pending"
+check = "Gjenskap korrigert Iz for BFOU M 2×2,5/6 og BFOU-E 2×6/6 på stige, med åtte kretser, 35 °C og oppgitt øvrig faktor 0,70."
+boundary = "Hent gjeldende metode E-tabell og gruppe- og temperaturkorreksjoner for produktene. Sammenlign separat med avlesningene 18,8 A og 32,9 A."
+
+[[cases]]
+id = "REF-S200M-BRYTETID"
+role = "stress"
+state = "pending"
+check = "Gjenskap total brytetid på 230 V-kursen for ABB S200M C16 før og etter kabelbytte."
+boundary = "Avklar nøyaktig artikkel, aktuell strøm, temperatur, toleransebånd og produsentens totale brytetid. Sammenlign mot 32,566 s og 0,01 s ved de viste minste feilstrømmene."
+
+[[cases]]
+id = "REF-IT-690-230"
+role = "stress"
+state = "pending"
+check = "Beregn forsyningsfall og feilstrøm fra registrert 690 V-nett, gjennom 200 m primærkabel og 100 kVA-transformator, frem til kursvernet på 230 V."
+boundary = "Avklar driftslastene, serieimpedansene og spenningsfaktorene for maksimal og minimal feil før sammenligning med 1,28 % forsyningsfall og 6,093 kA ved vernet."
+
+[[cases]]
+id = "NORM-LOCAL-BASIS"
+role = "standards"
+state = "automated"
+check = "Bevar eksplisitt prosjektert normgrunnlag og lokale kriterier for boligkvarter og offshoreprosess, også ved alternativ eller parallell mating."
+boundary = "Valg og arv i programmet. Bruk av NEK 400 i et konkret boligkvarter og valg av utgave krever dokumentert prosjektgrunnlag."
+sources = ["nek400", "dsb-transition", "iec61892-2", "havtil-47"]
+tests = [
+    "test_standard_scope_acceptance.MixedFacilityAcceptance.test_process_board_supply_remains_offshore_when_accommodation_circuits_change",
+    "test_standard_scope_acceptance.MixedFacilityAcceptance.test_local_only_at_board_or_cable_does_not_change_the_next_object",
+    "test_standard_scope_acceptance.MixedFacilityAcceptance.test_secured_accommodation_scope_survives_alternate_and_parallel_supplies",
+    "test_report_schedule.ReportSchedules.test_standard_summary_groups_selected_objects_and_preserves_origin_and_conflict",
+]
+
+[[cases]]
+id = "NORM-LEGACY-BASIS"
+role = "standards"
+state = "automated"
+check = "Bevar fritekst og tidligere valgt norm ved lagring og gjenåpning. Ved ukjent regelgrunnlag står I₂-kravet uavklart."
+boundary = "Rundtur og synlig status. DSBs overgangsregler, prosjektdato og eventuelle unntak må vurderes for anlegget."
+sources = ["nek400", "dsb-transition", "iec60364-43"]
+tests = [
+    "test_standard_scope_acceptance.MixedFacilityAcceptance.test_base_default_and_legacy_free_text_keep_their_distinct_requirements",
+]
+
+[[cases]]
+id = "NORM-OVERLOAD"
+role = "standards"
+state = "automated"
+check = "Sammenlign laststrøm, verninnstilling, korrigert Iz og konvensjonell utløsestrøm med valgt krav. IEC 60364-4-43:2023, 431.4.2 (2) og (3)."
+boundary = "Dokumentert vern og antatt anvendelig generelt IEC-kriterium i testene. Norsk eller offshore særregel og lokal dimensjonering må dokumenteres."
+sources = ["iec60364-43", "nek400"]
+tests = [
+    "test_engine.DrawingChecks.test_c16_conventional_trip_and_governing_overload_relation",
+    "test_engine.DrawingChecks.test_missing_and_manually_documented_conventional_trip",
+    "test_cable_screening.CableCandidateTests.test_same_i2_result_in_catalogue_and_checked_installation",
+    "test_cable_screening.CableCandidateTests.test_changed_area_profile_uses_resolved_requirements_in_both_views",
+]
+
+[[cases]]
+id = "NORM-SPECIAL-OVERLOAD"
+role = "standards"
+state = "automated"
+check = "Bevar uavklart status for nasjonal kontroll av små ledertverrsnitt. Vurder dokumentert strengere krav etter NEK 400-8-823:2022, 823.431.3.1."
+boundary = "Syntetiske krav og beregningsinndata. Fagansvarlig dokumenterer faktisk utgave, punkt, anvendelighet og valgt grense."
+sources = ["nek400-2022-823", "nek400-2022-533", "nek400", "iec60364-43"]
+tests = [
+    "test_norm_stress.NormStress.test_declared_823_overload_rejects_general_iec_pass",
+    "test_norm_stress.NormStress.test_nek_small_cable_keeps_unresolved_national_review_visible",
+]
+
+[[cases]]
+id = "NORM-EX-MOTOR-TE"
+role = "standards"
+state = "automated"
+check = "Sammenlign dokumentert total brytetid og motorens tE for samme drifts- og vernforutsetninger."
+boundary = "Avgrenset Ex e/eb-tidskontroll med syntetiske inndata. Sone, EPL, temperaturklasse, sertifikatbetingelser og installasjon må vurderes særskilt."
+sources = ["iec60079-14", "iec61892-7", "havtil-10a"]
+tests = [
+    "test_special_checks.SpecialChecks.test_exact_motor_operating_point_and_device",
+    "test_norm_stress.NormStress.test_ex_motor_rejects_same_time_and_unmatched_locked_rotor_evidence",
+    "test_norm_stress.NormStress.test_ex_motor_declines_converter_or_inactive_feeder",
+    "test_norm_stress.NormStress.test_ex_motor_rejects_transformer_primary_side_protection",
+]
+
+[[cases]]
+id = "NORM-OFFSHORE-EARTHING"
+role = "standards"
+state = "automated"
+check = "Krev dokumentasjon av den konkrete jordingsfunksjonen selv om offshoregrunnlaget er valgt."
+boundary = "Programkontroll av registrert underlag. Målt kontinuitet, prosjekterte jordingsforbindelser og Ex-jording vurderes for anlegget."
+sources = ["iec61892-6", "iec61892-7", "havtil-47"]
+tests = [
+    "test_norm_stress.NormStress.test_offshore_label_does_not_provide_earthing_evidence",
+    "test_special_checks.SpecialChecks.test_earthing_evidence_and_adiabatic_test_are_independent",
+]
+
+[[cases]]
+id = "NORM-SHOCK-ADS"
+role = "standards"
+state = "automated"
+check = "Kontroller dokumentert PE-kontinuitet og beskyttelsesforbindelse. Vurder automatisk utkobling for aktiv mating og berøringsspenning ved jordfeilvern i TT, og vis grunnlaget i rapporten. IEC 60364-4-41, avsnitt 411."
+boundary = "Syntetiske opplysninger om verneutstyr, beskyttelsesforbindelser og jordfeilstudie. Beregning av alle jordfeil og selvstendig fastsettelse av tidsgrenser krever eget grunnlag."
+sources = ["iec60364-41", "nek400"]
+tests = [
+    "test_shock_protection.ShockProtectionTests.test_ads_requires_documented_pe_bonding_and_active_trip_evidence",
+    "test_shock_protection.ShockProtectionTests.test_upstream_and_downstream_exposed_parts_are_checked",
+    "test_shock_protection.ShockProtectionTests.test_protection_is_independent_of_load_and_open_case_cannot_pass",
+    "test_shock_protection.ShockProtectionTests.test_rcd_requires_qualified_evidence_and_tt_touch_voltage",
+    "test_shock_protection.ShockProtectionTests.test_ads_cannot_reuse_a_device_with_unsuitable_voltage_or_current_type",
+    "test_shock_protection.ShockProtectionTests.test_report_and_course_data_surface_the_scope_and_citations",
+]
+
+[[cases]]
+id = "NORM-SHOCK-ALTERNATIVES"
+role = "standards"
+state = "automated"
+check = "Hold dobbel eller forsterket isolasjon, elektrisk adskillelse, SELV og PELV adskilt. Krev eget grunnlag for stikkontakter og vurder spenning og forhold til jord. IEC 60364-4-41, avsnitt 412–414."
+boundary = "Programkontroller av dokumentasjonsfelter i testprosjekter. Kretsutførelse, miljø og særvilkår må vurderes for installasjonen."
+sources = ["iec60364-41", "nek400"]
+tests = [
+    "test_shock_protection.ShockProtectionTests.test_attached_class_ii_equipment_does_not_classify_socket",
+    "test_shock_protection.ShockProtectionTests.test_alternative_methods_have_separate_evidence",
+    "test_shock_protection.ShockProtectionTests.test_selv_pelv_voltage_limits_and_earthing",
+]
+
+[[cases]]
+id = "NORM-EX-INSTALLATION"
+role = "standards"
+state = "pending"
+check = "Kontroller klassifisert område, Ex-utstyrsvalg, installasjon, dokumentasjon og førstegangsinspeksjon."
+boundary = "Krever klassifisering, utstyrssertifikater og inspeksjonsgrunnlag for anlegget, samt faglig kontroll av anvendelige punkter og utgaver."
+sources = ["iec60079-14", "iec61892-7", "havtil-10a"]
+
+[[cases]]
+id = "NORM-OFFSHORE-SYSTEM"
+role = "standards"
+state = "pending"
+check = "Verifiser påkrevd forsyning i alle driftsmodi, inkludert nød- og reserveforsyning, samt anleggets særkrav."
+boundary = "Krever komplett prosjektgrunnlag for aktuelle driftsmodi og dokumenterte krav etter IEC 61892 og relevant regelverk."
+sources = ["iec61892-2", "havtil-47"]
+
+[[cases]]
+id = "NORM-SHOCK-INSTALLATION"
+role = "standards"
+state = "pending"
+check = "Verifiser beskyttelse mot elektrisk sjokk i alle relevante driftsmodi med valgt beskyttelsestiltak."
+boundary = "Krever valgt normutgave og anvendelige særkrav, samt installasjonsdata og relevant prøving etter metode og jordingssystem."
+sources = ["iec60364-41", "nek400"]
+
+[[cases]]
+id = "NORM-VERIFICATION"
+role = "standards"
+state = "pending"
+check = "Verifiser installasjonen, inkludert relevante målinger, prøving, prosjektdokumentasjon og valgte normutgaver."
+boundary = "Krever anleggsdata og faglig verifikasjon etter blant annet NEK 400-6 der den er anvendelig."
+sources = ["nek400", "dsb-transition"]

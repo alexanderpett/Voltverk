@@ -28,7 +28,7 @@ def _group(keys, prompt, help_, suggestions=()):
 # Listed values are editable choices, never default values for a calculation.
 SECTIONS = ("1,5", "2,5", "4", "6", "10", "16", "25", "35", "50", "70", "95", "120", "150", "185", "240")
 VOLTAGES = ("24", "48", "110", "230", "400", "440", "480", "690")
-STANDARD_SUGGESTIONS = ("NEK 400:2026", "NEK 400:2022", "IEC 61892", "IEC 60364", "IEC 60079")
+STANDARD_SUGGESTIONS = ("NEK 400:2026", "NEK 400:2022", "IEC 61892", "IEC 60364", "IEC 60079-14")
 GUIDANCE = {}
 for rows in (
     _group("_name name", "Navn i tegningen", "Skriv et gjenkjennelig navn, for eksempel «Nødlys i verksted»."),
@@ -277,12 +277,16 @@ def inherited_context(effective, project, own_id):
 
 def reference_options(key, project, obj, current):
     """Store stable object IDs while presenting names and tags to the operator."""
-    if key in ("ex_protection_id", "ext_fault_protection_id", "time_device_id", "bound_device_id"):
+    if key in ("ex_protection_id", "ext_fault_protection_id", "time_device_id", "bound_device_id", "shock_ads_device_id"):
         nodes = [n for n in project.get("nodes", ()) if n["kind"] in ("breaker", "motor_protection")]
         if key == "bound_device_id":
             nodes = [n for n in nodes if n["id"] == obj["id"]]
         options = [(n["id"], f"{n['data'].get('tag') or n['name'] or n['id']} · {n['id']}") for n in nodes]
-    elif key in ("time_case", "start_case"):
+    elif key == "shock_ads_source_id":
+        kinds = {"source", "board", "transformer", "ups", "vfd", "inverter"}
+        options = [(n["id"], f"{n['data'].get('tag') or n['name'] or n['id']} · {n['id']}")
+                   for n in project.get("nodes", ()) if n["kind"] in kinds]
+    elif key in ("time_case", "start_case", "shock_ads_case"):
         cases = project.get("settings", {}).get("scenarios", {})
         options = [(name, name) for name in dict.fromkeys(("Normal", *cases))]
         if key == "start_case":

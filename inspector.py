@@ -12,6 +12,7 @@ from tkinter import ttk
 from cable_table import FIELDS as TABLE_FIELDS
 from cable_table import IMPEDANCE
 from equipment_types import NAMES
+from phase_loads import LINE_PAIRS
 from field_guidance import guided_input, inherited_context, reference_options
 
 
@@ -123,6 +124,7 @@ PHASE = Field(
         ("L2-N", "L2–N"),
         ("L3-N", "L3–N"),
         ("LN", "L–N · fase uavklart"),
+        *((pair, pair.replace("-", "–")) for pair in LINE_PAIRS),
         ("LL", "L–L · fasepar uavklart"),
     ),
 )
@@ -422,7 +424,6 @@ BASIS = (
     VOLTAGE,
     Field("frequency", "Frekvens (Hz)", positive=True),
     Field("earthing", "Fordelingssystem"),
-    Field("standard", "Standard · utgave og anvendelse"),
     Field("ambient_temp", "Omgivelsestemperatur (°C)"),
     Field("installation", "Forlegningsmåte"),
     *I2_RULES,
@@ -646,6 +647,7 @@ class Inspector(ttk.Frame):
         self._skips = {}
         self._edited = set()
         self.on_coordination = self.on_cable_table = self.on_equipment = self.on_upstream = None
+        self.on_norm_basis = None
         self._tooltips_enabled = True
         self._tip = self._tip_after = None
         self._groups_by_field = {}
@@ -1110,6 +1112,12 @@ class Inspector(ttk.Frame):
     def _basis_group(self, project):
         frame = self._group("Prosjekteringsgrunnlag og arv")
         data = self.obj["data"]
+        val = self._effective.get("standard")
+        if isinstance(val, list):
+            val = "; ".join(val)
+        ttk.Label(frame, text=f"Valgte standarder · {val or 'Uavklart'}", wraplength=215).pack(anchor="w")
+        if self.on_norm_basis:
+            ttk.Button(frame, text="Åpne normgrunnlag…", command=self.on_norm_basis).pack(anchor="w", pady=3)
         self._inherit = tk.BooleanVar(self, value=data.get("inherit_settings", True))
         ttk.Checkbutton(
             frame,

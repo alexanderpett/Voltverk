@@ -164,6 +164,8 @@ def assess_overload(cable, device, *, load_a, system, voltage_v=None, frequency_
         notes.append(f"Konvensjonell prøvetid {fmt(trip.conventional_time_s, 4)} s.")
     if wrong_template:
         notes.append("Det valgte standardpunktet angir 1,45 × Iz. En annen faktor trenger et eget prosjektkrav.")
+    if cable.get("criterion_conflict"):
+        notes.append(cable["criterion_conflict"])
     if not factor or not criterion:
         notes.append("Velg grensefaktor for I₂/Iz og angi kravreferansen som gjelder denne kabelen.")
     if maximum:

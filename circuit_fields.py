@@ -12,6 +12,7 @@ from cable_catalog import GENERAL, CUSTOM, WIRE_A1, WIRE_B1, GROUPS, WIRE_GROUPS
 from cable_table import cable_network, course_installation, rating_context, select_installed_cable
 from field_guidance import fill_iec_overload, guided_input, inherited_context, reference_options
 from engineering import resolve_settings
+from shock_protection import METHODS as SHOCK_METHODS, NODE_KINDS as SHOCK_NODE_KINDS, TITLE as SHOCK_TAB
 from inspector import (
     AC_BREAKER,
     AC_CABLE,
@@ -91,7 +92,6 @@ class SignedNumber(Field):
 
 FREQ = positive("frequency", "Frekvens (Hz)")
 EARTHING = F("earthing", "Fordelingssystem")
-STANDARD = F("standard", "Anvendt standard og utgave")
 DESIGN = F("design_basis", "Grunnlag for dimensjonering")
 REFS = (F("course_no", "Kursnummer"), F("terminal_ref", "Klemme / rekkeklemme"))
 POWER = positive("rated_kva", "Merkeytelse Sn (kVA)")
@@ -260,7 +260,68 @@ def source_network_groups(data, effective, *, include_type):
     return groups
 
 
+def _shock_groups(scope):
+    yes_no = (("yes", "Bekreftet"), ("no", "Ikke oppfylt"))
+    earth = (("isolated", "Isolert fra jord"), ("earthed", "Jordet"))
+    groups = [
+        ("Beskyttelsesmetode", (choice("shock_method", "Valgt metode", tuple(
+            (key, item[0]) for key, item in SHOCK_METHODS.items())),),
+         "Velg metode for dette objektet. En last kan ha en egen metode, også når den er koblet til en stikkontakt."),
+        ("Berørbare ledende deler", (
+            choice("shock_metal", "Berørbare ledende deler", (("absent", "Ingen"),
+                   ("isolated", "Berørbare, men isolert"), ("present", "Utsatte ledende deler"))),
+            choice("shock_bonding", "Utjevnings- / beskyttelsesforbindelse", (("via_pe", "Via kursens PE"),
+                   ("separate", "Egen forbindelse"), ("none", "Ingen forbindelse"))),
+            F("shock_bonding_ref", "Dokumentasjon av forbindelse eller isolasjon"),
+        ), "Vurder berørbare deler på hvert apparat eller i hver avslutning. Registrer den faktiske forbindelsen."),
+    ]
+    if scope == "edge":
+        groups.insert(1, ("Kursens beskyttelsesleder", (
+            choice("shock_pe", "PE-kontinuitet", yes_no),
+            F("shock_pe_ref", "Dokumentasjon av PE-forbindelse"),
+        ), "Oppgi kontinuitet av beskyttelsesveien for denne forbindelsen. Utjevning av utstyret registreres på utstyret."))
+    groups.extend((
+        (SHOCK_METHODS["ads"][0], (
+            choice("shock_ads_mode", "Jordfeilutkobling med", (("overcurrent", "Overstrømsvern"), ("rcd", "Jordfeilvern"))),
+            F("shock_ads_device_id", "Vern som kobler ut"), F("shock_ads_source_id", "Kilde / omformerutgang"),
+            F("shock_ads_case", "Driftsbilde"),
+            positive("shock_ads_time_s", "Øvre total utkoblingstid ved jordfeil (s)"),
+            positive("shock_ads_limit_s", "Største tillatte utkoblingstid (s)"),
+            F("shock_ads_ref", "Dokumentert jordfeilstudie for kursen"),
+            F("shock_ads_rule_ref", "Krav og avsnitt for jordfeilutkobling"),
+            positive("shock_ads_tt_ra_ohm", "TT med jordfeilvern · Rₐ (Ω)"),
+            positive("shock_ads_tt_ul_v", "TT med jordfeilvern · Uₗ (V)"),
+        ), "Studien må dekke grunnbeskyttelse og feilbeskyttelse, minste jordfeil og vilkår for aktivt nett. "
+           "For TT med jordfeilvern omfatter den jordelektrode og berøringsspenning. For IT omfatter den første og andre feil."),
+        (SHOCK_METHODS["insulation"][0], (
+            choice("shock_insulation", "Utførelse med dobbel eller forsterket isolasjon", yes_no),
+            F("shock_insulation_ref", "Produkt- eller installasjonsgrunnlag"),
+        ), "Kontroller hele den aktuelle utførelsen etter avsnitt 412. Oppgi grunnlag for isolasjon og eventuelle kapslinger."),
+        (SHOCK_METHODS["separation"][0], (
+            choice("shock_separation", "Skillekilde og adskillelse fra andre kretser", yes_no),
+            choice("shock_separation_earth", "Spenningsførende deler mot jord", earth),
+            F("shock_separation_ref", "Dokumentasjon av kilde og gjennomføring"),
+        ), "Avsnitt 413 gjelder én forbruker. Dokumenter skillekilden og den sekundære kretsen helt frem til forbrukeren."),
+    ))
+    for method in ("selv", "pelv"):
+        groups.append((SHOCK_METHODS[method][0], (
+            choice(f"shock_{method}", "Sikker strømkilde og beskyttende adskillelse", yes_no),
+            choice(f"shock_{method}_earth", "Spenningsførende deler mot jord", earth),
+            choice(f"shock_{method}_dc", "Rippelfri ved likespenning", yes_no),
+            F(f"shock_{method}_ref", "Kilde, krets, kontakter og bruksvilkår"),
+        ), "Dokumenter utførelse og eventuell lavere spenningsgrense for bruksstedet etter avsnitt 414."))
+    return groups
+
+
 def groups_for(project, scope, obj):
+    tabs = _groups_for(project, scope, obj)
+    if scope == "edge" or obj["kind"] in SHOCK_NODE_KINDS:
+        index = next((i for i, (title, _) in enumerate(tabs) if title == "Dokumentasjon"), len(tabs))
+        tabs.insert(index, (SHOCK_TAB, _shock_groups(scope)))
+    return tabs
+
+
+def _groups_for(project, scope, obj):
     """Return tabs of small, independently titled field groups for the chosen symbol."""
     data = obj["data"]
     kind = "edge" if scope == "edge" else obj["kind"]
@@ -272,7 +333,7 @@ def groups_for(project, scope, obj):
             ("Jordingsfunksjoner", EARTH, ""),
         ],
     )
-    basis = ("Prosjekteringsgrunnlag", (STANDARD, DESIGN), "")
+    basis = ("Prosjekteringsdokument", (DESIGN,), "")
     phase = ("Fasetilkobling", (PHASE,), "Tom verdi følger mateveien.")
     course = ("Kurs og tilkobling", REFS, "")
     if kind == "board":
@@ -293,7 +354,6 @@ def groups_for(project, scope, obj):
                     (
                         "Dimensjonering",
                         (
-                            STANDARD,
                             DESIGN,
                             fraction(
                                 "design_demand_factor",
@@ -835,6 +895,8 @@ class CircuitFields:
             self.kind == "board" and not any(e["target"] == ident for e in project["edges"])
         )
         self.fault_inputs = None
+        self.confirm_shock = False
+        shock_blocks = {}
         tabs = groups_for(project, scope, self.obj)
         if self.is_upstream:
             from upstream import FaultInputs, source_kind
@@ -876,6 +938,8 @@ class CircuitFields:
                     self.refresh_results(results or [])
             for group_title, fields, hint in groups:
                 block = page.block(group_title)
+                if title == SHOCK_TAB and group_title in {info[0] for info in SHOCK_METHODS.values()}:
+                    shock_blocks[group_title] = block
                 for row, field in enumerate(fields):
                     self._add_field(page, block, row, field)
                 if hint:
@@ -884,11 +948,25 @@ class CircuitFields:
                     ttk.Button(block, text="Bruk generelt IEC-krav (1,45 × Iz)",
                                command=lambda: fill_iec_overload(self.variables)).grid(
                                    row=len(fields) + 1, column=0, columnspan=2, sticky="w", pady=4)
+                if title == SHOCK_TAB and group_title == SHOCK_METHODS["ads"][0]:
+                    ttk.Button(block, text="Bekreft studie for aktiv matevei",
+                               command=self._confirm_shock_study).grid(
+                                   row=len(fields) + 1, column=0, columnspan=2, sticky="w", pady=4)
             if self.is_upstream and title == "Kortslutningsdata" and not groups:
                 self.fault_inputs = FaultInputs(page, self.data, self.effective)
             if self.is_upstream and title == ("Mating" if self.kind == "source" else "Nettsystem"):
                 self._source_voltages(page)
             page.install_scroll()
+        if shock_blocks:
+            method_var = self.variables["shock_method"]
+            def show_shock_evidence(*_):
+                for title, block in shock_blocks.items():
+                    if title == method_var.get():
+                        block.grid()
+                    else:
+                        block.grid_remove()
+            method_var.trace_add("write", show_shock_evidence)
+            show_shock_evidence()
         if "cable_factor_ref" in self.widgets:
             proof = self.widgets["cable_factor_ref"]
             row = int(proof.grid_info()["row"])
@@ -1117,6 +1195,12 @@ class CircuitFields:
             child.destroy()
         for row, (title, value) in enumerate(summary):
             self._display_line(self.result_group, row, title, value)
+
+    def _confirm_shock_study(self):
+        self.confirm_shock = True
+        self.pages[SHOCK_TAB].help_text.set(
+            "Studien knyttes til gjeldende matevei og verninnstillinger når du bruker utkastet eller beregner med F5."
+        )
 
     def values(self):
         patch = {}

@@ -45,7 +45,8 @@ diagram_symbols drawing editor_actions engine engineering equipment_library equi
 inspector main manufacturer_curves mcb_characteristic mcp_server native_layout nsx630_characteristic overload phase_loads
 project project_options project_history_ui project_sessions protection_picker
 protection_characteristics protection_curves protection_study protective_catalog remedies report report_print result_values special_checks
-spreadsheet table_import thermal_withstand time_current upstream ups_operation
+shock_protection spare_feeder spreadsheet standard_basis standard_profile_ui table_import
+thermal_withstand time_current upstream ups_operation
 """.split())
 PUBLIC_DATA = (
     "Brukerveiledning.md", "Faggrunnlag.html", "README.md", "CONTRIBUTING.md", "THIRD_PARTY.md", "LICENSE", "cable_catalog_data.csv",
@@ -74,7 +75,7 @@ except Exception:
     ctypes.windll.user32.MessageBoxW(None, traceback.format_exc(), 'Voltverk', 16)
     raise SystemExit(1)
 """
-INSTRUCTIONS = """Voltverk 2.6.0-rc.5 for Windows x64
+INSTRUCTIONS = """Voltverk 2.6.0-rc.6 for Windows x64
 
 Velg «Pakk ut alle» på ZIP-filen, åpne mappen Voltverk og dobbeltklikk
 Voltverk.exe. Hele mappen kan flyttes samlet. Programmet kjører lokalt.

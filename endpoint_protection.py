@@ -3,7 +3,7 @@ from collections import defaultdict, deque
 from math import isclose
 
 from engine import fmt, number, ref
-from phase_loads import ALL, PHASES, nominal_phase_voltage
+from phase_loads import ALL, LINE_PAIRS, PHASES, nominal_phase_voltage
 
 
 def endpoint_requirement(data, fault_type):
@@ -33,16 +33,18 @@ def _phase(parent, value):
         return parent
     if value == ALL:
         return ALL if parent == ALL else "konflikt"
-    if value == "LN" and parent in PHASES:
+    if (value == "LN" and parent in PHASES) or (value == "LL" and parent in LINE_PAIRS):
         return parent
     if value in PHASES and parent in (ALL, "1P?", "2P?", "LN", value):
+        return value
+    if value in LINE_PAIRS and parent in (ALL, "1P?", "2P?", "LL", value):
         return value
     if value in ("LL", "LN") and parent in (ALL, "1P?", "2P?", value):
         return value
     return "konflikt"
 
 
-def _routes(model):
+def endpoint_routes(model):
     """Carry conductor constraints, even through intermediate boards without a local declaration."""
     nodes = {n["id"]: n for n in model["nodes"]}
     children = defaultdict(list)
@@ -51,6 +53,8 @@ def _routes(model):
         children[e["source"]].append(e)
         fed.add(e["target"])
     seen = set()
+    routes = []
+    assignments = defaultdict(set)
     queue = deque()
     for root in nodes.values():
         if root["id"] in fed:
@@ -66,31 +70,42 @@ def _routes(model):
         neutral = ref(d, "network_neutral")
         if not neutral and d.get("neutral_available") in (True, "yes"):
             neutral = "N"
-        queue.append((root, root, None, _phase(phase, ref(d, "phase")), neutral))
+        queue.append((root, root, None, _phase(phase, ref(d, "phase")), neutral, None, False))
     while queue:
-        node, root, device, phase, neutral = queue.popleft()
+        node, root, device, phase, neutral, shared_pair, one_pole = queue.popleft()
         if node["id"] in seen:
             continue
         seen.add(node["id"])
         if node["kind"] == "breaker":
             device = node
             poles = number(device["data"], "poles")
+            one_pole = one_pole or (poles == 1 and root["data"].get("system") == "AC3")
             if poles == 1 and phase in (ALL, "2P?"):
                 phase = "1P?"
+                shared_pair = shared_pair or ("node", node["id"])
             elif poles == 2 and phase == ALL:
                 phase = "2P?"
+                shared_pair = shared_pair or ("node", node["id"])
         for edge in children[node["id"]]:
             if edge["target"] not in nodes:
                 continue
             target = nodes[edge["target"]]
+            edge_pair = shared_pair
             selected = _phase(phase, ref(edge["data"], "phase"))
             if edge["data"].get("network_pair") in ("LL", "LN"):
                 selected = _phase(selected, edge["data"]["network_pair"])
             selected = _phase(selected, ref(target["data"], "phase"))
+            if one_pole and selected in ("LL", *LINE_PAIRS):
+                selected = "konflikt"
             cable = edge["data"].get("cable_product") or edge["data"].get("cable_basis")
-            if (selected == ALL and isinstance(cable, dict) and number(cable, "cores") == 2
-                    and number(cable, "equal_working_cores") == 2):
-                selected = "2P?"
+            if isinstance(cable, dict):
+                cores = number(cable, "cores")
+                working = number(cable, "equal_working_cores", zero=True)
+                if selected == ALL and cores == 2 and working == 2:
+                    selected = "2P?"
+                    edge_pair = edge_pair or ("edge", edge["id"])
+                elif selected in ("LL", *LINE_PAIRS) and cores and cores > 1 and working is not None and working < 2:
+                    selected = "konflikt"
             routed_n = neutral
             for segment in (edge["data"], target["data"]):
                 declared = ref(segment, "network_neutral")
@@ -98,13 +113,56 @@ def _routes(model):
                     routed_n = "none" if routed_n == "none" else declared
             if isinstance(cable, dict) and cable.get("neutral_model") == "none":
                 routed_n = "none"
-            yield edge, root, device, selected, routed_n
-            queue.append((target, root, device, selected, routed_n))
+            if edge_pair and selected in (*PHASES, *LINE_PAIRS, "LN", "LL"):
+                assignments[edge_pair].add(selected)
+            routes.append((edge, root, device, selected, routed_n, edge_pair, one_pole))
+            queue.append((target, root, device, selected, routed_n, edge_pair, one_pole))
+
+    # Every branch downstream of the same pair restriction shares the same
+    # conductors. A compatible named pair can resolve the rest of that route.
+    resolved_pairs = {}
+    for shared_pair, choices in assignments.items():
+        named = choices.intersection((*PHASES, *LINE_PAIRS))
+        kinds = {"LN" if pair in (*PHASES, "LN") else "LL" for pair in choices}
+        resolved_pairs[shared_pair] = (
+            "konflikt" if len(named) > 1 or len(kinds) > 1 else next(iter(named or kinds))
+        )
+    for edge, root, device, selected, neutral, shared_pair, one_pole in routes:
+        resolved = resolved_pairs.get(shared_pair)
+        if resolved and selected != "konflikt":
+            selected = resolved
+        if one_pole and selected in ("LL", *LINE_PAIRS):
+            selected = "konflikt"
+        yield edge, root, device, selected, neutral
+
+
+def terminal_operating_voltages(model):
+    """Known voltage across a device's working conductors, including 2P on AC3."""
+    terminal = {}
+    two_pole = {}
+    for edge, root, device, phase, neutral in endpoint_routes(model):
+        cfg = edge["data"]
+        line = number(cfg, "voltage")
+        if cfg.get("system") == "AC1" and line is not None:
+            terminal[edge["target"]] = line
+            two_pole[edge["target"]] = line
+        elif cfg.get("system") == "AC3" and line is not None:
+            terminal[edge["target"]] = line
+            if phase in (*PHASES, "LN") and neutral != "none":
+                actual = nominal_phase_voltage(root["data"])
+            elif phase in ("LL", *LINE_PAIRS) or phase in (ALL, "2P?") and neutral == "none":
+                actual = line
+            else:
+                actual = None
+            if actual is not None:
+                for ident in (edge["target"], device["id"] if device else edge["target"]):
+                    two_pole[ident] = max(two_pole.get(ident, 0), actual)
+    return terminal, two_pole
 
 
 def endpoint_paths(model):
     """Yield edge, source, nearest upstream installed device, and conductor assignment."""
-    for edge, root, device, phase, _ in _routes(model):
+    for edge, root, device, phase, _ in endpoint_routes(model):
         yield edge, root, device, phase
 
 
@@ -115,7 +173,7 @@ def _modes(phase, n):
         return (("ukjent", False),)
     if phase in PHASES or phase == "LN":
         return (("LN", n != "none"),)
-    if phase == "LL":
+    if phase in ("LL", *LINE_PAIRS):
         return (("LL", True),)
     if phase == "2P?":
         return (("LL", False),) if n == "none" else (("LN", False), ("LL", False))
@@ -137,7 +195,7 @@ def scope_fault_rows(model, rows):
     """Remove physically inapplicable multiphase currents before time checks or coordination."""
     phases = {}
     neutrals = {}
-    for edge, root, _, phase, neutral in _routes(model):
+    for edge, root, _, phase, neutral in endpoint_routes(model):
         if root["data"].get("system") not in ("AC1", "AC3"):
             continue
         for pair in (("edge", edge["id"]), ("node", edge["target"])):
@@ -153,7 +211,7 @@ def scope_fault_rows(model, rows):
                     or key == "loop_fault" and (phase == "konflikt"
                        or phase in ("1P?", "2P?") and r.get("fault_type") in ("LL", "LN")
                        or r.get("fault_type") == "LL" and phase in (*PHASES, "LN")
-                       or r.get("fault_type") == "LN" and (phase == "LL" or no_return)))
+                       or r.get("fault_type") == "LN" and (phase in ("LL", *LINE_PAIRS) or no_return)))
         if mismatch:
             out.append(dict(scope=r["scope"], id=r["id"], key=key, title=r["title"], status="skipped",
                             detail="Feiltypen krever en annen lederføring ved dette punktet."))
@@ -190,9 +248,9 @@ def _evidence_context(root, device, phase, kind, cfg):
     return dict(system=system, voltage_v=voltage, frequency_hz=number(cfg, "frequency"))
 
 
-def endpoint_rows(project, model, rows, basis):
+def endpoint_rows(project, model, rows, basis, voltage_failures):
     from endpoint_cable import cable_reference_estimates
-    from fault_trip_evidence import assess_fault
+    from fault_trip_evidence import assess_fault, operating_voltage_conflict
 
     results = []
     available = _fault_index(rows)
@@ -201,7 +259,7 @@ def endpoint_rows(project, model, rows, basis):
     for r in rows:
         if r["scope"] == "edge" and r["key"] == "time":
             timed[r["id"]].append(r)
-    for edge, root, device, phase, neutral in _routes(model):
+    for edge, root, device, phase, neutral in endpoint_routes(model):
         d, id_ = edge["data"], edge["id"]
         if d.get("kind") == "wire" or d.get("system") not in ("AC3", "AC1"):
             continue
@@ -228,6 +286,9 @@ def endpoint_rows(project, model, rows, basis):
                 device_data=data, frequency_hz=number(cfg, "frequency"))
             need, criterion, missing_rule = endpoint_requirement(d, kind)
             ctx = _evidence_context(root, device, phase, kind, cfg)
+            if device and device["id"] in voltage_failures:
+                ctx["operating_voltage_v"] = voltage_failures[device["id"]]["actual"]
+            voltage_issue = operating_voltage_conflict(data, ctx.get("operating_voltage_v", ctx["voltage_v"]))
             observed, fault_row = available[id_].get(kind, (None, {}))
             prevented = ("ac_fault" in disabled or d.get("skip_ac_fault") is True) if kind == "3P" else (
                 "loop_fault" in disabled or d.get("skip_loop_fault") is True)
@@ -240,8 +301,7 @@ def endpoint_rows(project, model, rows, basis):
                 studied = number(fault_row, "loop_voltage_v")
                 if not expected_u or not studied or not isclose(studied, expected_u, rel_tol=.02):
                     observed = None
-            dynamic = (root["id"].startswith("@output:") or root["data"].get("source_type") in
-                       ("generator", "inverter", "ups", "converter", "vfd"))
+            dynamic = supply.get("source_type") in ("generator", "inverter", "ups", "converter", "vfd")
             if dynamic:
                 ctx["sustained"] = False
             evidence = assess_fault(data, ctx, observed, kind, need)
@@ -283,7 +343,7 @@ def endpoint_rows(project, model, rows, basis):
             # External results concern one installed device, case and fault type.
             # Preserve validated total times without adopting an externally
             # assessed earth fault or a result from a previous setting.
-            if (observed and confirmed and device and kind == ref(d, "time_fault_kind")
+            if (not voltage_issue and observed and confirmed and device and kind == ref(d, "time_fault_kind")
                     and device["id"] == ref(d, "time_device_id") and "time" not in disabled
                     and not d.get("skip_time") and not data.get("bound_invalidated_by")
                     and ref(d, "time_case") == (project.get("settings", {}).get("scenario") or "Normal")):

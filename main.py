@@ -228,6 +228,7 @@ class App(HistoryMixin, EditorMixin):
             "Rediger",
             [
                 ("Åpne kurs…", self.open_circuit, "Enter"),
+                ("Koble last til ledig avgang…", self.connect_spare),
                 None,
                 ("Angre", self.undo, "Ctrl+Z"),
                 ("Gjør om", self.redo, "Ctrl+Y"),
@@ -270,7 +271,7 @@ class App(HistoryMixin, EditorMixin):
                 ("Brukerveiledning", self.guide),
                 ("Faggrunnlag", lambda: webbrowser.open((BASE / "Faggrunnlag.html").as_uri())),
                 ("Importmerknader", self.import_notes),
-                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.6.0-rc.5 · PC-utgave\nProsjektformat 2", parent=self.root)),
+                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.6.0-rc.6 · PC-utgave\nProsjektformat 2", parent=self.root)),
             ],
         )
         menu(
@@ -507,6 +508,7 @@ class App(HistoryMixin, EditorMixin):
         self.inspector.on_coordination = self.current_chart
         self.inspector.on_equipment = self.equipment
         self.inspector.on_upstream = self.upstream
+        self.inspector.on_norm_basis = lambda: self.open_circuit("Normgrunnlag")
         self.property_width = 305
         if self.show_properties.get():
             shell.add(self.inspector, width=self.property_width, minsize=255, stretch="never")
@@ -768,7 +770,12 @@ class App(HistoryMixin, EditorMixin):
         self.update_all()
         self.note("Symbol plassert. Trekk en forbindelse, eller legg inn egenskaper når du er klar.")
 
-    def connect(self, source, target):
+    def connect_spare(self):
+        from spare_feeder import choose_spare
+
+        choose_spare(self)
+
+    def connect(self, source, target, *, length_m=None):
         if not self.inspector.flush():
             return
         if source == target:
@@ -790,12 +797,15 @@ class App(HistoryMixin, EditorMixin):
         e = dict(
             id=identity("e"), name=prefix + str(i), source=source, target=target, data={"kind": kind}
         )
+        if kind == "cable" and length_m is not None:
+            e["data"]["length"] = length_m
         if self.record() is False:
             return False
         self.project["edges"].append(e)
         self.selection = ("edge", e["id"])
         self.update_all()
         self.note("Forbindelse opprettet. Kabeldata kan fylles inn senere.")
+        return e
 
     def move(self, node_id, x, y):
         if not self.inspector.flush():
@@ -873,13 +883,8 @@ class App(HistoryMixin, EditorMixin):
     def new(self):
         if not self.can_leave():
             return
-        name = simpledialog.askstring(
-            "Nytt prosjekt", "Prosjektnavn", initialvalue="Ny installasjon", parent=self.root
-        )
-        if name and name.strip():
-            p = new_project()
-            p["name"] = name.strip()
-            self.switch(p)
+        from project_options import create_project
+        create_project(self)
 
     def rename_project(self):
         if not self.inspector.flush():
@@ -981,16 +986,13 @@ class App(HistoryMixin, EditorMixin):
         if self.record() is False:
             return False
         target_cfg = self.project["settings"]
+        from standard_basis import boundary_settings
+
         incoming = {e["target"] for e in other["edges"]}
         for uid in ids:
-            b = {
-                **(
-                    ocfg.get("defaults", {})
-                    if uid not in incoming or source_nodes[uid]["kind"] == "source"
-                    else {}
-                ),
-                **ocfg.get("branches", {}).get(uid, {}),
-            }
+            b = ocfg.get("branches", {}).get(uid, {})
+            if uid not in incoming or source_nodes[uid]["kind"] == "source":
+                b = boundary_settings(ocfg.get("defaults", {}), b)
             if b:
                 target_cfg.setdefault("branches", {})[ids[uid]] = copy.deepcopy(b)
         for case, states in ocfg.get("scenarios", {}).items():
@@ -1162,6 +1164,8 @@ class App(HistoryMixin, EditorMixin):
                 self.error(err)
 
     def export_csv(self):
+        from report import RULE_COLUMNS, rule_values
+
         if not self.run_checks():
             return
         path = filedialog.asksaveasfilename(
@@ -1181,6 +1185,7 @@ class App(HistoryMixin, EditorMixin):
                             "Grunnlag",
                             "Verdi",
                             "Grense",
+                            *RULE_COLUMNS,
                         ]
                     )
                     for r in self.results:
@@ -1194,6 +1199,7 @@ class App(HistoryMixin, EditorMixin):
                             requirement(r),
                             quantity(r, "actual"),
                             quantity(r, "limit"),
+                            *rule_values(r),
                         ]
                         w.writerow(
                             [

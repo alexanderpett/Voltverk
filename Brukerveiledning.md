@@ -4,11 +4,27 @@
 
 Pakk ut hele ZIP-filen, åpne mappen Voltverk og dobbeltklikk på Voltverk.exe. Programmet åpner et tomt enlinjeskjema. Behold program- og kjøremiljømappene sammen med programfilen hvis du flytter installasjonen.
 
+Ved **Fil → Nytt prosjekt…** kan du starte med tom tegning eller velge mating og første fordeling. Velg foranliggende nett, generator, DC-kilde eller nett med transformator. Dobbeltklikk på matingen for å angi fordelingssystem og nettdata. En oppgitt største trefaset kortslutningsstrøm og en minste topolet kortslutningsstrøm registreres under hver sin feiltype.
+
 1. Plasser en fordeling fra symbolbiblioteket. Gi den navn eller tag. Dobbeltklikk for å angi spenningssystem, nominell spenning, merkestrøm og eksisterende belastning. Oppgi 0 A hvis hele belastningen skal tegnes. Ved trefase er spenningen mellom fasene.
 2. Plasser et vern og en last. Dra en forbindelse fra utgangen på fordelingen til inngangen på vernet, deretter fra vernet til lasten. Du kan også bruke Forbindelse og klikke på symbolene i materetningen. En intern forbindelse representerer null impedans. Bruk kabel for en fysisk kabelstrekning.
 3. Dobbeltklikk på et symbol eller en kabel, eller marker objektet og trykk Enter. Velg et tilkoblet objekt i miniatyrskjemaet for å fortsette i samme vindu. OK beholder alle endringene sammen, og Avbryt forkaster utkastet. Du kan tegne videre med ufullstendige data. Musehjulet zoomer, høyre eller midtre museknapp panorerer, og F tilpasser tegningen.
 4. Trykk F5 for å beregne. Velg en rad under Kontrollresultater for å se grunnlag, verdi, grense og vurdering. Tavlen viser strøm og ledig kapasitet når begge kan bestemmes. Kontroll → Tilbake til tegning skjuler beregningsvisningen.
 5. Lagre med Ctrl+S. Filen med endelsen .voltverk inneholder tegningen, prosjektdataene, driftsbildene og de valgte profildataene i lesbart JSON-format. Ctrl+O åpner den igjen.
+
+### Ny last på en eksisterende avgang
+
+Tegn lasten, marker den og velg **Rediger → Koble last til ledig avgang…**. Søk for eksempel etter **C16**, **C20** eller tavlens tag. Listen viser vern på tavlen som står uten utgående forbindelse i tegningen. En åpen bryter som allerede har en tegnet kurs, regnes som opptatt. Sjekk at tegningen stemmer med den eksisterende tavlen.
+
+Velg avgang og angi avstanden til lasten. **Koble til og velg kabel…** åpner kabeltabellen for den nye forbindelsen. **Koble til** lar deg legge inn kabeldata senere. Trykk F5 for å se tavlebelastning, spenningsfall og hvilke feilstrømmer det valgte vernet kan koble ut ved kursenden.
+
+### Beskyttelse mot elektrisk sjokk
+
+Åpne kursdata på utstyret eller forbindelsen og velg **Beskyttelse mot elektrisk sjokk**. Registrer beskyttelsestiltaket for kursen. Ved automatisk utkobling viser kontrollen hvilke opplysninger som finnes om PE-kontinuitet, utjevningsforbindelse og utkobling ved jordfeil. En egen utjevningsleder og beskyttelse via kursens PE er ulike utførelser.
+
+Har du en dokumentert jordfeilstudie, legg inn feiltype, vern, brytetid og krav for kursen. **Bekreft studie for aktiv matevei** knytter studien til konfigurasjonen i tegningen. Etter en endring i mating, kabel eller vern viser F5 om studien må bekreftes på nytt. En minste topolet kortslutningsstrøm på et IT-nett er et eget feiltilfelle.
+
+For dobbel eller forsterket isolasjon, elektrisk adskillelse, SELV og PELV viser dialogen egne felt for den valgte utførelsen. For en stikkontakt må også selve kursen, kontakten og bruksstedet vurderes. Et klasse II-apparat som kan plugges inn, dokumenterer bare apparatets utførelse. Rapporten viser grunnlaget for kontrollen som er utført.
 
 ## Åpne og redigere en kurs
 
@@ -57,7 +73,15 @@ På **Kortslutningsdata** velger du trefase, fase–fase, fase–N eller fase–
 
 For DC brukes kildens laveste spenning, største indre motstand og varm sløyfemotstand til å beregne en metallisk topolet feil. Modellen krever like frem- og returledere. En strømbegrenset vekselretter trenger eget strøm–tid-grunnlag. Fil → Åpne beregningseksempel gir tilgang til det syntetiske A/B-nettet.
 
-Under Kontroll → Prosjektets beregningsgrunnlag registrerer du standarder med utgaver, system, spenning, frekvens, jording og relevante grenser. I objektets Prosjekteringsgrunnlag og arv ser du hvilke verdier som er arvet fra prosjektet eller mateveien. En lokal verdi kan føres videre til underliggende kurser eller avgrenses til det valgte objektet. Under Kontrollvalg og referanser velger du kriteriene som skal prøves og oppgir normpunkt. Kontroll → Kontrollvalg for prosjektet styrer hvilke kontrolltyper som er aktive i hele prosjektet.
+### Velg standarder for en anleggsdel
+
+Et nytt prosjekt har **NEK 400:2026 og IEC 60364** som prosjekteringsgrunnlag. Det samme grunnvalget brukes når du åpner en eldre fil som mangler standardvalg. Tidligere valgte standarder, utgaver og egne dokumenterte krav følger prosjektet videre.
+
+1. Velg **Kontroll → Prosjektets beregningsgrunnlag… → Normgrunnlag**. Velg **Offshoreinstallasjon** hvis IEC 61892, IEC 60364 og IEC 60079-14 inngår i prosjektet. Med **Egendefinert** kan du velge andre kombinasjoner og angi utgaver eller delstandarder.
+2. Dobbeltklikk på tavlen der et annet grunnlag skal begynne. Velg **Normgrunnlag → Boligkvarter** og **Dette objektet og nedstrøms kurser**. Tavlen og avgangene får NEK 400:2026. Den innkommende kabelen følger fortsatt grunnlaget på tilførselssiden. I **Offshore-og-boligkvarter.voltverk** kan du se forskjellen på W2 og W3.
+3. Velg **Bare dette objektet** når unntaket gjelder én komponent eller kabel. **Gjenoppta arv** fjerner det lokale standardvalget. Ved motstridende standarder fra flere matinger kan du sette et eksplisitt grunnlag på fellesfordelingen. Et skifte av driftsscenario påvirker beregnede strømmer. En lokalt valgt områdegrense gjelder i alle driftsbilder.
+
+**Prosjekteringsgrunnlag** viser hvilke standarder som er valgt for området. For hver kontroll viser Voltverk hvilket konkret krav som er prøvd. Områdeklassifisering, nasjonale særkrav og øvrige vilkår må vurderes for den aktuelle installasjonen. I **Kontrollvalg for prosjektet** velger du hvilke kontroller som skal kjøres.
 
 En referansegrense og en begrunnet overstyrt tidsgrense vurderes hver for seg. Oppgi total brytetid for riktig vern, feiltype, strøm og driftsscenario. For eksempel kan 0,30 s oppfylle en prosjektgrense på 0,50 s samtidig som en referansegrense på 0,20 s overskrides. Tallene er illustrative.
 
@@ -125,7 +149,7 @@ I **Automatsikring-C16.voltverk** er motorens belastningsstrøm 10,58 A, vernets
 
 Øvingen bruker IEC 60364-4-43:2023, punkt 431.4.2. Første vilkår er IB ≤ In ≤ Iz, med Ir for et justerbart vern der det er relevant. Andre vilkår er I₂ ≤ 1,45 × Iz. Her er I₂ = 23,2 A og grensen 34,8 A. Hvis du endrer Iz til 12 A i en kopi av øvingen, overskrider In kabelens strømføringsevne, og I₂ overskrider grensen på 17,4 A. [Se avvikene ved Iz = 12 A](docs/kabelvern-C16-avvik.png) · [IEC 60364-4-43:2023](https://webstore.iec.ch/en/publication/28432)
 
-På kabelen velger du **Kursdata → Kabelkontroll → Overbelastningsbeskyttelse**. Knappen **Bruk generelt IEC-krav (1,45 × Iz)** fyller inn både faktor og referanse. Du kan sette samme grunnlag for prosjektet i **Prosjektets beregningsgrunnlag**. Et eget prosjektkrav trenger faktor og tilhørende dokumentreferanse. Kontroller virkeområdet for den aktuelle installasjonen.
+Grunnvalget gir den generelle IEC-kontrollen automatisk. For et avvikende, dokumentert I₂-krav kan du angi faktor og kravreferanse i prosjektets beregningsgrunnlag eller på kabelen under **Kursdata → Kabelkontroll → Overbelastningsbeskyttelse**. Utgave og virkeområde for et strengere særkrav må passe til anleggsdelen.
 
 Ved kortslutning sammenlignes vernets dokumenterte største gjennomslupne energi I²t med lederens termiske tåleevne k²S². I øvingen er grensene 327 184 A²s for faselederen og 193 600 A²s for PE. Øvingen oppgir ingen maksimal gjennomsluppet energi for de aktuelle feilene. Disse vurderingene står derfor åpne selv om kravene til overbelastningsbeskyttelse er oppfylt. [Dimensjonering ved kortslutning](https://www.electrical-installation.org/enwiki/Verification_of_the_withstand_capabilities_of_cables_under_short-circuit_conditions)
 

@@ -78,6 +78,28 @@ class CableCandidateTests(unittest.TestCase):
         screen = CableScreening(self.project, self.edge, cable_network(self.project, self.edge))
         self.assertEqual(self.screen(4, screen).overload_label, "Uavklart")
 
+    def test_changed_area_profile_uses_resolved_requirements_in_both_views(self):
+        self.project["nodes"][-1]["data"]["kw"] = 1
+        self.edge["data"]["ambient_temp"] = 45
+        raw = self.products[4]
+        # The library/network snapshot predates an unrecognised legacy standard.
+        self.project["settings"]["defaults"] = {"standard": ["Eget normgrunnlag"]}
+        screen = CableScreening(self.project, self.edge, self.electrical)
+        after = select_installed_cable(self.edge["data"], raw, self.electrical)
+        unqualified = screen.indication(raw, after)
+        self.assertEqual(unqualified.overload_label, "Uavklart")
+        detail = next(t for label, t in screen.selection_checks(after) if "I₂ ≤" in label)
+        self.assertIn("Mangler grunnlag", detail)
+        self.assertIn("Eget normgrunnlag", detail)
+
+        self.project["settings"]["branches"] = {"Q1": {"standard_profile": "quarters",
+            "i2_factor": .3, "i2_rule_ref": "Dimensjoneringskrav BK-12"}}
+        screen = CableScreening(self.project, self.edge, self.electrical)
+        self.assertEqual(screen.indication(raw, after).overload_label, "Avvik")
+        detail = next(t for label, t in screen.selection_checks(after) if "I₂ ≤" in label)
+        for expected in ("Avvik", "Dimensjoneringskrav BK-12", "NEK 400", "Gren Q1"):
+            self.assertIn(expected, detail)
+
     def test_candidate_never_reuses_previous_products_loop(self):
         raw = self.products[2.5]
         prev = select_installed_cable(self.edge["data"], raw, self.electrical)

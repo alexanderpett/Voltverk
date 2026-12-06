@@ -5,7 +5,7 @@ from tkinter import ttk
 
 from coordination_plot import engineering_value
 from native_layout import wrap_at_width
-from report import STATUS
+from report import STATUS, rule_lines
 
 
 GROUPS = (
@@ -186,13 +186,14 @@ class CableReadout(ttk.Frame):
                 if r.get("actual") is None and r.get("reported_i2t_a2s") is not None:
                     self.details.append(f"Oppgitt I²t {reading(r['reported_i2t_a2s'])} A²s · grunnlag uavklart.")
                 for tag, key in (
-                    ("Produktgrunnlag", "i2_reference"), ("Kravgrunnlag", "criterion_reference"),
+                    ("Produktgrunnlag", "i2_reference"),
                     ("Material- og temperaturgrunnlag", "material_ref"), ("Energigrunnlag", "energy_ref"),
-                    ("Produsentens I²t-kurve", "product_energy_curve"), ("Normgrunnlag", "standard"),
+                    ("Produsentens I²t-kurve", "product_energy_curve"),
                 ):
                     v = r.get(key)
                     if v and v != "Ikke angitt" and str(v) not in r["detail"]:
                         self.details.append(f"{tag} · {v}")
+                self.details.extend(rule_lines(r))
             if not rows:
                 self.details.append("Ingen beregningsrad i valgt driftsscenario.")
         self.on_select()

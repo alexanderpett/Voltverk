@@ -7,6 +7,7 @@ refers to one fault type and current; it does not certify the entire circuit.
 from dataclasses import dataclass, replace
 from math import isclose, isfinite, sqrt
 
+from manufacturer_curves import abb_s202_operating_limit
 from mcb_characteristic import test_points
 from protection_characteristics import setting_characteristic
 
@@ -41,6 +42,24 @@ def _positive(value):
 def _text(data, key):
     value = data.get(key)
     return value.strip() if isinstance(value, str) else ""
+
+
+def ac_operating_limit(data):
+    """Read the documented operating voltage separately from fault ratings."""
+    limit = _positive(data.get("max_operating_ac_v"))
+    reference = _text(data, "max_operating_ac_ref")
+    if limit and reference:
+        return limit, reference
+    # Older project snapshots carry the same article without the new fields.
+    return abb_s202_operating_limit(data)
+
+
+def operating_voltage_conflict(data, voltage):
+    limit, reference = ac_operating_limit(data)
+    voltage = _positive(voltage)
+    if voltage and limit and voltage > limit:
+        return f"Driftsspenningen {voltage:g} V AC overstiger vernets dokumenterte maksimum {limit:g} V AC. {reference}"
+    return ""
 
 
 def _capacity(data, voltage, system, hz, mcb, fault_type):
@@ -198,6 +217,8 @@ def assess_fault(data, context, current_a, fault_type, required_s=None):
         return replace(result, reason="Driftstilstanden gir ingen entydig strøm gjennom dette vernet.")
     if current_a is not None and current is None:
         return replace(result, reason="Feilstrømmen må være en positiv, endelig effektivverdi.")
+    if system in ("AC1", "AC3") and (reason := operating_voltage_conflict(data, context.get("operating_voltage_v", voltage))):
+        return replace(result, reason=reason)
     if system not in ("AC1", "AC3") or not voltage or hz not in (50, 60):
         return replace(result, reason="Verndataene krever dokumentert AC-system, nominell spenning og 50/60 Hz.")
     if fault_type not in ("3P", "LL", "LN", "LPE") or (fault_type == "3P" and (system != "AC3" or poles not in (3, 4))):

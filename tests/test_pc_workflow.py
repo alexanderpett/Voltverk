@@ -180,6 +180,74 @@ class DesktopCircuitWorkflow(unittest.TestCase):
         self.assertEqual(self.app.project, original)
         self.assertFalse(self.app.history)
 
+    def test_new_project_previews_the_default_and_saves_custom_standards(self):
+        from tkinter import ttk
+        from standard_basis import project_basis
+
+        def widgets(parent):
+            for child in parent.winfo_children():
+                yield child
+                yield from widgets(child)
+
+        self.app.new()
+        dialog = next(window for window in self.root.winfo_children() if isinstance(window, tk.Toplevel))
+        self.root.update()
+        self.assertEqual(dialog.norms.selected, "base")
+        self.assertIn("NEK 400:2026", dialog.norms.applies.cget("text"))
+        self.assertIn("IEC 60364", dialog.norms.applies.cget("text"))
+        create = next(widget for widget in widgets(dialog)
+                      if isinstance(widget, ttk.Button) and widget.cget("text") == "Opprett prosjekt")
+        create.invoke()
+        self.assertEqual(project_basis(self.app.project)["standard_profile"], "base")
+
+        self.app.new()
+        dialog = next(window for window in self.root.winfo_children() if isinstance(window, tk.Toplevel))
+        self.root.update()
+        norms = dialog.norms
+        norms.choice.set(norms.labels["custom"])
+        norms.choice.event_generate("<<ComboboxSelected>>")
+        norms.listbox.selection_set(0, "end")
+        norms.remove.invoke()
+        norms.entry.set("IEC 61892-2:2019")
+        self.assertIn("IEC 61892-2:2019", norms.applies.cget("text"))
+        self.assertNotIn("NEK 400", norms.applies.cget("text"))
+        self.assertIn("Grensefaktor uavklart", norms.rule_text.cget("text"))
+        create = next(widget for widget in widgets(dialog)
+                      if isinstance(widget, ttk.Button) and widget.cget("text") == "Opprett prosjekt")
+        create.invoke()
+        self.assertEqual(self.app.project["settings"]["defaults"], {
+            "standard_profile": "custom", "standard": "IEC 61892-2:2019",
+        })
+
+    def test_circuit_norm_scope_and_reset_follow_the_drawn_branch(self):
+        from engineering import resolve_settings
+        from project import load_project
+
+        path = Path(__file__).resolve().parents[1] / "examples" / "Offshore-og-boligkvarter.voltverk"
+        project = load_project(path)
+        board = next(node for node in project["nodes"] if node["data"].get("standard_profile") == "quarters")
+        outgoing = next(edge for edge in project["edges"] if edge["source"] == board["id"])
+        self.assertEqual(resolve_settings(project, "edge", outgoing["id"])["standard_profile"], "quarters")
+
+        window = CircuitEditor(self.root, project, ("node", board["id"]))
+        window.book.select(window.norm_page)
+        self.root.update()
+        self.assertEqual(window.norms.selected, "quarters")
+        window.norms.scope.current(1)
+        window.norms.scope.event_generate("<<ComboboxSelected>>")
+        window.ok_button.invoke()
+        local = window.answer
+        self.assertEqual(resolve_settings(local, "node", board["id"])["standard_profile"], "quarters")
+        self.assertEqual(resolve_settings(local, "edge", outgoing["id"])["standard_profile"], "offshore")
+
+        window = CircuitEditor(self.root, local, ("node", board["id"]))
+        window.book.select(window.norm_page)
+        self.root.update()
+        window.norms.reset.invoke()
+        self.assertIn("Arvet fra Prosjekt", window.norms.origin.cget("text"))
+        window.ok_button.invoke()
+        self.assertEqual(resolve_settings(window.answer, "node", board["id"])["standard_profile"], "offshore")
+
     def test_opt_in_iec_overload_requirement_saves_factor_with_citation(self):
         from field_guidance import IEC_OVERLOAD_RULE
         from tkinter import ttk

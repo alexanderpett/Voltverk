@@ -1224,6 +1224,12 @@ class EquipmentDialog:
                 f"Icn {d['icn_ka']} kA ved {d.get('icn_voltage') or 'uavklart spenning'} · {d.get('icn_standard') or 'standard ikke angitt'}\n"
                 + text
             )
+        if row:
+            from fault_trip_evidence import ac_operating_limit
+
+            limit, reference = ac_operating_limit(d)
+            if limit is not None:
+                text += f"\nMaksimal driftsspenning · {limit:g} V AC · {reference}"
         for key, label in (
             ("device_class", "Apparattype"),
             ("thermal_setting_range_a", "Justerbar Ir (A)"),
@@ -1495,6 +1501,8 @@ def apply_equipment(node, profile):
         "previous_i2_evidence",
         "ac_breaking_ka",
         "ac_breaking_ref",
+        "max_operating_ac_v",
+        "max_operating_ac_ref",
         "trip_a",
         "trip_s",
         "trip_ref",
@@ -1513,6 +1521,15 @@ def apply_equipment(node, profile):
         "existing_a",
         "ex_protection_id",
     }
+    # Catalogue declarations belong to the product. Design rules and local
+    # overrides belong to the installed circuit, even in older profile snapshots.
+    from standard_basis import FIELDS as standard_fields
+    design_fields = {*standard_fields, "drop_limit", "drop_ref", "time_limit", "time_override", "time_reason",
+                     "endpoint_time_limit", "endpoint_time_ref", "endpoint_time_override", "endpoint_time_reason"}
+    declarations = {"product_standard", "icn_standard", "icu_standard"}
+    keys = set(keep) | set(row["data"])
+    instance.update(k for k in keys if k in design_fields or k.startswith("skip_") or k.endswith("_rule_ref")
+                    or k.endswith("_standard") and k not in declarations)
     if node["kind"] in ("load", "motor", "lamp", "socket"):
         identity.update(("kw", "pf"))
     if node["kind"] in ("vfd", "ups", "inverter", "transformer"):

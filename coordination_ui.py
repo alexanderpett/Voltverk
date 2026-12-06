@@ -127,7 +127,9 @@ class CoordinationWindow(tk.Toplevel):
         self.show_load = tk.BooleanVar(self, True)
         self.view_mode = tk.StringVar(self, "series")
         self._make_widgets()
-        self._load_context(rows)
+        # The caller may have just flushed a changed rule into the project. Its
+        # previously displayed result rows have no binding to this snapshot.
+        self._load_context()
         self.protocol("WM_DELETE_WINDOW", self.cancel)
         self.bind("<Escape>", lambda _: self.cancel())
         self.deiconify()
@@ -351,11 +353,11 @@ class CoordinationWindow(tk.Toplevel):
         self.view_scenario = self.scenario_values[self.scenario_picker.current()]
         self._load_context()
 
-    def _load_context(self, rows=None):
+    def _load_context(self):
         from protection_study import study_context
 
         model = self._scenario_project()
-        self._cache_evaluation(rows)
+        self._cache_evaluation()
         self.context = study_context(model, self.selection, self.checks)
         self.cable_context = self.context
         selected = self.context.get("device")
@@ -425,7 +427,7 @@ class CoordinationWindow(tk.Toplevel):
         self.current_input.configure(values=[*marked, *[self._fmt_current(v) for v in options[:120]]])
         return options
 
-    def _cache_evaluation(self, rows=None):
+    def _cache_evaluation(self):
         from engineering import evaluate
         from protection_picker import invalidate_replaced_time_bindings
 
@@ -439,7 +441,7 @@ class CoordinationWindow(tk.Toplevel):
                 if n["id"] in changed:
                     invalidate_replaced_time_bindings(model, self.installed[n["id"]], n["data"])
         self.review_project = model
-        self.checks = evaluate(model) if rows is None else list(rows)
+        self.checks = evaluate(model)
         self.cable_values = index_rows(self.checks)
         self.endpoint_values = {}
         for row in self.checks:

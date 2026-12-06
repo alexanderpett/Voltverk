@@ -309,13 +309,16 @@ class LoadConversion(unittest.TestCase):
 
         draft.change_load_type(key, "socket")
         obj = draft.items[key]
+        area_basis = {"standard_profile": "quarters", "i2_factor": 1, "i2_rule_ref": "Krav BK-01"}
+        obj["data"].update(area_basis)
         obj["name"] = "X3 · Stikkontakt"
         obj["data"].update(ext_length=17.5, ext_fault_protection_id="Q1",
                            model="S16", equipment_profile_id="SO16",
-                           equipment_profile_fields=["kw", "pf", "model"])
+                           equipment_profile_fields=["kw", "pf", "model", *area_basis])
         draft.change_load_type(key, "lamp")
         self.assertEqual(obj["name"], "X3 · " + NAMES["lamp"])
         self.assertEqual(obj["data"]["kw"], point["data"]["kw"])
+        self.assertEqual({k: obj["data"][k] for k in area_basis}, area_basis)
         for k in ("ext_length", "equipment_profile_id", "model"):
             self.assertNotIn(k, obj["data"])
             self.assertIn(k, obj["inactive_load_data"]["socket"])

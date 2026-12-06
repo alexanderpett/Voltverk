@@ -4,6 +4,58 @@ from report_print import circuit_schedule, scope_items, scope_snapshot, source_s
 
 
 class ReportSchedules(unittest.TestCase):
+    def test_standard_summary_groups_selected_objects_and_preserves_origin_and_conflict(self):
+        from report_print import standard_groups
+        from report import rule_lines
+        board = {"id": "A", "name": "Boligmodul", "data": {"tag": "TA"}}
+        cable = {"id": "W", "name": "Belysning", "data": {}}
+        resolved = {
+            ("node", "A"): {"standard_profile": "quarters", "standard": "NEK 400:2026", "_sources": {"standard": "A"}},
+            ("edge", "W"): {"standard_profile": "conflict", "standard_conflict": "To ulike kravgrunnlag"},
+            ("node", "NotSelected"): {"standard_profile": "offshore", "standard": "IEC 60079-14"},
+        }
+        groups = standard_groups([board], [cable], resolved)
+        self.assertEqual(dict(groups), {("NEK 400:2026", "A", ""): ["TA"],
+                                       ("Uavklart standardgrunnlag", "", "To ulike kravgrunnlag"): ["Belysning"]})
+        text = "\n".join(rule_lines(dict(standard="NEK 400:2026", standard_source="A", status="pass",
+                                          criterion_source="W", criterion_reference="Prosjektspesifikasjon EB-3")))
+        self.assertIn("NEK 400:2026 (A)", text)
+        self.assertIn("Prosjektspesifikasjon EB-3 (W)", text)
+        self.assertIn("Kravreferanse ikke angitt", rule_lines({"status": "pass", "standard": "IEC 60079-14"}))
+
+    def test_selected_cable_pdf_identifies_project_and_local_criteria_separately(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from engineering import evaluate
+        from project import load_project
+        from report import COVERAGE_NOTE
+        from report_print import pdf_report
+        from reportlab.platypus import Paragraph
+
+        root = Path(__file__).resolve().parents[1]
+        project = load_project(root / "examples" / "Automatsikring-C16.voltverk")
+        project["settings"]["defaults"] = {"standard_profile": "offshore"}
+        board = next(n for n in project["nodes"] if n["id"] == "T1")
+        board["data"]["standard_profile"] = "quarters"
+        cable = next(e for e in project["edges"] if e["id"] == "W1")
+        cable["data"].update(i2_factor=1.0, i2_rule_ref="Prosjektkrav EL-42")
+        text = []
+        draw = Paragraph.draw
+
+        def record(paragraph):
+            text.append(paragraph.getPlainText())
+            return draw(paragraph)
+
+        with TemporaryDirectory() as folder, patch.object(Paragraph, "draw", record):
+            path = Path(folder) / "Vilkar.pdf"
+            pdf_report(path, project, evaluate(project), {("edge", "W1")}, {"checks"}, "W1")
+            self.assertTrue(path.read_bytes().startswith(b"%PDF"))
+        self.assertTrue(any("Prosjektets standardgrunnlag" in line and "IEC 60079-14" in line for line in text))
+        self.assertTrue(any("Standardgrunnlag · NEK 400:2026 (T1)" in line and
+                            "Krav · Prosjektkrav EL-42 (W1)" in line for line in text))
+        self.assertTrue(any(COVERAGE_NOTE in line for line in text))
+
     def test_source_keeps_different_types_and_incomplete_cases_separate(self):
         data = {"source_studies": {
             "3P": {"max": {"mode": "ik", "ik": 4.2, "pf": 0.2}, "min": {"mode": "ik"}, "reference": "Two generators"},

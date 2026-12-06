@@ -4,7 +4,7 @@ import re
 
 from endpoint_cable import cable_reference_estimates
 from engine import fmt, number
-from engineering import evaluate
+from engineering import evaluate, resolve_settings
 from overload import assess_overload
 
 
@@ -60,6 +60,7 @@ class CableScreening:
             trial_data.pop("cable_basis", None)
             trial_data.pop("cable_product", None)
         trial = _replace(project, self.edge_id, trial_data)
+        self.effective = resolve_settings(trial, "edge", self.edge_id)
         rows = [r for r in evaluate(trial) if r["id"] == self.edge_id and r["scope"] == "edge"]
         self.cases = [r for r in rows if r["key"] == "endpoint_protection" and r["status"] != "skipped"]
         coordination = next((r for r in rows if r["key"] == "protection"), {})
@@ -96,7 +97,10 @@ class CableScreening:
             return result("Ingen margin", basis.get("rating_reason") or "Ingen termisk margin ved valgt temperatur.")
         device = self.protector["data"] if self.protector else {}
         iz = number(after, "iz")
-        checks = assess_overload({**self.electrical, **after}, device, load_a=self.load, **self.overload_context)
+        from standard_basis import apply_effective
+
+        installed = apply_effective(after, self.effective)
+        checks = assess_overload(installed, device, load_a=self.load, **self.overload_context)
         states = {("skipped" if key in self.disabled else check["status"]) for key, check in checks.items()}
         if self.overload_available and states == {"pass"}:
             overload_label = "Innen krav"
@@ -143,11 +147,12 @@ class CableScreening:
 
     def selection_checks(self, after):
         """Run the normal calculation on the proposed installation, including upstream impedance."""
-        from report import STATUS
+        from report import STATUS, rule_lines
         checks = []
         keys = {"ampacity", "protection", "i2", "drop", "adiabatic", "endpoint_protection"}
         for row in evaluate(_replace(self.project, self.edge_id, after)):
             if row["scope"] != "edge" or row["id"] != self.edge_id or row["key"] not in keys:
                 continue
-            checks.append((row["title"], f"{STATUS[row['status']]} · {row['detail']}"))
+            detail = "\n".join([f"{STATUS[row['status']]} · {row['detail']}", *rule_lines(row)])
+            checks.append((row["title"], detail))
         return checks

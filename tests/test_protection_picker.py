@@ -318,6 +318,28 @@ class CandidateTests(unittest.TestCase):
         c.update(i2_rule_ref="Krav A", skip_i2=True)
         self.assertEqual(Screening(p, q).assess_with_overload(proposed)[3].label, "Uavklart")
 
+    def test_product_change_keeps_the_installations_standard_including_legacy_profiles(self):
+        p, q, cable, _, profiles = fixture()
+        p["settings"]["defaults"] = {"standard_profile": "offshore"}
+        local = dict(standard_profile="quarters", i2_factor=1, i2_rule_ref="BK 2.1", i2_standard="NEK 400")
+        q["data"].update(**local, equipment_profile_fields=["standard_profile", "i2_factor", "i2_rule_ref"])
+        cable.update(area=6, iz=42)
+        candidate = deepcopy(profiles["ABB-S203-C32"])
+        candidate["data"].update(standard_profile="offshore", i2_factor=2, i2_rule_ref="Annet anlegg",
+                                 i2_standard="IEC 61892", skip_i2=True)
+        data = apply_equipment(q, candidate)
+        self.assertEqual({k: data[k] for k in local}, local)
+        self.assertFalse(set(local).intersection(data["equipment_profile_fields"]))
+        self.assertNotIn("skip_i2", data)
+        self.assertEqual(data["icn_standard"], candidate["data"]["icn_standard"])
+        result = Screening(p, q).assess_with_overload(candidate)[3]
+        self.assertEqual(result.label, "Avvik")
+        self.assertIn("BK 2.1", result.reason)
+        self.assertNotIn("Annet anlegg", result.reason)
+        self.assertIn("NEK 400", result.reason)
+        bare = apply_equipment({"kind":"breaker", "data":{}}, candidate)
+        self.assertFalse(set(local).intersection(bare))
+
     def test_replacement_and_manual_rating_edit_invalidate_product_i2(self):
         p, q, _, _, profiles = fixture()
         q["data"].update(i2_a=55, i2_ref="Prøve av dette apparatet", i2_setting_a=40, i2_time_s=3600)

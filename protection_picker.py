@@ -7,8 +7,11 @@ from dataclasses import dataclass
 
 from engine import protection_current
 from equipment_types import object_data_sets
-from engineering import evaluate
+from engineering import _active, _basis, _prepared, evaluate
+from endpoint_protection import terminal_operating_voltages
+from fault_trip_evidence import operating_voltage_conflict
 from protection_study import study_context
+from report import rule_lines
 from time_current import (
     compatible_data,
     no,
@@ -26,6 +29,8 @@ IDENTITY = (
     "rating",
     "poles",
     "operating_system",
+    "max_operating_ac_v",
+    "max_operating_ac_ref",
     "adjustable_ir",
     "ir_a",
     "trip_unit",
@@ -103,15 +108,13 @@ def invalidate_replaced_time_bindings(project, node, new_data):
         point = ("trip_a", "trip_s", "trip_ref")
         if all(new_data.get(k) for k in point) and all(old.get(k) == new_data.get(k) for k in point):
             new_data["previous_trip_evidence"] = {k: new_data.pop(k) for k in point}
-    for edge in project.get("edges", []):
-        data = edge["data"]
-        if data.get("time_device_id") == node["id"]:
-            data.pop("time_device_id")
-    for load in project.get("nodes", []):
-        for data in object_data_sets(load):
-            for key in ("ext_fault_protection_id", "ex_protection_id"):
-                if data.get(key) == node["id"]:
-                    data.pop(key)
+    for collection, references in (("edges", ("time_device_id",)),
+                                   ("nodes", ("ext_fault_protection_id", "ex_protection_id"))):
+        for obj in project.get(collection, []):
+            for data in object_data_sets(obj):
+                for key in (*references, "shock_ads_device_id"):
+                    if data.get(key) == node["id"]:
+                        data.pop(key)
 
 
 @dataclass(frozen=True)
@@ -162,6 +165,10 @@ def characteristic_data(data, context):
         reason = "Strømart må være dokumentert for både kurs og vern."
     elif apparatus not in (bus, "AC" if bus.startswith("AC") else "DC"):
         reason = "Vernets oppgitte strømart eller fasetall avviker fra kursen."
+    elif bus in ("AC1", "AC3") and (conflict := operating_voltage_conflict(
+        data, context.get("operating_voltage_v", voltage if bus == "AC1" or positive(data.get("poles")) in (3, 4) else None)
+    )):
+        reason = conflict
     elif bus in ("AC1", "AC3"):
         ranges = data.get("icu_ratings")
         ln = bus == "AC1" and context.get("fault_type") == "LN"
@@ -204,6 +211,12 @@ class Screening:
         self.time_results = self._time_rows(self.rows)
         self.endpoint_rows = self._endpoint_rows(self.rows)
         self._use_confirmed_pair()
+        self.pair_voltage = self.context.get("voltage_v") if self.context.get("system") == "AC1" else None
+        if self.active and self.context.get("system") == "AC3":
+            nodes, edges, _ = _active(project)
+            model, _, _ = _prepared(project, nodes, edges, _basis(project, nodes, edges))
+            _, pairs = terminal_operating_voltages(model)
+            self.pair_voltage = pairs.get(installed["id"])
         self.cache = {}
         self.installed_curve = None
 
@@ -243,6 +256,13 @@ class Screening:
     def _confirm_pair(self, data):
         return {positive(self.installed["data"].get("poles")), positive(data.get("poles"))} == {1, 2}
 
+    def _voltage_conflict(self, data):
+        system = self.context.get("system")
+        if system not in ("AC1", "AC3"):
+            return ""
+        voltage = self.pair_voltage if positive(data.get("poles")) in (1, 2) else self.context.get("voltage_v")
+        return operating_voltage_conflict(data, voltage)
+
     def breaking(self, row):
         data = self.candidate(row)
         ctx = self.context
@@ -257,6 +277,8 @@ class Screening:
         former = self.installed["data"].get("poles")
         if former is not None and str(former) != str(data.get("poles")) and not self._confirm_pair(data):
             return Result("Sjekk poltall", "Poltallet avviker fra eller mangler i forhold til montert vern.")
+        if conflict := self._voltage_conflict(data):
+            return Result("For høy spenning", conflict)
         fault = ctx.get("ik_max_a")
         if not ctx.get("ik_max_for_breaking") or not fault:
             return Result("Mangler Ik", "Maksimal prospektiv kortslutningsstrøm med relevant feiltype ved vernets monteringssted mangler.")
@@ -380,6 +402,9 @@ class Screening:
                 f"Montert vern har {former['poles']} poler, kandidaten har {data['poles']}. Avklar kobling og hvilke ledere som skal brytes.",
             )
             return (entry, entry, entry, entry)
+        if conflict := self._voltage_conflict(data):
+            entry = Result("For høy spenning", conflict)
+            return (entry, entry, entry, entry)
         application = ("Bekreft hvilke ledere som skal brytes og apparatets polkobling ved bytte mellom 1P og 2P."
                        if self._confirm_pair(data) else "")
         if not row.get("installed") and former.get("poles") and not data.get("poles"):
@@ -438,7 +463,7 @@ class Screening:
         if self._confirm_pair(data):
             reasons.append("Bekreft lederparet og hvilke ledere som skal ha vern. Det valgte apparatet har et annet poltall.")
         labels = {timing.label, motor.label, load.label, breaking.label, overload.label}
-        if (labels.intersection({"Avvik", "Feil system", "Polavvik", "For høy innstilling", "For liten"})
+        if (labels.intersection({"Avvik", "Feil system", "Polavvik", "For høy innstilling", "For høy spenning", "For liten"})
                 or "for lav" in breaking.label):
             status = "Avvik"
         elif self._confirm_pair(data):
@@ -541,7 +566,8 @@ class Screening:
         expected = {(r["id"], kind) for r in self.endpoint_rows
                     for kind in r.get("required_fault_types", ("DC",) if r.get("fault_type") == "DC" else ())}
         present = {(r["id"], r.get("fault_type")) for r in rows if r.get("device_id") == self.installed["id"]}
-        details = [f"{r['id']} · {r.get('fault_type') or 'uavklart feiltype'} · {r['detail']}" for r in rows]
+        details = ["\n".join([f"{r['id']} · {r.get('fault_type') or 'uavklart feiltype'} · {r['detail']}",
+                              *rule_lines(r)]) for r in rows]
         for uid in sorted(set(self.cables) - {r["id"] for r in rows}):
             details.append(f"{uid} · Mangler kursendevurdering for kabelen.")
         statuses = {r["status"] for r in rows}
@@ -581,9 +607,9 @@ class Screening:
                 entry = applicable.get(key)
                 states.append(entry["status"] if entry else "pending")
                 detail = entry["detail"] if entry else "Mangler beregningsgrunnlag for denne kabelen og dette vernet."
-                if key == "protection" and entry and entry.get("criterion_reference"):
-                    detail += " Kravgrunnlag: " + entry["criterion_reference"]
                 lines.append(f"{label} · {detail}")
+                if entry:
+                    lines.extend(rule_lines(entry))
             statuses.update(states)
             priority = 0 if "fail" in states else 2 if states == ["pass", "pass"] else 1
             sections.append((priority, "\n".join(lines)))

@@ -13,6 +13,8 @@ python main.py
 
 Dobbeltklikk på et objekt eller en forbindelse for å åpne kursen. F5 beregner gjeldende driftsscenario. Ctrl+P åpner rapportdialogen. Se [brukerveiledningen](Brukerveiledning.md) og [faggrunnlaget](Faggrunnlag.html) for beregningsforutsetninger, datagrunnlag og dekningsgrenser.
 
+Nye prosjekter starter med **NEK 400:2026 og IEC 60364**. Åpne **Fil → Åpne beregningseksempel… → Offshore-og-boligkvarter.voltverk** for å prøve forskjellige standarder i samme anlegg. Dobbeltklikk på boligfordelingen TB og åpne **Normgrunnlag**. Den innkommende kabelen W2 følger offshoreprosjektets grunnlag, mens den utgående kabelen W3 arver boligfordelingens valg. [Velg standarder for en anleggsdel](Brukerveiledning.md#velg-standarder-for-en-anleggsdel)
+
 **Kortslutning ved kursenden.** Trykk F5 og velg **Kursender…** for å se Ik min, vernets respons og tidskrav per kabel og feiltype. Rapportdialogen kan ta med samme oversikt. [Slik leser du endepunktskontrollen](Brukerveiledning.md#kontroller-kortslutning-ved-kursenden)
 
 ## Les strøm–tid-diagrammet
@@ -40,6 +42,8 @@ Velg **Fil → Åpne beregningseksempel… → Selektivitet.voltverk**. Marker Q
 - **Samme prosjekt på tvers av fag og tid.** Registrer revisjon når et grunnlag skal fryses, og sammenlign etter videre redigering. Bruk en felles prosjektkatalog når andre skal følge de lagrede endringene.
 
 ## Tester og bygg
+
+Spor testingen fram mot 3.0 i [testmatrisen og oppsettet for testagentene](qa/README.md). [Sammenligningen med Febdok](docs/febdok-referanse.md) viser forutsetninger, målte avvik og åpne punkter. [Dekning av normkrav](docs/kravdekning.md) beskriver hva verifikasjonene omfatter for NEK 400, IEC 60364 og offshoreinstallasjoner.
 
 ```sh
 python -m unittest discover -s tests

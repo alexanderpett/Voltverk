@@ -252,7 +252,9 @@ class CoordinationLive(unittest.TestCase):
                     row.update(actual=400000, limit=327184, status="fail", detail="Kilde for faseleder")
                 if row["key"] == "pe_adiabatic":
                     row.update(actual=None, limit=193600, status="pending", detail="PE-energien mangler")
-        w = CoordinationWindow(self.root, p, ("edge", "W1"), self.profiles, rows, read_only=True)
+        from unittest.mock import patch
+        with patch("engineering.evaluate", return_value=rows):
+            w = CoordinationWindow(self.root, p, ("edge", "W1"), self.profiles, read_only=True)
         self.root.update()
         self.assertIn("Avvik", w.cables.cells["adiabatic"][0].cget("text"))
         self.assertIn("400 000 / k²S² 327 184 A²s", w.cables.cells["adiabatic"][1].cget("text"))
@@ -266,6 +268,26 @@ class CoordinationLive(unittest.TestCase):
         self.assertEqual(w.cables.selected, "W1")
         self.assertTrue(all("Utelatt" in h.cget("text") for h, _ in w.cables.cells.values()))
         self.assertIsNone(w.cable_context["iz_a"])
+        w.cancel()
+
+    def test_open_uses_current_area_rules_after_standard_or_legacy_settings_change(self):
+        from engineering import evaluate
+        project = load_project(EXAMPLE.with_name("Automatsikring-C16.voltverk"))
+        old_rows = evaluate(project)
+        self.assertEqual(next(r["status"] for r in old_rows if r["id"] == "W1" and r["key"] == "i2"), "pass")
+        project["settings"]["defaults"] = {"standard": ["Eldre prosjektgrunnlag"]}
+        project["settings"]["branches"] = {"Q1": {"standard_profile":"quarters", "i2_factor":.8,
+                                                   "i2_rule_ref":"BK-24 overlast"}}
+        model_before = copy.deepcopy(project)
+        w = CoordinationWindow(self.root, project, ("edge","W1"), self.profiles, old_rows, read_only=True)
+        self.root.update()
+        actual = next(r for r in evaluate(project) if r["id"] == "W1" and r["key"] == "i2")
+        shown = w.cable_values["W1"]["i2"][0]
+        for key in ("standard","standard_source","criterion_reference","criterion_source","status","limit"):
+            self.assertEqual(shown.get(key), actual.get(key))
+        self.assertIn("Avvik", w.cables.cells["i2"][0].cget("text"))
+        self.assertIn("BK-24 overlast", "\n".join(w.cables.details))
+        self.assertEqual(project, model_before)
         w.cancel()
 
     def test_modal_restores_parent_grab_after_closing(self):

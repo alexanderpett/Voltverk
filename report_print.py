@@ -11,7 +11,7 @@ from pathlib import Path
 from html import escape
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
-from report import STATUS, drawing_routes, symbol_leads
+from report import COVERAGE_NOTE, STATUS, drawing_routes, rule_lines, standard_name, symbol_leads
 from equipment_types import NAMES, source_caption
 from diagram_symbols import SYMBOL_KINDS, draw_symbol_pdf, equipment_symbol
 
@@ -237,6 +237,18 @@ def quantity(row, key):
     return present(value) + (f" {unit}" if unit and type(value) in (int, float) else "")
 
 
+def standard_groups(nodes, edges, resolved):
+    """Group only the selected objects, including those with no active check."""
+    groups = defaultdict(list)
+    for scope, objects in (("node", nodes), ("edge", edges)):
+        for obj in objects:
+            data = resolved.get((scope, obj["id"]), {})
+            key = (standard_name(data), data.get("_sources", {}).get("standard") or "",
+                   data.get("standard_conflict") or "")
+            groups[key].append(str(obj["data"].get("tag") or obj.get("name") or obj["id"]))
+    return groups
+
+
 def source_schedule(nodes):
     """One row per documented case. The maximum and minimum can have different fault types."""
     types = {"3P": "Trefase", "LL": "L–L", "LN": "L–N", "LPE": "L–PE"}
@@ -445,12 +457,20 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
             or "Ingen kontroller i utvalget."
         )
     )
-    story.append(
-        p(
-            "Beregnet med hele det aktive nettet som grunnlag. Kravreferanser og prosjektgrenser gjelder de enkelte kontrollene. Åpne og utelatte kontroller fremgår av resultatlisten.",
-            "small",
-        )
-    )
+    from standard_basis import project_basis
+    project_standard = standard_name(project_basis(project))
+    story.append(p("Prosjektets standardgrunnlag · " + project_standard, "heading"))
+    story.append(p(COVERAGE_NOTE + " Beregningen omfatter hele det aktive nettet.", "small"))
+    groups = standard_groups(ns, es, resolved)
+    if groups:
+        cells = [[p(h, "label") for h in ("Standardgrunnlag i rapportutvalget", "Valgt på", "Omfatter")]]
+        for (standard, origin, conflict), names in groups.items():
+            examples = ", ".join(names[:3])
+            if len(names) > 3:
+                examples += f" og {len(names) - 3} til"
+            cells.append([p(standard + ("\n" + str(conflict) if conflict else ""), "small"),
+                          p(origin or "—", "small"), p(examples, "small")])
+        story.append(table(cells, [210, 107, 184]))
     if "drawing" in sections and (ns or ctx):
         story.append(p("Enlinjeskjema", "section"))
         xmin = min(n["x"] for n in ns + ctx) - 55
@@ -696,21 +716,12 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
                 ]
             ]
             for r in group:
-                basis = "\n".join(
-                    str(x)
-                    for x in (
-                        "Standard: " + r["standard"]
-                        if r.get("standard") not in (None, "", "Ikke angitt")
-                        else None,
-                        r.get("criterion_reference")
-                        or r.get("requirement")
-                        or r.get("reference"),
-                        "Kilde: " + str(r["standard_source"])
-                        if r.get("standard_source")
-                        else "",
-                    )
-                    if x
-                )
+                lines = rule_lines(r)
+                if not r.get("criterion_reference"):
+                    reference = r.get("requirement") or r.get("reference")
+                    if reference:
+                        lines.append(str(reference))
+                basis = "\n".join(lines)
                 status = (
                     "Oppgitt i grunnlaget"
                     if r.get("basis") == "supplied" and r["status"] == "calculated"

@@ -15,6 +15,7 @@ from cable_catalog import (
     standard_rows,
     ambient_value,
     conductor_limit,
+    apply_operating_impedance,
     rating_issue,
     configure,
     read_company,
@@ -197,13 +198,15 @@ def product_key(row):
 
 
 def apply_neutral(data, old, row, electrical):
+    from phase_loads import LINE_PAIRS, PHASES
+
     old_row = old.get("cable_basis", {})
     changed = product_key(old_row) != product_key(row)
     phase = data.get("phase") or electrical.get("phase")
     no_n = (electrical.get("system") == "DC" or electrical.get("network_neutral") == "none"
-            or electrical.get("system") == "AC1" and electrical.get("network_pair") == "LL"
+            or phase in ("LL", *LINE_PAIRS) or electrical.get("network_pair") == "LL"
             or row.get("usage") in ("data", "instrument") or row.get("neutral_model") == "none")
-    one_phase = phase in ("LN", "L1-N", "L2-N", "L3-N") or electrical.get("system") == "AC1"
+    one_phase = phase in ("LN", *PHASES) or electrical.get("system") == "AC1"
     cores = row.get("equal_working_cores", 0)
     same = row.get("neutral_model") == "same" or (
         row.get("neutral_model") is None and cores >= (2 if one_phase else 4))
@@ -351,6 +354,8 @@ def cable_network(project, edge):
 
 
 def select_installed_cable(data, raw, electrical):
+    from phase_loads import LINE_PAIRS, PHASES
+
     raw = normalized(raw)
     route = course_installation(data)
     method = raw.get("method")
@@ -384,7 +389,9 @@ def select_installed_cable(data, raw, electrical):
         issue = "Oppgi dokumentreferanse for den egendefinerte korreksjonsfaktoren i kursdata."
     else:
         issue = ""
-    if wire and electrical.get("system") in ("DC", "AC1"):
+    phase = data.get("phase") or electrical.get("phase")
+    if wire and (electrical.get("system") in ("DC", "AC1")
+                 or phase in ("LN", "LL", *PHASES, *LINE_PAIRS)):
         issue = "PVC-tabellen gjelder tre belastede AC-ledere."
     unsupported = (wire and (setting not in (WIRE_A1, WIRE_B1) or grouping not in WIRE_GROUPS)
                    or method == "B4" and factor is None and (setting not in (GENERAL, CUSTOM)
@@ -401,6 +408,8 @@ def select_installed_cable(data, raw, electrical):
         row = {k: v for k, v in raw.items() if k not in ("ampacity", "factor", "x_ohm_km")}
         row.update(usage="unrated", rating_status="no_table", rating_reason=issue,
                    conditions=issue, installation=setting, grouping=grouping, temperature=ambient)
+        if method == "B4":
+            apply_operating_impedance(row, hz)
     else:
         row = configure(raw, installation=CUSTOM if factor is not None and method == "B4" else setting,
                         temperature=ambient, grouping=grouping, hz=hz or 0, manual_factor=factor, manual_ref=reason)

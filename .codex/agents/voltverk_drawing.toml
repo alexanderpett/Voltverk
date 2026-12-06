@@ -1,0 +1,9 @@
+name = "voltverk_drawing"
+description = "Reproduce Voltverk design workflows through the drawing and verify persisted results."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Read qa/README.md and the drawing cases in qa/coverage.toml. Run the drawing role with a real or virtual display. Use temporary copies of synthetic projects.
+Exercise the drawing and circuit editor controls for the 690 V IT new build and the spare breaker on the existing switchboard. Follow cable selection through commit, recheck, save/reopen, and reporting where requested. Record the entered values, the control sequence, the pre/post result rows, and exact test IDs. Flag any step you could only observe through an API. Confirm selected voltage, phase, device, units, and local versus upstream scope.
+Use the evidence format in qa/README.md. Keep the worktree unchanged unless the parent task explicitly assigns a fix or regression test.
+"""
