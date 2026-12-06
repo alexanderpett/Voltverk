@@ -2,7 +2,8 @@
 import hashlib
 import json
 from collections import defaultdict
-from math import isclose, isfinite
+from copy import deepcopy
+from math import isclose, isfinite, sqrt
 import re
 
 from engine import fmt, number, ref
@@ -16,6 +17,9 @@ FIELDS = {
 SIEMENS = ("Siemens 5SL6, L1V30914799-01, s. 84, C20/16. "
            "https://cache.industry.siemens.com/dl/files/792/45302792/att_1130773/v1/"
            "MAN_L1V30914799-01_en_en-US.pdf#page=86")
+DEVICE_RATINGS = ("equipment_ref", "icn_ka", "icn_voltage", "icn_standard", "icn_ref",
+                  "icn1_ka", "icn1_voltage", "icn1_ref", "icu_ka", "icu_voltage",
+                  "icu_standard", "icu_ref", "icu_ratings", "icu_frequencies_hz")
 
 
 def material_row(edge, key):
@@ -84,17 +88,70 @@ def _ranges(rows, endpoints, key, pe_return, pe_voltage):
             continue
         high = number(r, "near_max_a")
         if kind in kinds and low and high and low <= high * (1 + 1e-12):
-            bands[kind] = dict(min_a=low, max_a=max(low, high),
+            bands[kind] = dict(min_a=low, max_a=max(low, high), source_reference=ref(r, "source_reference"),
                                voltage_v=(number(r, "loop_voltage_v") if kind != "3P" else
                                           next((e.get("loop_nominal_v") for e in endpoints if e.get("fault_type") == "3P"), None)))
     for e in endpoints:
         kind = e.get("fault_type")
-        if kind in kinds and (not e.get("connection_confirmed") or not number(e, "ik_min_a")):
+        minimum = number(e, "ik_min_a")
+        if kind in bands and (not e.get("connection_confirmed") or not minimum
+                              or not isclose(bands[kind]["min_a"], minimum, rel_tol=1e-9)):
             bands.pop(kind, None)
     return kinds, bands
 
 
-def _basis(project, row, edge, endpoints, cfg, device, kinds, bands):
+def _path(incoming, edge, source_id, device_id, aliases):
+    """Bind the active route, requiring the protector in the local voltage section."""
+    here = edge["target"]
+    seen = set()
+    path = []
+    reached = False
+    while here not in seen:
+        seen.add(here)
+        if here == source_id:
+            if device_id not in seen:
+                return None
+            reached = True
+        if segment := incoming.get(here):
+            here = segment["source"]
+            path.append(dict(edge=segment["id"], source=here, target=segment["target"],
+                             ac_ref=ref(segment["data"], "ac_cable_ref"), loop_ref=ref(segment["data"], "loop_ref")))
+        elif here in aliases:
+            converter = aliases[here]
+            if converter not in incoming:
+                return None
+            path.append(dict(converter=converter, output=here))
+            here = converter
+        else:
+            return list(reversed(path)) if reached else None
+    return None
+
+
+def _duty(dev, kind, context, voltage):
+    """Return published breaking ratings that apply to the selected conductors."""
+    from fault_trip_evidence import _capacity
+    from protection_picker import capacity_applies
+
+    system, hz = context["system"], context["frequency_hz"]
+    poles = number(dev, "poles")
+    if (kind == "LPE" and poles != 1) or (kind == "LN" and (
+            poles not in (1, 2) or number(dev, "icn1_ka"))):
+        # Require a documented individual-pole rating for these applications.
+        nominal = 230 if isclose(voltage, 400 / sqrt(3), rel_tol=1e-7) else voltage
+        rating = number(dev, "icn1_ka")
+        if rating and ref(dev, "icn1_ref") and capacity_applies(
+                ref(dev, "icn1_voltage"), nominal, "AC1", hz, dev.get("poles")):
+            return {"Icn1": rating * 1000}
+        return {}
+    if kind == "LPE":
+        system = "AC1"
+    elif kind == "LL" and poles != 2:
+        return {}
+    return {name: rating for name, mcb in (("Icn", True), ("Icu", False))
+            if (rating := _capacity(dev, voltage, system, hz, mcb, kind)) is not None}
+
+
+def _basis(project, row, edge, endpoints, cfg, device, kinds, bands, incoming, aliases):
     from protection_picker import IDENTITY, characteristic_data
     if not kinds or set(kinds) != set(bands) or not device or not endpoints:
         return None
@@ -111,22 +168,42 @@ def _basis(project, row, edge, endpoints, cfg, device, kinds, bands):
     dev = device["data"]
     if not (ref(dev, "order_code") or ref(dev, "model")) or not (ref(dev, "equipment_ref") or ref(dev, "curve_ref")):
         return None
+    root_id = next(iter(source_ids))
+    path = _path(incoming, edge, root_id, device["id"], aliases)
+    if not path:
+        return None
     local = {"system": expected, "voltage_v": voltage, "frequency_hz": hz}
-    ctx = endpoints[0].get("evidence_context") or {}
     if expected == "DC":
         if ref(dev, "operating_system") != "DC" or not ref(dev, "dc_connection_ref"):
             return None
-        spec = re.fullmatch(r"([0-9]+(?:[.,][0-9]+)?)\s*V\s*DC", ref(dev, "icu_voltage"), flags=re.I)
+        spec = re.match(r"([0-9]+(?:[.,][0-9]+)?)\s*V\s*DC\b", ref(dev, "icu_voltage"), flags=re.I)
         if spec and voltage > float(spec[1].replace(",", ".")):
             return None
         if number(dev, "dc_trip_voltage") and not isclose(number(dev, "dc_trip_voltage"), voltage):
             return None
-    if characteristic_data(dev, ctx or local).get("_curve_warning"):
+    contexts = {e["fault_type"]: dict(e.get("evidence_context") or local, fault_type=e["fault_type"])
+                for e in endpoints if e.get("connection_confirmed")}
+    if not contexts or any(characteristic_data(dev, ctx).get("_curve_warning") for ctx in contexts.values()):
         return None
-    meta = {k: dev[k] for k in IDENTITY if k in dev}
+    for kind, band in bands.items():
+        context = contexts.get(kind, local)
+        ratings = _duty(dev, kind, context, band["voltage_v"])
+        maximum = band["max_a"]
+        exceeded = [name for name, duty in ratings.items()
+                    if maximum > duty and not isclose(maximum, duty, rel_tol=1e-12)]
+        if not exceeded:
+            continue
+        limits = ", ".join(f"{name} {fmt(duty)} A" for name, duty in ratings.items())
+        row["detail"] += f" {kind}: Ik,maks {fmt(maximum)} A. Dokumentert bryteevne: {limits}. "
+        if len(exceeded) == len(ratings):
+            row["detail"] += "Maksimal feilstrøm overstiger bryteevnen."
+        else:
+            row["detail"] += ("Bryteevnen avhenger av produktstandarden. "
+                              "Avklar hvilken prøving som gjelder I²t-grunnlaget ved dette feilnivået.")
+        return None
+    meta = {k: dev[k] for k in (*IDENTITY, *DEVICE_RATINGS) if k in dev}
     settings_digest = hashlib.sha256(json.dumps(meta, ensure_ascii=False, sort_keys=True,
                                                 separators=(",", ":")).encode()).hexdigest()
-    root_id = next(iter(source_ids))
     return dict(case=project.get("settings", {}).get("scenario") or "Normal",
                 source=root_id, device=device["id"], model=dev.get("order_code") or dev["model"],
                 device_fingerprint=settings_digest, system=expected, voltage_v=voltage, frequency_hz=hz if expected != "DC" else None,
@@ -134,17 +211,21 @@ def _basis(project, row, edge, endpoints, cfg, device, kinds, bands):
                           "short_i2t", "ii_a", "magnetic_setting_a") if dev.get(k) is not None},
                 geometry={k: edge["data"][k] for k in ("length", "area", "adiabatic_k", "pe_area", "pe_k",
                           "earth_roles", "phase") if k in edge["data"]},
-                edge=edge["id"], ends=[edge["source"], edge["target"]], role=row["key"], ranges=bands,
+                edge=edge["id"], ends=[edge["source"], edge["target"]], path=path, role=row["key"], ranges=bands,
+                phase_assignments={e["fault_type"]: e["phase_assignment"] for e in endpoints
+                                   if e.get("connection_confirmed") and e.get("phase_assignment")},
                 material_ref=row["material_ref"], limit=row["limit"], energy=row["reported_i2t_a2s"],
                 energy_ref=row["energy_ref"])
 
 
-def assess_rows(project, rows, settings):
+def assess_rows(project, model, rows, settings, aliases):
     """Enrich material rows after all active-path and fault calculations have completed."""
     from special_checks import _roles
     by_edge = defaultdict(list)
-    nodes = {n["id"]: n for n in project["nodes"]}
-    edges = {e["id"]: e for e in project["edges"]}
+    nodes = {n["id"]: n for n in model["nodes"]}
+    edges = {e["id"]: e for e in model["edges"]}
+    stored_edges = {e["id"]: e for e in project["edges"]}
+    incoming = {e["target"]: e for e in model["edges"]}
     for r in rows:
         if r["scope"] == "edge":
             by_edge[r["id"]].append(r)
@@ -156,7 +237,8 @@ def assess_rows(project, rows, settings):
             if row["key"] not in FIELDS or row["status"] == "skipped":
                 continue
             edge = edges.get(row["id"])
-            if not edge:
+            stored_edge = stored_edges.get(row["id"])
+            if not edge or not stored_edge:
                 continue
             d, key = edge["data"], row["key"]
             cfg = settings.get(("edge", edge["id"]), {})
@@ -186,7 +268,8 @@ def assess_rows(project, rows, settings):
                 if not ref(device_data, "dc_connection_ref"):
                     row["detail"] += " Dokumenter vernets DC-polkobling, polaritet og tidskonstant L/R."
                 if (root and root.get("kind") in ("source", "board") and not root["id"].startswith("@output:")
-                        and root["data"].get("source_type") not in ("inverter", "generator", "vfd", "converter", "ups")
+                        and root["data"].get("source_type") not in ("inverter", "generator", "vfd", "converter",
+                                                                   "ups", "rectifier", "dc_converter")
                         and e.get("connection_confirmed") and low and high and low <= high and maximum_ref):
                     bands["DC"] = dict(min_a=low, max_a=high, voltage_v=number(cfg, "voltage"),
                                        max_reference=maximum_ref, min_reference=ref(e, "source_reference"))
@@ -206,12 +289,12 @@ def assess_rows(project, rows, settings):
                 row["detail"] += " Produktkurve for grafisk avlesning: Siemens 5SL6 C20/16, s. 84."
             if not row.get("limit") or not row.get("reported_i2t_a2s") or not row.get("energy_ref"):
                 continue
-            binding = _basis(project, row, edge, endpoints, cfg, device, kinds, bands)
+            binding = _basis(project, row, stored_edge, endpoints, cfg, device, kinds, bands, incoming, aliases)
             if binding is None:
                 row["detail"] += " Vern, anvendelse og hele feilområdet må være dokumentert før sammenligning."
                 continue
             row["available_energy_binding"] = binding
-            if d.get(key + "_binding") != binding:
+            if stored_edge["data"].get(key + "_binding") != binding:
                 row["detail"] += " Bruk «Bekreft I²t-grunnlag» i Kursdata for aktivt vern og driftsbilde."
                 continue
             energy, limit = row["reported_i2t_a2s"], row["limit"]
@@ -227,4 +310,4 @@ def bind_energy(edge_data, row):
     binding = row.get("available_energy_binding")
     if row.get("key") not in FIELDS or not binding:
         raise ValueError("Fullfør energi-, vern- og feilstrømgrunnlaget før bekreftelse.")
-    edge_data[row["key"] + "_binding"] = binding
+    edge_data[row["key"] + "_binding"] = deepcopy(binding)

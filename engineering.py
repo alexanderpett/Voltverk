@@ -424,6 +424,8 @@ def _prepared(project, nodes, edges, basis):
             }
             if n["kind"] == "transformer" and out["frequency"] in (None, ""):
                 out["frequency"] = b.get("frequency")
+            if n["kind"] == "transformer" and ref(d, "output_earthing"):
+                out["earthing"] = ref(d, "output_earthing")
             # Supplied secondary fault parameters refer exclusively to output.
             out.update(
                 {k: v for k, v in d.items() if k.startswith(("ac_", "dc_", "loop_"))}
@@ -938,7 +940,7 @@ def evaluate(project):
     rows.extend(shock_rows(project, nodes, edges, basis, rows))
     rows.extend(missing_endpoint_rows(project, rows))
     from thermal_withstand import assess_rows
-    assess_rows(project, rows, basis)
+    assess_rows(project, model, rows, basis, aliases)
     auxiliary = {n["id"]: n for n in nodes if "_ups_owner" in n}
     for row in rows:
         if row["scope"] == "node" and row["id"] in auxiliary:
