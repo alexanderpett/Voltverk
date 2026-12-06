@@ -91,19 +91,25 @@ def endpoint_routes(model):
                 continue
             target = nodes[edge["target"]]
             edge_pair = shared_pair
-            selected = _phase(phase, ref(edge["data"], "phase"))
+            edge_phase = ref(edge["data"], "phase")
+            target_phase = ref(target["data"], "phase")
+            selected = _phase(phase, edge_phase)
             if edge["data"].get("network_pair") in ("LL", "LN"):
                 selected = _phase(selected, edge["data"]["network_pair"])
-            selected = _phase(selected, ref(target["data"], "phase"))
+            selected = _phase(selected, target_phase)
             if one_pole and selected in ("LL", *LINE_PAIRS):
                 selected = "konflikt"
             cable = edge["data"].get("cable_product") or edge["data"].get("cable_basis")
             if isinstance(cable, dict):
                 cores = number(cable, "cores")
                 working = number(cable, "equal_working_cores", zero=True)
-                if selected == ALL and cores == 2 and working == 2:
-                    selected = "2P?"
-                    edge_pair = edge_pair or ("edge", edge["id"])
+                if selected == ALL and cores and cores >= 2 and working == 2:
+                    # The total core count can include a protective conductor.
+                    if ALL in (edge_phase, target_phase):
+                        selected = "konflikt"
+                    else:
+                        selected = "2P?"
+                        edge_pair = edge_pair or ("edge", edge["id"])
                 elif selected in ("LL", *LINE_PAIRS) and cores and cores > 1 and working is not None and working < 2:
                     selected = "konflikt"
             routed_n = neutral

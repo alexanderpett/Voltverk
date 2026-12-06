@@ -5,6 +5,8 @@ import math
 from pathlib import Path
 import unittest
 
+from cable_catalog import standard_rows
+from cable_table import select_installed_cable
 from engineering import evaluate
 from equipment_library import supplied_profiles
 from upstream import apply_study
@@ -118,6 +120,45 @@ class ACSeriesEndpointTests(unittest.TestCase):
         p["edges"][1]["data"].pop("phase")
         self.assertEqual(set(endpoints(p,"tail")),{"LL"})
         self.assertFalse(endpoints(p,"tail")["LL"]["connection_confirmed"])
+
+    def test_protective_core_does_not_supply_a_third_phase(self):
+        p = circuit("AC3")
+        source, breaker, load = p["nodes"]
+        source["data"].update(voltage=230, earthing="IT", network_secondary="D",
+                              network_neutral="none", loop_kind="LL", loop_u=230)
+        breaker["data"].update(poles=3)
+        products = {r["name"]: r for r in standard_rows()}
+        cable = p["edges"][-1]
+        for product in ("BFOU 2x2.5/6 0,6/1 kV", "BFOU 3G2.5 0,6/1 kV"):
+            with self.subTest(product=product):
+                raw = products[product]
+                cable["data"] = select_installed_cable(dict(kind="cable", length=20), raw,
+                                                       source["data"])
+                cable["data"].update(ac_r_hot=raw["r90"], ac_r_cold=raw["r20"],
+                                     ac_cable_ref="Per conductor", loop_kind="LL", loop_ref="Pair",
+                                     loop_r_hot=2 * raw["r90"], loop_r_cold=2 * raw["r20"],
+                                     loop_x=2 * raw["x50"])
+                rows = endpoints(p)
+                self.assertEqual(set(rows), {"LL"})
+                self.assertFalse(rows["LL"]["connection_confirmed"])
+                self.assertIsNone(rows["LL"]["ik_min_a"])
+                for declared in (cable["data"], load["data"]):
+                    with self.subTest(phase_scope="edge" if declared is cable["data"] else "node"):
+                        declared["phase"] = "ABC"
+                        cases = endpoints(p)
+                        del declared["phase"]
+                        self.assertEqual(set(cases), {"ukjent"})
+                        self.assertEqual(cases["ukjent"]["phase_assignment"], "konflikt")
+                        self.assertIsNone(cases["ukjent"]["ik_min_a"])
+                load["data"]["phase"] = "L1-L2"
+                resolved = endpoints(p)["LL"]
+                self.assertTrue(resolved["connection_confirmed"])
+                self.assertAlmostEqual(resolved["ik_min_a"],
+                                       .95 * 230 / math.hypot(.2 + .02 * 2 * raw["r90"],
+                                                               .1 + .02 * 2 * raw["x50"]))
+                load_current = next(r for r in evaluate(p) if r["id"] == "M" and r["key"] == "load")
+                self.assertAlmostEqual(load_current["actual"], 1000 / 230)
+                del load["data"]["phase"]
 
     def test_saved_ll_and_ln_sources_and_separate_conductors(self):
         p=circuit("AC3"); source=p["nodes"][0]
