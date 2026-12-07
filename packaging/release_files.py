@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_ICONS = ("assets/voltverk-16.png", "assets/voltverk-32.png", "assets/voltverk.ico", "assets/voltverk.svg")
 GUIDE_FILES = (
     "docs/verndekning.md", "docs/kurveavlesning.md", "docs/kravdekning.md",
-    "docs/lysbuegrunnlag.md", "docs/lysbuevisning.png",
+    "docs/lysbuegrunnlag.md", "docs/lysbuevisning.png", "docs/lysbue-konstruksjonsdata.png",
     "docs/febdok-referanse.md", "qa/README.md", "qa/coverage.toml", "qa/run.py",
     ".codex/agents/voltverk_drawing.toml", ".codex/agents/voltverk_stress.toml",
     ".codex/agents/voltverk_standards.toml", ".codex/agents/voltverk_mapper.toml",

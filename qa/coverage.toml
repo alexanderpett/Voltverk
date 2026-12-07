@@ -1141,6 +1141,10 @@ tests = [
     "test_arc_flash_ui.ArcFlashDesktop.test_optional_module_and_limit_survive_native_save_and_undo",
     "test_arc_flash_ui.ArcFlashDesktop.test_diagram_points_cases_and_all_scenarios_follow_active_model",
     "test_arc_flash_ui.ArcFlashDesktop.test_edit_geometry_and_distinguish_line_and_load_side_at_an_incomer",
+    "test_arc_flash_ui.ArcFlashDesktop.test_geometry_suggestions_take_effect_only_when_saved",
+    "test_arc_flash_ui.ArcFlashDesktop.test_legacy_partial_geometry_preserves_registered_values_and_overrides",
+    "test_arc_flash_ui.ArcFlashDesktop.test_geometry_panels_and_save_remain_visible_when_resized",
+    "test_arc_flash_ui.ArcFlashDesktop.test_open_air_and_optional_manual_current_follow_the_selected_study",
     "test_arc_flash_ui.ArcFlashDesktop.test_reader_can_inspect_results_and_cannot_commit_geometry_or_settings",
     "test_arc_flash_ui.ArcFlashDesktop.test_energy_on_either_side_of_limit_remains_distinguishable",
 ]

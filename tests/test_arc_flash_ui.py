@@ -41,6 +41,16 @@ class ArcFlashDesktop(unittest.TestCase):
         self.app.switch(self.project)
         self.root.update()
 
+    def open_board(self, config):
+        board = next(n for n in self.project["nodes"] if n["id"] == "T1")
+        if config is None:
+            board["data"].pop("arc_flash")
+        else:
+            board["data"]["arc_flash"] = config
+        view = self.app.open_arc_study()
+        view.select_point(board["id"])
+        return board["data"], view
+
     def test_optional_module_and_limit_survive_native_save_and_undo(self):
         self.project["settings"].pop("arc_flash")
         self.app.update_all()
@@ -150,9 +160,150 @@ class ArcFlashDesktop(unittest.TestCase):
         self.app.undo()
         self.assertIn("Q1", win.sites)
 
+    def test_geometry_suggestions_take_effect_only_when_saved(self):
+        board, win = self.open_board(None)
+        dimensions = dict(gap_mm=32, working_distance_mm=610, height_mm=508, width_mm=508, depth_mm=508)
+        self.assertEqual(win.sites["T1"]["status"], "pending")
+        dialog = win.edit_site()
+        self.root.update()
+        self.assertTrue(dialog.example_note.winfo_ismapped())
+        self.assertIn("eksempel", dialog.example_note.cget("text").lower())
+        self.assertTrue(dialog.fields["electrode"].get().startswith("VCB ·"))
+        entries = {e.winfo_name(): e for e in widgets(dialog.window, ttk.Entry)}
+        for name, value in dimensions.items():
+            with self.subTest(name=name):
+                self.assertTrue(entries[name].instate(["!readonly", "!disabled"]))
+                self.assertEqual(float(entries[name].get().replace(",", ".")), value)
+        entries["width_mm"].insert("end", "0")
+        self.assertNotIn("arc_flash", board)
+        self.assertIsNone(win.sites["T1"]["energy_cal_cm2"])
+        button(dialog.window, "Avbryt").invoke()
+        self.assertNotIn("arc_flash", board)
+        self.assertEqual(win.sites["T1"]["status"], "pending")
+
+        dialog = win.edit_site()
+        button(dialog.window, "Lagre").invoke()
+        self.assertEqual(board["arc_flash"]["electrode"], "VCB")
+        self.assertEqual({k: board["arc_flash"][k] for k in dimensions}, dimensions)
+        self.assertIsNotNone(win.sites["T1"]["energy_cal_cm2"])
+        self.app.undo()
+        self.assertEqual(win.sites["T1"]["status"], "pending")
+
+    def test_legacy_partial_geometry_preserves_registered_values_and_overrides(self):
+        legacy = dict(electrode="HCB", working_distance_mm=710, width_mm=741.5, time_mode="curve")
+        board, win = self.open_board(legacy.copy())
+        self.assertEqual(win.sites["T1"]["status"], "pending")
+        dialog = win.edit_site()
+        self.assertTrue(dialog.fields["electrode"].get().startswith("HCB ·"))
+        self.assertEqual(float(dialog.fields["width_mm"].get().replace(",", ".")), legacy["width_mm"])
+        self.assertEqual(float(dialog.fields["gap_mm"].get().replace(",", ".")), 32)
+        dialog.fields["working_distance_mm"].set("625,5")
+        dialog.fields["gap_mm"].set("28")
+        button(dialog.window, "Avbryt").invoke()
+        self.assertEqual(board["arc_flash"], legacy)
+
+        dialog = win.edit_site()
+        dialog.fields["working_distance_mm"].set("625,5")
+        dialog.fields["gap_mm"].set("28")
+        dialog.save_button.invoke()
+        self.assertIsNotNone(win.sites["T1"]["energy_cal_cm2"])
+        path = Path(self.enterContext(TemporaryDirectory())) / "Delvis.voltverk"
+        save_project(self.app.project, path)
+        self.app.switch(load_project(path))
+        win = self.app.open_arc_study()
+        win.select_point("T1")
+        dialog = win.edit_site()
+        self.assertTrue(dialog.fields["electrode"].get().startswith("HCB ·"))
+        for key, value in dict(gap_mm=28, working_distance_mm=625.5, width_mm=741.5,
+                               height_mm=508, depth_mm=508).items():
+            self.assertEqual(float(dialog.fields[key].get().replace(",", ".")), value)
+        dialog.fields["electrode"].set(dialog.enums["electrode"]["VOA"])
+        dialog.save_button.invoke()
+        dialog = win.edit_site()
+        self.assertTrue(dialog.fields["electrode"].get().startswith("VOA ·"))
+        dialog.fields["electrode"].set(dialog.enums["electrode"]["HCB"])
+        self.assertEqual(float(dialog.fields["width_mm"].get().replace(",", ".")), legacy["width_mm"])
+        dialog.save_button.invoke()
+        self.assertIsNotNone(win.sites["T1"]["energy_cal_cm2"])
+
+    def test_geometry_panels_and_save_remain_visible_when_resized(self):
+        _, win = self.open_board(None)
+        dialog = win.edit_site()
+        dialog.window.geometry("780x440")
+        self.root.update()
+        form, box = dialog.dimensions, dialog.enclosure
+        self.assertGreaterEqual(box.winfo_rootx(), form.winfo_rootx() + form.winfo_width())
+        self.assertLess(box.winfo_rooty(), form.winfo_rooty() + form.winfo_height())
+        note = dialog.example_note
+        self.assertIs(note.winfo_containing(note.winfo_rootx() + 4,
+                                            note.winfo_rooty() + note.winfo_height() - 2), note)
+
+        dialog.window.geometry("425x440")
+        self.root.update()
+        self.assertGreaterEqual(box.winfo_rooty(), form.winfo_rooty() + form.winfo_height())
+        save = dialog.save_button
+        self.assertIs(save.winfo_containing(save.winfo_rootx() + save.winfo_width() // 2,
+                                            save.winfo_rooty() + save.winfo_height() // 2), save)
+        save.invoke()
+        self.assertIsNotNone(win.sites["T1"]["energy_cal_cm2"])
+
+    def test_open_air_and_optional_manual_current_follow_the_selected_study(self):
+        board, win = self.open_board(None)
+        dialog = win.edit_site()
+        dialog.fields["electrode"].set(dialog.enums["electrode"]["VOA"])
+        self.root.update()
+        self.assertFalse(dialog.enclosure.winfo_ismapped())
+        dialog.tabs.select(1)
+        self.root.update()
+        self.assertFalse(dialog.manual_frame.winfo_ismapped())
+        self.assertFalse(dialog.extra_input.winfo_ismapped())
+        self.assertEqual(dialog.fields["extra_bolted_ka"].get(), "")
+        dialog.save_button.invoke()
+        self.assertTrue({"height_mm", "width_mm", "depth_mm"}.isdisjoint(board["arc_flash"]))
+        self.assertIsNotNone(win.sites["T1"]["energy_cal_cm2"])
+        self.assertFalse(any(c["id"].startswith("extra") for c in win.sites["T1"]["cases"]))
+
+        dialog = win.edit_site()
+        dialog.tabs.select(1)
+        dialog.fields["time_mode"].set(dialog.enums["time_mode"]["manual"])
+        self.root.update()
+        self.assertTrue(dialog.manual_frame.winfo_ismapped())
+        dialog.fields["time_ref"].set("Syntetisk dokumentasjon for total brytetid")
+        for key in ("min_full_s", "min_reduced_s", "max_full_s", "max_reduced_s"):
+            dialog.fields[key].set("0,025")
+        dialog.extra_check.invoke()
+        self.root.update()
+        self.assertTrue(dialog.extra_input.winfo_ismapped())
+        dialog.fields["extra_bolted_ka"].set("16")
+        dialog.confirm.set(True)
+        dialog.save_button.invoke()
+        self.assertEqual(win.sites["T1"]["status"], "pending")
+        cases = {c["id"]: c for c in win.sites["T1"]["cases"]}
+        self.assertEqual(cases["max_full"]["duration_s"], .025)
+        self.assertIsNone(cases["extra_full"]["duration_s"])
+        self.assertIsNone(cases["extra_reduced"]["duration_s"])
+
+        dialog = win.edit_site()
+        dialog.fields["extra_full_s"].set("0,031")
+        dialog.fields["extra_reduced_s"].set("0,046")
+        dialog.confirm.set(True)
+        dialog.save_button.invoke()
+        self.assertIsNotNone(win.sites["T1"]["energy_cal_cm2"])
+        cases = {c["id"]: c for c in win.sites["T1"]["cases"]}
+        self.assertEqual(cases["extra_full"]["duration_s"], .031)
+        self.assertEqual(cases["extra_reduced"]["duration_s"], .046)
+        dialog = win.edit_site()
+        dialog.extra_check.invoke()
+        dialog.confirm.set(True)
+        dialog.save_button.invoke()
+        self.assertIsNotNone(win.sites["T1"]["energy_cal_cm2"])
+        self.assertFalse(any(c["id"].startswith("extra") for c in win.sites["T1"]["cases"]))
+
     def test_reader_can_inspect_results_and_cannot_commit_geometry_or_settings(self):
         folder = self.enterContext(TemporaryDirectory())
         path = Path(folder) / "Leser.voltverk"
+        board = next(n for n in self.project["nodes"] if n["id"] == "T1")
+        board["data"]["arc_flash"].pop("depth_mm")
         save_project(self.project, path)
         session = ProjectSession.open(path, reading=True)
         self.addCleanup(session.close)
@@ -160,6 +311,8 @@ class ArcFlashDesktop(unittest.TestCase):
         win = self.app.open_arc_study()
         win.select_point("T1")
         dialog = win.edit_site()
+        self.assertEqual(win.sites["T1"]["status"], "pending")
+        self.assertEqual(dialog.fields["depth_mm"].get(), "")
         self.assertFalse(hasattr(dialog, "save_button"))
         self.assertTrue(next(widgets(dialog.window, ttk.Entry)).instate(["readonly"]))
         dialog.fields["working_distance_mm"].set("609,6")

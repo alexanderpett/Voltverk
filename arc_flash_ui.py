@@ -557,6 +557,13 @@ class ArcWindow:
 
 
 class SiteDialog:
+    # Examples for editable form fields. Calculations only see saved project data.
+    EXAMPLE = dict(electrode="VCB", gap_mm=32, working_distance_mm=610, width_mm=508,
+                   height_mm=508, depth_mm=508)
+    ENCLOSURE = ("width_mm", "height_mm", "depth_mm")
+    CAPTIONS = dict(electrode="elektroder", gap_mm="elektrodeavstand", working_distance_mm="arbeidsavstand",
+                    width_mm="bredde", height_mm="høyde", depth_mm="dybde")
+
     def __init__(self, view, node):
         from arc_flash import config_for_scenario
 
@@ -564,104 +571,204 @@ class SiteDialog:
         self.project = view.project
         self.node = node
         self.cfg = config_for_scenario(self.project, node["id"])
-        w = self.window = tk.Toplevel(view.window)
-        w.title("Studiegrunnlag · " + (node.get("name") or node["id"]))
-        w.transient(view.window)
-        place_dialog(w, view.window, (590, 560), (425, 385))
+        self.reader = view.app.is_reader()
+        self.proposed = {k for k in self.EXAMPLE if self.cfg.get(k) in (None, "")} if not self.reader else set()
+        self.values = dict(self.cfg, **{k: self.EXAMPLE[k] for k in self.proposed})
         self.fields = {}
         self.enums = {}
         self.numbers = {}
-        self.manual_fields = []
-        reader = view.app.is_reader()
-        head = ttk.Frame(w, padding=(12, 9))
-        head.pack(fill="x")
-        ttk.Label(head, text=node.get("name") or node["id"], font=("TkDefaultFont", 13, "bold")).pack(side="left")
-        ttk.Label(head, text=scope_name(view.result), foreground=MUTED).pack(side="right")
-        bar = ttk.Frame(w, padding=8)
+        self.initial_text = {}
+        w = self.window = tk.Toplevel(view.window)
+        w.title("Studiegrunnlag · " + (node.get("name") or node["id"]))
+        w.transient(view.window)
+        place_dialog(w, view.window, (720, 370), (380, 310))
+        bar = ttk.Frame(w, padding=(12, 8))
         bar.pack(side="bottom", fill="x")
-        ttk.Button(bar, text="Lukk" if reader else "Avbryt", command=w.destroy).pack(side="right")
-        if not reader:
+        ttk.Button(bar, text="Lukk" if self.reader else "Avbryt", command=w.destroy).pack(side="right")
+        if not self.reader:
             self.save_button = ttk.Button(bar, text="Lagre", command=self.save)
             self.save_button.pack(side="right", padx=4)
             if node["kind"] in PROTECTORS and "arc_flash" in node["data"]:
                 ttk.Button(bar, text="Fjern arbeidssted…", command=self.remove_site).pack(side="left")
-        tabs = ttk.Notebook(w)
-        tabs.pack(fill="both", expand=True, padx=8)
-        locations = ScrollableForm(tabs, horizontal=False)
-        timings = ScrollableForm(tabs, horizontal=False)
-        tabs.add(locations, text="Arbeidssted")
-        tabs.add(timings, text="Utkoblingstid")
-        position, clearing = locations.content, timings.content
-        for container in (position, clearing):
-            container.columnconfigure(1, weight=1)
+        head = ttk.Frame(w, padding=(14, 8))
+        head.pack(fill="x")
+        ttk.Label(head, text=node.get("name") or node["id"], font=("TkDefaultFont", 13, "bold")).pack(side="left")
+        ttk.Label(head, text=scope_name(view.result), foreground=MUTED).pack(side="right")
+        self.tabs = ttk.Notebook(w)
+        self.tabs.pack(fill="both", expand=True, padx=8)
+        locations = self.locations = ScrollableForm(self.tabs, horizontal=False)
+        timings = self.timings = ScrollableForm(self.tabs, horizontal=False)
+        self.tabs.add(locations, text="Konstruksjonsdata")
+        self.tabs.add(timings, text="Utkoblingstid")
+        position = locations.content
+        position.columnconfigure(0, weight=1)
+        self.dimensions = ttk.Frame(position, padding=(10, 6))
+        self.dimensions.grid(row=0, column=0, sticky="nw")
+        form = self.dimensions
+        ttk.Label(form, text="Beregningsmetode", foreground=MUTED).grid(row=0, column=0, sticky="w", pady=4)
+        ttk.Label(form, text="IEEE 1584:2018").grid(row=0, column=1, columnspan=2, sticky="w", padx=(8, 0))
         if node["kind"] in PROTECTORS:
-            self.choice(position, 0, "side", "Feilsted på vernet", {k: SIDES[k] for k in ("line", "load")}, "")
-        else:
-            ttk.Label(position, text="Feilsted").grid(row=0, column=0, sticky="w", padx=5, pady=4)
-            ttk.Label(position, text="Samleskinne").grid(row=0, column=1, sticky="w", padx=5)
-        self.choice(position, 1, "electrode", "Elektrodekonfigurasjon", ELECTRODES, "")
-        self.entry(position, 2, "gap_mm", "Elektrodeavstand (mm)")
-        self.entry(position, 3, "working_distance_mm", "Arbeidsavstand til overkropp (mm)")
-        for row, key, text in [(4, "height_mm", "Kapslingshøyde (mm)"), (5, "width_mm", "Kapslingsbredde (mm)"),
-                               (6, "depth_mm", "Kapslingsdybde (mm)"),
-                               (7, "extra_bolted_ka", "Ekstra trefaset feilstrøm (kA)")]:
-            self.entry(position, row, key, text)
-        guide = ttk.Label(position, text="Oppgi innvendige mål for det aktuelle feltet ved kapslede elektroder. "
-                          "Et ekstra strømpunkt kan prøves nær et verntrinn mellom minste og største feilstrøm.",
-                          foreground=MUTED)
-        guide.grid(row=8, column=0, columnspan=2, sticky="ew", padx=5, pady=8)
-        wrap_at_width(guide, position, allowance=18)
-        self.choice(clearing, 0, "time_mode", "Utkoblingsgrunnlag",
-                    {"curve": "Vernets dokumenterte kurve", "manual": "Dokumenterte totale brytetider"}, "curve")
-        self.entry(clearing, 1, "time_ref", "Dokumentreferanse", numeric=False)
-        for row, (prefix, label) in enumerate(CASES.items(), 2):
-            self.entry(clearing, row, prefix + "_s", label + " (s)")
+            sides = {k: SIDES[k] for k in ("line", "load")}
+            if not self.reader:
+                sides = {"": "Velg side …", **sides}
+            self.choice(form, 1, "side", "Feilsted på vernet", sides, width=18)
+        self.electrode_box = self.choice(form, 2, "electrode", "Elektroder", ELECTRODES, width=24)
+        self.entry(form, 3, "gap_mm", "Elektrodeavstand", unit="mm")
+        self.entry(form, 4, "working_distance_mm", "Arbeidsavstand", unit="mm")
+        self.enclosure = ttk.LabelFrame(position, text=" Kapsling · innvendige mål ", padding=(8, 6))
+        for row, key in enumerate(self.ENCLOSURE):
+            self.entry(self.enclosure, row, key, self.CAPTIONS[key].capitalize(), unit="mm")
+        self.example_note = ttk.Label(position, foreground=MUTED, wraplength=580, justify="left")
+        position.bind("<Configure>", self.layout_geometry, add="+")
+        for group in (self.dimensions, self.enclosure, self.example_note):
+            group.bind("<Configure>", locations._fit, add="+")
+        for key in self.EXAMPLE:
+            self.fields[key].trace_add("write", self.update_geometry)
+        self.update_geometry()
+
+        clearing = timings.content
+        clearing.columnconfigure(0, weight=1)
+        basis = ttk.Frame(clearing, padding=(10, 6))
+        basis.grid(row=0, column=0, sticky="ew")
+        self.choice(basis, 0, "time_mode", "Utkoblingsgrunnlag",
+                    {"curve": "Vernets dokumenterte kurve", "manual": "Dokumenterte totale brytetider"},
+                    default="" if self.reader else "curve")
+        self.extra_enabled = tk.BooleanVar(w, bool(self.cfg.get("extra_bolted_ka")))
+        self.extra_check = ttk.Checkbutton(basis, text="Prøv en ekstra trefaset feilstrøm",
+                                           variable=self.extra_enabled)
+        self.extra_check.grid(row=1, column=0, columnspan=3, sticky="w", pady=(8, 3))
+        if self.reader:
+            self.extra_check.state(["disabled"])
+        self.extra_input = ttk.Frame(basis)
+        self.extra_input.grid(row=2, column=0, columnspan=3, sticky="w")
+        self.entry(self.extra_input, 0, "extra_bolted_ka", "Ekstra Ik₃", unit="kA")
+
+        self.manual_frame = ttk.LabelFrame(clearing, text=" Dokumenterte totale brytetider ", padding=(8, 4))
+        self.manual_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=(1, 6))
+        for column in (1, 2):
+            self.manual_frame.columnconfigure(column, weight=1, uniform="times")
+        for col, lbl in enumerate(("Tilfelle", "Normal strøm (s)", "Redusert strøm (s)")):
+            ttk.Label(self.manual_frame, text=lbl, foreground=MUTED).grid(row=0, column=col, sticky="w", padx=3)
+        self.extra_times = []
+        for row, (prefix, label) in enumerate((("min", "Ik₃ min"), ("max", "Ik₃ maks"), ("extra", "Ekstra Ik₃")), 1):
+            title = ttk.Label(self.manual_frame, text=label)
+            title.grid(row=row, column=0, sticky="w", padx=3)
+            row_widgets = [title]
+            for col, variation in enumerate(("full", "reduced"), 1):
+                entry = self.input(self.manual_frame, f"{prefix}_{variation}_s", f"Brytetid, {label}", numeric=True)
+                entry.grid(row=row, column=col, sticky="ew", padx=3, pady=2)
+                row_widgets.append(entry)
+            if prefix == "extra":
+                self.extra_times = row_widgets
+        ttk.Label(self.manual_frame, text="Dokumentreferanse").grid(row=4, column=0, sticky="w", padx=3, pady=4)
+        ref = self.input(self.manual_frame, "time_ref", "Dokumentreferanse", numeric=False)
+        ref.grid(row=4, column=1, columnspan=2, sticky="ew", padx=3)
         self.confirm = tk.BooleanVar(w)
-        self.confirm_button = ttk.Checkbutton(clearing, variable=self.confirm, text="Bekreft tidene for dette driftsbildet")
-        self.confirm_button.grid(row=8, column=0, columnspan=2, sticky="w", padx=5, pady=6)
-        helptext = ttk.Label(clearing, text="Oppgi øvre total brytetid ved hver beregnet lysbuestrøm. "
-                             "Lagre geometrien først for å lese strømverdiene i arbeidsstedets resultattabell.",
-                             foreground=MUTED)
-        helptext.grid(row=9, column=0, columnspan=2, sticky="ew", padx=5, pady=4)
-        wrap_at_width(helptext, clearing, allowance=18)
+        self.confirm_button = ttk.Checkbutton(self.manual_frame, variable=self.confirm,
+                                             text="Bekreft tidene for dette driftsbildet")
+        self.confirm_button.grid(row=5, column=0, columnspan=3, sticky="w", padx=3, pady=4)
+        if self.reader:
+            self.confirm_button.state(["disabled"])
         self.fields["time_mode"].trace_add("write", self.update_manual)
+        self.fields["extra_bolted_ka"].trace_add("write", self.update_manual)
+        self.extra_enabled.trace_add("write", self.update_manual)
+        for group in (basis, self.manual_frame):
+            group.bind("<Configure>", timings._fit, add="+")
+            group.bind("<Unmap>", timings._fit, add="+")
         self.update_manual()
-        for form in (locations, timings):
-            form.bind_fields()
+        for section in (locations, timings):
+            section.bind_fields()
         w.bind("<Escape>", lambda _event: w.destroy())
         w.grab_set()
 
-    def entry(self, parent, row, key, label, *, numeric=True):
-        ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", padx=5, pady=3)
-        val = self.cfg.get(key)
-        text = str(val) if val is not None else ""
+    def input(self, parent, key, label, *, numeric):
+        value = self.values.get(key)
+        text = "" if value is None else str(value)
         if numeric:
+            if isinstance(value, float) and value.is_integer():
+                text = str(int(value))
             text = text.replace(".", ",")
             self.numbers[key] = label
-        var = self.fields[key] = tk.StringVar(self.window, text)
-        entry = ttk.Entry(parent, name=key, textvariable=var)
-        entry.grid(row=row, column=1, sticky="ew", padx=5, pady=3)
-        if self.view.app.is_reader():
+        self.initial_text[key] = text
+        self.fields[key] = tk.StringVar(self.window, text)
+        entry = ttk.Entry(parent, name=key, textvariable=self.fields[key], width=8 if numeric else 21)
+        if self.reader:
             entry.state(["readonly"])
-        if key in ("time_ref",) or key.endswith("_s"):
-            self.manual_fields.append(entry)
+        return entry
 
-    def choice(self, parent, row, key, label, mapping, default):
-        ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", padx=5, pady=3)
-        var = self.fields[key] = tk.StringVar(self.window, mapping.get(self.cfg.get(key, default), ""))
+    def entry(self, parent, row, key, label, *, unit):
+        ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", pady=4)
+        field = ttk.Frame(parent)
+        field.grid(row=row, column=1, columnspan=2, sticky="w", padx=(8, 0), pady=3)
+        self.input(field, key, label, numeric=True).pack(side="left")
+        ttk.Label(field, text=unit, foreground=MUTED).pack(side="left", padx=(4, 0))
+
+    def choice(self, parent, row, key, label, mapping, default="", width=27):
+        ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", pady=4)
+        display = mapping.get(self.values.get(key, default), "")
+        self.initial_text[key] = display
+        var = self.fields[key] = tk.StringVar(self.window, display)
         self.enums[key] = mapping
-        box = ttk.Combobox(parent, textvariable=var, values=list(mapping.values()), width=24, state="readonly")
-        box.grid(row=row, column=1, sticky="ew", padx=5, pady=3)
-        if self.view.app.is_reader():
+        box = ttk.Combobox(parent, textvariable=var, values=list(mapping.values()), width=width, state="readonly")
+        box.grid(row=row, column=1, columnspan=2, sticky="w", padx=(8, 0), pady=3)
+        if self.reader:
             box.state(["disabled"])
+        return box
+
+    def is_enclosed(self):
+        return self.fields["electrode"].get() in (ELECTRODES["VCB"], ELECTRODES["VCBB"], ELECTRODES["HCB"])
+
+    def layout_geometry(self, _event=None):
+        parent = self.dimensions.master
+        width = parent.winfo_width()
+        if width > 1:
+            self.electrode_box.configure(width=20 if width < 415 else 24)
+        stack = width > 1 and width < self.dimensions.winfo_reqwidth() + self.enclosure.winfo_reqwidth() + 24
+        if self.is_enclosed():
+            self.enclosure.grid(row=1 if stack else 0, column=0 if stack else 1, sticky="nw",
+                                padx=(10, 10), pady=(5, 4))
+        else:
+            self.enclosure.grid_remove()
+        if self.example_note.cget("text"):
+            self.example_note.configure(wraplength=max(260, width - 24))
+            self.example_note.grid(row=2, column=0, columnspan=2, sticky="ew", padx=10, pady=4)
+        else:
+            self.example_note.grid_remove()
+
+    def update_geometry(self, *_):
+        relevant = set(self.EXAMPLE)
+        if not self.is_enclosed():
+            relevant.difference_update(self.ENCLOSURE)
+        offered = [k for k in self.EXAMPLE if k in relevant and k in self.proposed
+                   and self.fields[k].get() == self.initial_text[k]]
+        if offered and len(offered) == len(relevant):
+            text = "Tilpass eksempelverdiene til tavlefeltet og velg Lagre."
+        elif offered:
+            text = "Eksempelverdier for " + ", ".join(self.CAPTIONS[k] for k in offered) + ". Lagre for å bruke dem."
+        elif self.reader and not any(self.cfg.get(k) for k in self.EXAMPLE):
+            text = "Ingen konstruksjonsdata registrert."
+        else:
+            text = ""
+        self.example_note.configure(text=text)
+        self.layout_geometry()
 
     def update_manual(self, *_):
-        active = self.fields["time_mode"].get() == self.enums["time_mode"]["manual"]
-        for item in self.manual_fields:
-            item.state(["!disabled"] if active else ["disabled"])
-        self.confirm_button.state(["!disabled"] if active and not self.view.app.is_reader() else ["disabled"])
-        if not active:
+        manual = self.fields["time_mode"].get() == self.enums["time_mode"]["manual"]
+        if manual:
+            self.manual_frame.grid()
+        else:
+            self.manual_frame.grid_remove()
             self.confirm.set(False)
+        if self.extra_enabled.get():
+            self.extra_input.grid()
+        else:
+            self.extra_input.grid_remove()
+        show_extra_time = manual and self.extra_enabled.get() and self.fields["extra_bolted_ka"].get().strip()
+        for widget in self.extra_times:
+            if show_extra_time:
+                widget.grid()
+            else:
+                widget.grid_remove()
 
     def remove_site(self):
         app = self.view.app
@@ -684,13 +791,24 @@ class SiteDialog:
             self.window.destroy()
             return
         flat = dict(self.cfg)
+        manual = self.fields["time_mode"].get() == self.enums["time_mode"]["manual"]
+        extra = self.extra_enabled.get() and self.fields["extra_bolted_ka"].get().strip()
         try:
             for key, var in self.fields.items():
+                if key in self.ENCLOSURE and not self.is_enclosed():
+                    continue  # Retain previously saved dimensions when studying an open-air arc.
+                if key in ("extra_bolted_ka", "extra_full_s", "extra_reduced_s") and not extra:
+                    flat.pop(key, None)
+                    continue
+                if not manual and (key == "time_ref" or key.endswith("_s")):
+                    continue
                 raw = var.get()
                 if key in self.enums:
                     value = next((k for k, label in self.enums[key].items() if label == raw), "")
                 elif key in self.numbers:
                     value = positive(raw, self.numbers[key])
+                    if key in self.cfg and raw == self.initial_text[key]:
+                        value = self.cfg[key]  # Preserve the originally confirmed representation.
                 else:
                     value = raw.strip()
                 if value in (None, ""):
