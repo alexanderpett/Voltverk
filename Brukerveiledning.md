@@ -52,6 +52,19 @@ Velg Fil → Åpne tegneeksempel. Hovedtavle T1 har 250 A kapasitet og 160 A eks
 
 Før eksisterende last én gang. Dersom 160 A omfatter 12 A på en tegnet avgang, kan du registrere 12 A på avgangen og 148 A på tavlen. Motorens mekaniske akslingseffekt må omregnes til elektrisk inngangseffekt før den legges inn som last.
 
+## Lysbuestudie og grense for hendelsesenergi
+
+Velg **Kontroll → Lysbuestudie…**, aktiver modulen for prosjektet og angi eventuell maksimal hendelsesenergi i cal/cm². Med en grense på 8 vises en verdi på nøyaktig 8 som innenfor. Et tomt grensefelt lar deg lese energien uten å sammenligne med et prosjektkrav. Modulen kan slås av under **Prosjektvalg…**. Lagre prosjektet for å ta med valget og studiene videre.
+
+1. Velg et tavlefelt i enlinjeskjemaet, eller velg en bryter for å undersøke klemmene på inn- eller utgående side. Åpne **Studiegrunnlag…** og oppgi elektrodekonfigurasjon, elektrodeavstand, arbeidsavstand og målene på det aktuelle rommet i en kapslet tavle.
+2. Kontroller lokal trefaset feilstrøm og hvilket vern som bryter en feil på denne siden. Modulen beregner både nominell og redusert lysbuestrøm. Bruk vernets dokumenterte totale brytetid ved den aktuelle strømmen, eller legg inn dokumenterte tider for hvert tilfelle med referanse. Ved lysbuedeteksjon skal tiden inkludere deteksjon, styring og bryterens åpning og slukking. Ved manuelle tider må gyldigheten bekreftes for det aktuelle driftsbildet.
+3. Les energien og NFEAs PPE-nivå ved tavlen. I **Valgt arbeidssted** vises arbeidsavstand, lysbuegrense ved 1,2 cal/cm², dimensjonerende tilfelle og tidsgrunnlag. En ufullstendig beregning kan allerede vise en overskridelse hvis et av de beregnede tilfellene er over prosjektgrensen.
+4. Åpne **Alle driftsbilder → Kontroller alle driftsbilder** for å sammenligne grunnstilling og lagrede scenarier. Kontrollen gjelder arbeidsstedene og strømtilfellene som inngår i prosjektet. Et innkommerfelt før et vern kan ha høyere energi enn samleskinnen etter vernet.
+
+Med automatisk tidsgrunnlag undersøkes også overgangene mellom dokumenterte verntrinn og mulige energitopper ved konstant brytetid. Bruker du manuelle tider, kan du legge inn en mellomliggende feilstrøm med egne dokumenterte tider. Et punkt over grensen vises selv om tidene ved andre strømmer fortsatt mangler.
+
+Åpne **Fil → Åpne beregningseksempel… → Lysbuestudie-8-cal.voltverk** for å prøve dette. De to 400 V-feltene har samme feilstrømmer og arbeidsavstand på 457,2 mm. I normaldrift gir de ulike brytetidene henholdsvis 6,17 og 9,88 cal/cm². Velg driftsbildet «Felt B frakoblet» og sammenlign resultatet for dette driftsbildet med kontrollen av alle driftsbilder. [Skjermbilde](docs/lysbuevisning.png) · [Faggrunnlag med Febdok, NFEA, ETAP og IEEE](docs/lysbuegrunnlag.md)
+
 ## Flere fordelinger og driftsbilder
 
 Legg uavhengige forsyninger og fordelinger på samme ark. Fil → Sett inn nett fra fil legger en annen Voltverk-tegning inn i prosjektet. Prosjekttreet viser kurser, objekter og forbindelser. Velg i treet eller direkte i tegningen. Dra en ramme for flervalg. Ctrl+C, Ctrl+V og Ctrl+D kopierer, limer inn og dupliserer utvalget. Når du kopierer en forbindelse alene, følger endepunktene med. Dra et markert symbol for å flytte gruppen. Ctrl+Z angrer.
@@ -119,7 +132,7 @@ Klienten kan lese modellen, liste navngitte revisjoner med bruker og tidspunkt, 
 
 ## Faggrunnlag og dekning
 
-Hjelp → Faggrunnlag inneholder kildehenvisninger, sammenligning med FEBDOKs brukerhåndbok. For offshoreprosjekter må regelgrunnlaget passe til innretning, driftsmodus og beskyttelsesformål. Modellen dekker utvalgte stasjonære beregninger og kontroller med dokumenterte inndata. Full normverifikasjon, dynamisk UPS-/generatoranalyse, detaljerte vernparstudier, lysbueenergi og full Ex-vurdering krever ytterligere metoder og dokumentasjon.
+Hjelp → Faggrunnlag inneholder kildehenvisninger, sammenligning med FEBDOKs brukerhåndbok. For offshoreprosjekter må regelgrunnlaget passe til innretning, driftsmodus og beskyttelsesformål. Modellen dekker utvalgte stasjonære beregninger og kontroller med dokumenterte inndata. Full normverifikasjon, dynamisk UPS-/generatoranalyse, detaljerte vernparstudier og full Ex-vurdering krever ytterligere metoder og dokumentasjon.
 
 ## Velg vern i en kurs
 

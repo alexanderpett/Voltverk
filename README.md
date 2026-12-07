@@ -41,6 +41,10 @@ Velg **Fil → Åpne beregningseksempel… → Selektivitet.voltverk**. Marker Q
 - **Lokalt først, også for AI.** En lokal MCP-klient kan lese en valgt prosjektfil, søke i kataloger, beregne og skrive et eget endringsforslag. Ingen tjeneste trenger å lytte på nettverket. Brukeren vurderer forslaget i tegningen.
 - **Samme prosjekt på tvers av fag og tid.** Registrer revisjon når et grunnlag skal fryses, og sammenlign etter videre redigering. Bruk en felles prosjektkatalog når andre skal følge de lagrede endringene.
 
+## Lysbuestudie
+
+Åpne **Fil → Åpne beregningseksempel… → Lysbuestudie-8-cal.voltverk** og velg **Kontroll → Lysbuestudie…**. På enlinjeskjemaet vises hendelsesenergi i cal/cm², PPE-nivå etter NFEA og resultat mot prosjektets energigrense. I øvingen ligger felt A under 8 cal/cm². Felt B har lengre brytetid og overskrider grensen. Velg et felt for å se feilstrømmer, lysbuestrøm, utkoblingstid og lysbuegrense. [Skjermbilde](docs/lysbuevisning.png) · [Beregningsgrunnlag og kilder](docs/lysbuegrunnlag.md)
+
 ## Tester og bygg
 
 [Kampanje og funnlogg](qa/funn.md) viser kontroller som avdekket feil i beregning, tegning og rapportering. Hver kjøring på Windows og Linux publiserer et komplett testinventar, kontrollmatrise og resultater for 600 IT-kursvarianter, 387 nett- og vernvarianter og 330 likestrømsvarianter. [Arbeidskø og kommandoer](qa/kampanje.md)

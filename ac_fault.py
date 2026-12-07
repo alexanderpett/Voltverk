@@ -108,6 +108,8 @@ def _current(path, voltage, supply, greatest):
 class ACChecks(Checks):
     """Reuse graph collection and result controls from the core engine."""
 
+    arc_flash_boards = False
+
     def component(self, members):
         nodes = [self.nodes[i] for i in members]
         if not any(n["data"].get("system") == "AC3" for n in nodes):
@@ -158,6 +160,16 @@ class ACChecks(Checks):
         while queue:
             here, high_current_path, low_current_path = queue.popleft()
             node = self.nodes[here]
+            if self.arc_flash_boards and node["kind"] == "board":
+                highest, high_reason = _current(high_current_path, voltage, supply, True)
+                lowest, low_reason = _current(low_current_path, voltage, supply, False)
+                both = highest is not None and lowest is not None
+                self.put(node, KEY, "Trefaset metallisk feilstrøm ved lysbuested",
+                         "calculated" if both else "pending",
+                         high_reason if both or highest is None else low_reason,
+                         actual=highest, source_node_id=root["id"], source_reference=ref(supply, "ac_fault_ref"),
+                         fault_bounds_a={"min": lowest * 1000 if lowest is not None else None,
+                                         "max": highest * 1000 if highest is not None else None})
             if node["kind"] == "breaker":
                 current, detail = _current(high_current_path, voltage, supply, True)
                 minimum, _ = _current(low_current_path, voltage, supply, False)
@@ -231,7 +243,10 @@ class ACChecks(Checks):
 
 def analyze_ac(project):
     """Return optional 3-phase results independently of cable load or DC data."""
-    return ACChecks(project).run()
+    checks = ACChecks(project)
+    options = (project.get("settings") or {}).get("arc_flash")
+    checks.arc_flash_boards = isinstance(options, dict) and options.get("enabled") is True
+    return checks.run()
 
 
 class LoopChecks(Checks):

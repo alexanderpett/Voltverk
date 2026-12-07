@@ -7,11 +7,12 @@ ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_ICONS = ("assets/voltverk-16.png", "assets/voltverk-32.png", "assets/voltverk.ico", "assets/voltverk.svg")
 GUIDE_FILES = (
     "docs/verndekning.md", "docs/kurveavlesning.md", "docs/kravdekning.md",
+    "docs/lysbuegrunnlag.md", "docs/lysbuevisning.png",
     "docs/febdok-referanse.md", "qa/README.md", "qa/coverage.toml", "qa/run.py",
     ".codex/agents/voltverk_drawing.toml", ".codex/agents/voltverk_stress.toml",
     ".codex/agents/voltverk_standards.toml", ".codex/agents/voltverk_mapper.toml",
     ".codex/agents/voltverk_repair.toml", ".codex/agents/voltverk_verify.toml",
-    "qa/inventory.py", "qa/stress_sweep.py", "qa/fault_sweep.py", "qa/dc_sweep.py", "qa/kampanje.md",
+    "qa/arc_flash_reference.py", "qa/inventory.py", "qa/stress_sweep.py", "qa/fault_sweep.py", "qa/dc_sweep.py", "qa/kampanje.md",
     "qa/testomraader.toml", "qa/funn.md",
     "docs/vernkoordinering.png", "docs/vernvalg.png", "docs/automatsikring-C16.png", "docs/kabelvern-C16-avvik.png", "docs/nsx630n.png",
 )
@@ -19,9 +20,11 @@ PUBLIC_PROJECTS = (
     "examples/AB-fordeling.voltverk", "examples/Selektivitet.voltverk",
     "examples/Automatsikring-C16.voltverk", "examples/NSX630N.voltverk",
     "examples/Offshore-og-boligkvarter.voltverk",
-    "examples/Febdok-referanse-230V-IT.voltverk",
+    "examples/Febdok-referanse-230V-IT.voltverk", "examples/Lysbuestudie-8-cal.voltverk",
 )
 PUBLIC_TESTS = (
+    "tests/test_arc_flash_transitions.py", "tests/test_arc_flash_calc.py", "tests/test_arc_flash.py",
+    "tests/test_arc_flash_ui.py", "tests/test_arc_flash_example.py",
     "tests/test_engine.py",
     "tests/test_abb_s202.py",
     "tests/test_schneider_ic60_2p.py",

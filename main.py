@@ -174,6 +174,7 @@ class App(HistoryMixin, EditorMixin):
         self.show_properties = tk.BooleanVar(root, value=saved.get("egenskapspanel") is True)
         self.help_bubbles = tk.BooleanVar(root, value=saved.get("felthjelp") is not False)
         root.option_add("*fieldHelp", "true" if self.help_bubbles.get() else "false")
+        self.arc_window = None
         self._menus()
         self._header()
         self._workspace()
@@ -259,6 +260,7 @@ class App(HistoryMixin, EditorMixin):
                 ("Driftsscenario…", self.scenarios),
                 ("Foranliggende nett…", self.upstream),
                 ("Strøm–tid og selektivitet…", self.current_chart),
+                ("Lysbuestudie…", self.open_arc_study),
                 ("Vurder tiltak…", self.fix),
                 ("Velg kabel fra tabell…", self.cable_table),
                 ("Eksporter rapport…", self.report),
@@ -271,7 +273,7 @@ class App(HistoryMixin, EditorMixin):
                 ("Brukerveiledning", self.guide),
                 ("Faggrunnlag", lambda: webbrowser.open((BASE / "Faggrunnlag.html").as_uri())),
                 ("Importmerknader", self.import_notes),
-                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.6.0-rc.8 · PC-utgave\nProsjektformat 2", parent=self.root)),
+                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.6.0-rc.9 · PC-utgave\nProsjektformat 2", parent=self.root)),
             ],
         )
         menu(
@@ -438,6 +440,7 @@ class App(HistoryMixin, EditorMixin):
         )
         self.open_button = ttk.Button(tab, text="Åpne kurs…", command=self.open_circuit)
         self.open_button.pack(side="left", padx=8)
+        self.arc_button = ttk.Button(tab, text="Lysbuestudie…", command=self.open_arc_study)
         zoom = tk.Frame(tab, bg="#e7edf0")
         zoom.pack(side="right", padx=5)
         self.zoom_text = tk.Label(zoom, text="100 %", bg="#e7edf0", fg=MUTED, font=(FONT, 9))
@@ -611,6 +614,10 @@ class App(HistoryMixin, EditorMixin):
         collection = self.project["nodes" if selected[0] == "node" else "edges"]
         return next((obj for obj in collection if obj["id"] == selected[1]), None)
 
+    def open_arc_study(self):
+        from arc_flash_ui import open_study
+        return open_study(self)
+
     def update_all(self):
         self.refresh_editor()
         self.results = self.calculate() if self.checking else []
@@ -619,6 +626,8 @@ class App(HistoryMixin, EditorMixin):
         self.refresh_inspector()
         self.set_tool_style()
         self.update_title()
+        from arc_flash_ui import refresh_module
+        refresh_module(self)
 
     def update_title(self):
         dirty = self.project != self.clean

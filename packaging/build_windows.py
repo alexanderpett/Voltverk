@@ -38,7 +38,8 @@ BASE_RELEASE_HASHES = {
 # Only distributable code belongs in the Windows package. This excludes local
 # engineering fixtures, debug tools, customer data and temporary helper scripts.
 MODULES = frozenset("""
-ac_fault cable_catalog cable_screening cable_table circuit_editor circuit_fields coupled_sources
+ac_fault arc_flash arc_flash_calc arc_flash_coefficients arc_flash_transitions arc_flash_ui
+cable_catalog cable_screening cable_table circuit_editor circuit_fields coupled_sources
 coordination_cable coordination_export coordination_plot coordination_tables coordination_ui
 dc_endpoint endpoint_cable endpoint_protection endpoint_report fault_trip_evidence
 diagram_symbols drawing editor_actions engine engineering equipment_library equipment_types field_guidance
@@ -75,7 +76,7 @@ except Exception:
     ctypes.windll.user32.MessageBoxW(None, traceback.format_exc(), 'Voltverk', 16)
     raise SystemExit(1)
 """
-INSTRUCTIONS = """Voltverk 2.6.0-rc.8 for Windows x64
+INSTRUCTIONS = """Voltverk 2.6.0-rc.9 for Windows x64
 
 Velg «Pakk ut alle» på ZIP-filen, åpne mappen Voltverk og dobbeltklikk
 Voltverk.exe. Hele mappen kan flyttes samlet. Programmet kjører lokalt.
