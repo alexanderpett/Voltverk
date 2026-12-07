@@ -49,6 +49,14 @@ url = "https://www.havtil.no/regelverk/alle-forskrifter/innretningsforskriften/V
 title = "Havtil – Innretningsforskriften § 10a og veiledning"
 url = "https://www.havtil.no/regelverk/alle-forskrifter/innretningsforskriften/III/10a/?expandGuideline=true&hideParagraph=false"
 
+[sources.ieee1584-2018]
+title = "IEEE 1584-2018 – Guide for Performing Arc-Flash Hazard Calculations"
+url = "https://standards.ieee.org/ieee/1584/5802/"
+
+[sources.nfea-lysbue]
+title = "NFEA – Lysbuerisiko, krav til og bruk av bekledning, revisjon 2 (2021)"
+url = "https://nfea.no/lysbuerisiko-krav-til-og-bruk-av-bekledning/"
+
 [[cases]]
 id = "DRAW-CIRCUIT-EDIT"
 role = "drawing"
@@ -1068,4 +1076,80 @@ tests = [
     "test_thermal_withstand.ThermalWithstand.test_omitted_lpe_loop_cannot_bind_phase_or_pe_energy",
     "test_thermal_withstand.ThermalWithstand.test_source_reference_and_path_changes_invalidate_equal_current_ranges",
     "test_thermal_withstand.ThermalWithstand.test_transformer_pe_requires_its_own_secondary_earthing_and_fault_study",
+]
+
+[[cases]]
+id = "NORM-LYSBUE-IEEE1584"
+role = "standards"
+state = "automated"
+check = "Sammenlign lysbuestrøm, hendelsesenergi og lysbuegrense med referanseberegninger for begge strømtilfeller og prøv modellgrensene."
+boundary = "Trefaset vekselstrøm innenfor IEEE 1584-2018, dokumenterte geometrier og angitte totale brytetider."
+sources = ["ieee1584-2018"]
+tests = [
+    "test_arc_flash_calc.ArcFlashCalculatorTests.test_annex_d1_medium_voltage",
+    "test_arc_flash_calc.ArcFlashCalculatorTests.test_annex_d2_reduced_arcing_current_has_longer_clearing_time",
+    "test_arc_flash_calc.ArcFlashCalculatorTests.test_electrodes_and_voltage_interpolation_against_calculator_fixtures",
+    "test_arc_flash_calc.ArcFlashCalculatorTests.test_limits_and_nonfinite_inputs",
+    "test_arc_flash_calc.ArcFlashCalculatorTests.test_time_is_total_seconds_and_not_capped",
+]
+
+[[cases]]
+id = "STRESS-LYSBUE-VERNTRINN"
+role = "stress"
+state = "automated"
+check = "Prøv mellomstrømmer og utkoblingstid ved skifte av dokumenterte verntrinn i et feilstrømsintervall."
+boundary = "Støttede vernkarakteristikker i radiell mating. Udokumenterte overgangsområder kan kreve separat vernstudie."
+sources = ["ieee1584-2018", "nfea-lysbue"]
+tests = [
+    "test_arc_flash_transitions.ArcFlashTransitionTests.test_slower_plateau_and_transition_gap_between_two_acceptable_endpoints",
+    "test_arc_flash_transitions.ArcFlashTransitionTests.test_no_extra_probes_inside_a_single_monotone_definite_time_region",
+    "test_arc_flash_transitions.ArcFlashTransitionTests.test_product_time_ceiling_and_missing_settings",
+    "test_arc_flash_transitions.ArcFlashTransitionTests.test_documented_endpoints_alone_do_not_cover_an_open_gap",
+    "test_arc_flash_transitions.ArcFlashTransitionTests.test_uncertain_nonmonotone_arcing_current_prevents_unchecked_inversion",
+    "test_arc_flash_transitions.ArcFlashTransitionTests.test_energy_peak_on_constant_duration_can_exceed_project_target",
+]
+
+[[cases]]
+id = "NORM-LYSBUE-PROSJEKT"
+role = "standards"
+state = "automated"
+check = "Sjekk prosjektgrense og PPE ved grenseverdi, manglende tid, endret matevei, bryterside og alternative driftsbilder."
+boundary = "Gjelder valgte arbeidssteder og dokumenterte strømtilfeller. Installasjon, arbeidsoppgave og komplett bekledning krever faglig vurdering."
+sources = ["ieee1584-2018", "nfea-lysbue"]
+tests = [
+    "test_arc_flash.ArcFlashStudyTests.test_optional_module_leaves_project_and_regular_checks_unchanged",
+    "test_arc_flash.ArcFlashStudyTests.test_ppe_inclusive_and_limit_uses_unrounded_governing_energy",
+    "test_arc_flash.ArcFlashStudyTests.test_partial_manual_points_only_prove_identified_exceedances",
+    "test_arc_flash.ArcFlashStudyTests.test_additional_current_and_its_own_times_can_govern",
+    "test_arc_flash.ArcFlashStudyTests.test_nonmonotone_energy_with_equal_documented_manual_times",
+    "test_arc_flash.ArcFlashStudyTests.test_manual_binding_retains_other_scenarios_and_expires_on_electrical_changes",
+    "test_arc_flash.ArcFlashStudyTests.test_incoming_and_load_side_select_different_breakers",
+    "test_arc_flash.ArcFlashStudyTests.test_conflicting_voltage_cores_mesh_and_suppressed_fault_are_unavailable",
+    "test_arc_flash.ArcFlashStudyTests.test_open_sibling_motor_and_dynamic_supply_boundaries",
+    "test_arc_flash.ArcFlashStudyTests.test_curve_lookup_does_not_substitute_trip_threshold_or_unconfirmed_time",
+    "test_arc_flash_example.ArcFlashExampleTests.test_installed_breakers_give_different_energy_on_identical_busbars",
+    "test_arc_flash_example.ArcFlashExampleTests.test_open_branch_and_changed_project_limit_use_the_current_study_scope",
+]
+
+[[cases]]
+id = "DRAW-LYSBUE-ENLINJE"
+role = "drawing"
+state = "automated"
+check = "Aktiver og deaktiver visningen i det lagrede prosjektet, velg arbeidssted i tegningen og kontroller scenario, verdier, merking, angre og lesetilgang."
+boundary = "Syntetiske prosjektfiler og en reell Tk-økt. Farger følges av tekst med nivå og status."
+tests = [
+    "test_arc_flash_ui.ArcFlashDesktop.test_optional_module_and_limit_survive_native_save_and_undo",
+    "test_arc_flash_ui.ArcFlashDesktop.test_diagram_points_cases_and_all_scenarios_follow_active_model",
+    "test_arc_flash_ui.ArcFlashDesktop.test_limit_changes_refresh_diagram_and_visible_scenarios_without_changing_ppe",
+    "test_arc_flash_ui.ArcFlashDesktop.test_limit_modal_restores_the_site_draft_and_keyboard_focus",
+    "test_arc_flash_ui.ArcFlashDesktop.test_explicit_blank_limit_survives_disabling_and_reopening",
+    "test_arc_open_air_ui.OpenAirSiteDialog.test_popup_mouse_and_keyboard_remove_controls_after_redraw_and_restore_draft",
+    "test_arc_open_air_ui.OpenAirSiteDialog.test_saved_open_air_site_ignores_inactive_dimensions_after_reopening_project",
+    "test_arc_flash_ui.ArcFlashDesktop.test_edit_geometry_and_distinguish_line_and_load_side_at_an_incomer",
+    "test_arc_flash_ui.ArcFlashDesktop.test_geometry_suggestions_take_effect_only_when_saved",
+    "test_arc_flash_ui.ArcFlashDesktop.test_legacy_partial_geometry_preserves_registered_values_and_overrides",
+    "test_arc_flash_ui.ArcFlashDesktop.test_geometry_panels_and_save_remain_visible_when_resized",
+    "test_arc_flash_ui.ArcFlashDesktop.test_open_air_and_optional_manual_current_follow_the_selected_study",
+    "test_arc_flash_ui.ArcFlashDesktop.test_reader_can_inspect_results_and_cannot_commit_geometry_or_settings",
+    "test_arc_flash_ui.ArcFlashDesktop.test_energy_on_either_side_of_limit_remains_distinguishable",
 ]

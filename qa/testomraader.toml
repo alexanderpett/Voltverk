@@ -26,3 +26,8 @@
 "Prosjektfiler, revisjoner og rapporter" = [
     "test_mcp_revisions", "test_project_sessions", "test_report_schedule", "test_spreadsheet",
 ]
+
+"Lysbueenergi, bekledning og prosjektgrense" = [
+    "test_arc_flash", "test_arc_flash_calc", "test_arc_flash_example", "test_arc_flash_transitions", "test_arc_flash_ui",
+    "test_arc_open_air_ui",
+]

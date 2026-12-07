@@ -1,0 +1,361 @@
+{
+  "version": 2,
+  "name": "Lysbuestudie · to tavlefelt · 8 cal/cm²",
+  "nodes": [
+    {
+      "kind": "source",
+      "id": "S1",
+      "name": "Forsyning 400 V",
+      "x": 450,
+      "y": 80,
+      "data": {
+        "tag": "S1",
+        "system": "AC3",
+        "voltage": 400.0,
+        "earthing": "TN-S",
+        "network_ground": "neutral",
+        "network_secondary": "Y",
+        "network_neutral": "N",
+        "source_type": "network",
+        "network_profile": "400 V TN-S · 3L + N + PE",
+        "frequency": 50,
+        "ac_fault_ref": "Syntetisk nettekvivalent for øving, 400 V / 50 Hz. Én radial innmating uten motortilskudd.",
+        "ac_fault_mode": "single_source",
+        "ac_source_un": 400.0,
+        "ac_cmax": 1.05,
+        "ac_r_min": 0.0031523324697753565,
+        "ac_x_min": 0.011707382286403738,
+        "ac_cmin": 0.95,
+        "ac_r_max": 0.007678758580222024,
+        "ac_x_max": 0.016592044055086342,
+        "source_studies": {
+          "3P": {
+            "reference": "Syntetisk nettekvivalent for øving, 400 V / 50 Hz. Én radial innmating uten motortilskudd.",
+            "voltage": 400.0,
+            "max": {
+              "mode": "ik",
+              "c": 1.05,
+              "ik": 20,
+              "pf": 0.26
+            },
+            "min": {
+              "mode": "ik",
+              "c": 0.95,
+              "ik": 12,
+              "pf": 0.42
+            }
+          }
+        }
+      }
+    },
+    {
+      "kind": "breaker",
+      "id": "Q1",
+      "name": "Vern for felt A",
+      "x": 200,
+      "y": 225,
+      "data": {
+        "tag": "Q1",
+        "manufacturer": "Schneider Electric",
+        "model": "ComPacT NS1000N · MicroLogic 5.0",
+        "order_code": "C100N350FM",
+        "device_class": "Effektbryter",
+        "equipment_ref": "https://www.se.com/ww/en/product/C100N350FM/",
+        "rating": 1000.0,
+        "poles": 3,
+        "operating_system": "AC",
+        "product_standard": "IEC 60947-2",
+        "frame_iu_a": 1000,
+        "trip_unit": "MicroLogic 5.0",
+        "trip_class": "Elektronisk · LSI",
+        "adjustable_ir": true,
+        "thermal_setting_range_a": [
+          400.0,
+          1000
+        ],
+        "short_pickup_ir_range": [
+          1.5,
+          10
+        ],
+        "short_delay_range_s": [
+          0,
+          0.4
+        ],
+        "protection_model": "micrologic_5_0_ns_standard",
+        "rating_plug": "C33542",
+        "breaking_designation": "N",
+        "icu_ratings": [
+          {
+            "min_v": 380,
+            "max_v": 415,
+            "ka": 50
+          },
+          {
+            "min_v": 440,
+            "max_v": 440,
+            "ka": 50
+          },
+          {
+            "min_v": 500,
+            "max_v": 525,
+            "ka": 40
+          },
+          {
+            "min_v": 660,
+            "max_v": 690,
+            "ka": 30
+          }
+        ],
+        "icu_frequencies_hz": [
+          50,
+          60
+        ],
+        "icu_ka": 50,
+        "icu_voltage": "380–415 V AC, 50/60 Hz",
+        "icu_standard": "IEC 60947-2",
+        "icu_ref": "https://www.se.com/ww/en/product/C100N350FM/",
+        "curve_ref": "Schneider Electric DOCA0217EN-00 s. 16–21. https://productinfo.se.com/compactnsmicrologic/doca0217-compact-ns-micrologic-trip-unit-basic/English/DOCA0217EN.pdf",
+        "curve_conditions": "Kald 50/60 Hz AC. Standard langtidsplugg C33542. Velg Ir, tr, Isd, I²t, tsd og Ii fra vernets front.",
+        "description": "Syntetiske innstillinger i øvingsanlegget. Ir = 1 000 A, Isd = 2 000 A, I²t av, Ii av.",
+        "equipment_profile_id": "Schneider Electric-C100N350FM",
+        "equipment_profile_fields": [
+          "manufacturer",
+          "model",
+          "order_code",
+          "device_class",
+          "equipment_ref",
+          "rating",
+          "poles",
+          "operating_system",
+          "product_standard",
+          "frame_iu_a",
+          "trip_unit",
+          "trip_class",
+          "adjustable_ir",
+          "thermal_setting_range_a",
+          "short_pickup_ir_range",
+          "short_delay_range_s",
+          "protection_model",
+          "rating_plug",
+          "breaking_designation",
+          "icu_ratings",
+          "icu_frequencies_hz",
+          "icu_ka",
+          "icu_voltage",
+          "icu_standard",
+          "icu_ref",
+          "curve_ref",
+          "curve_conditions",
+          "description"
+        ],
+        "ir_a": 1000,
+        "tr_s": 16,
+        "isd_a": 2000,
+        "short_delay_s": 0.2,
+        "short_i2t": "off",
+        "ii_a": "off"
+      }
+    },
+    {
+      "id": "T1",
+      "kind": "board",
+      "name": "Tavlefelt A",
+      "x": 200,
+      "y": 400,
+      "data": {
+        "tag": "T1",
+        "description": "Studiepunkt på samleskinne etter eget vern. Øvingsmål for arbeidsavstand, elektroder og kapsling.",
+        "arc_flash": {
+          "electrode": "VCB",
+          "gap_mm": 25,
+          "working_distance_mm": 457.2,
+          "height_mm": 600,
+          "width_mm": 600,
+          "depth_mm": 500,
+          "time_mode": "curve"
+        }
+      }
+    },
+    {
+      "kind": "breaker",
+      "id": "Q2",
+      "name": "Vern for felt B",
+      "x": 700,
+      "y": 225,
+      "data": {
+        "tag": "Q2",
+        "manufacturer": "Schneider Electric",
+        "model": "ComPacT NS1000N · MicroLogic 5.0",
+        "order_code": "C100N350FM",
+        "device_class": "Effektbryter",
+        "equipment_ref": "https://www.se.com/ww/en/product/C100N350FM/",
+        "rating": 1000.0,
+        "poles": 3,
+        "operating_system": "AC",
+        "product_standard": "IEC 60947-2",
+        "frame_iu_a": 1000,
+        "trip_unit": "MicroLogic 5.0",
+        "trip_class": "Elektronisk · LSI",
+        "adjustable_ir": true,
+        "thermal_setting_range_a": [
+          400.0,
+          1000
+        ],
+        "short_pickup_ir_range": [
+          1.5,
+          10
+        ],
+        "short_delay_range_s": [
+          0,
+          0.4
+        ],
+        "protection_model": "micrologic_5_0_ns_standard",
+        "rating_plug": "C33542",
+        "breaking_designation": "N",
+        "icu_ratings": [
+          {
+            "min_v": 380,
+            "max_v": 415,
+            "ka": 50
+          },
+          {
+            "min_v": 440,
+            "max_v": 440,
+            "ka": 50
+          },
+          {
+            "min_v": 500,
+            "max_v": 525,
+            "ka": 40
+          },
+          {
+            "min_v": 660,
+            "max_v": 690,
+            "ka": 30
+          }
+        ],
+        "icu_frequencies_hz": [
+          50,
+          60
+        ],
+        "icu_ka": 50,
+        "icu_voltage": "380–415 V AC, 50/60 Hz",
+        "icu_standard": "IEC 60947-2",
+        "icu_ref": "https://www.se.com/ww/en/product/C100N350FM/",
+        "curve_ref": "Schneider Electric DOCA0217EN-00 s. 16–21. https://productinfo.se.com/compactnsmicrologic/doca0217-compact-ns-micrologic-trip-unit-basic/English/DOCA0217EN.pdf",
+        "curve_conditions": "Kald 50/60 Hz AC. Standard langtidsplugg C33542. Velg Ir, tr, Isd, I²t, tsd og Ii fra vernets front.",
+        "description": "Syntetiske innstillinger i øvingsanlegget. Ir = 1 000 A, Isd = 2 000 A, I²t av, Ii av.",
+        "equipment_profile_id": "Schneider Electric-C100N350FM",
+        "equipment_profile_fields": [
+          "manufacturer",
+          "model",
+          "order_code",
+          "device_class",
+          "equipment_ref",
+          "rating",
+          "poles",
+          "operating_system",
+          "product_standard",
+          "frame_iu_a",
+          "trip_unit",
+          "trip_class",
+          "adjustable_ir",
+          "thermal_setting_range_a",
+          "short_pickup_ir_range",
+          "short_delay_range_s",
+          "protection_model",
+          "rating_plug",
+          "breaking_designation",
+          "icu_ratings",
+          "icu_frequencies_hz",
+          "icu_ka",
+          "icu_voltage",
+          "icu_standard",
+          "icu_ref",
+          "curve_ref",
+          "curve_conditions",
+          "description"
+        ],
+        "ir_a": 1000,
+        "tr_s": 16,
+        "isd_a": 2000,
+        "short_delay_s": 0.3,
+        "short_i2t": "off",
+        "ii_a": "off"
+      }
+    },
+    {
+      "id": "T2",
+      "kind": "board",
+      "name": "Tavlefelt B",
+      "x": 700,
+      "y": 400,
+      "data": {
+        "tag": "T2",
+        "description": "Studiepunkt på samleskinne etter eget vern. Øvingsmål for arbeidsavstand, elektroder og kapsling.",
+        "arc_flash": {
+          "electrode": "VCB",
+          "gap_mm": 25,
+          "working_distance_mm": 457.2,
+          "height_mm": 600,
+          "width_mm": 600,
+          "depth_mm": 500,
+          "time_mode": "curve"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "S1-Q1",
+      "source": "S1",
+      "target": "Q1",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "Q1-T1",
+      "source": "Q1",
+      "target": "T1",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "S1-Q2",
+      "source": "S1",
+      "target": "Q2",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "Q2-T2",
+      "source": "Q2",
+      "target": "T2",
+      "data": {
+        "kind": "wire"
+      }
+    }
+  ],
+  "settings": {
+    "scenario": "Normaldrift",
+    "scenarios": {
+      "Normaldrift": {},
+      "Felt B frakoblet": {
+        "Q2": "open"
+      }
+    },
+    "arc_flash": {
+      "enabled": true,
+      "limit_cal_cm2": 8
+    },
+    "import_notes": [
+      "Syntetisk øving med to like samleskinnefelt på lastsiden av hvert sitt vern. De to feltene har samme kilde, geometri og arbeidsavstand.",
+      "I normaldrift er begge felt spenningssatt. Vernene har samme karakteristikk og ulik korttidsforsinkelse. Sammenlign energien ved 457,2 mm med prosjektgrensen på 8 cal/cm².",
+      "Velg driftsbildet «Felt B frakoblet» for å se hvilke studiepunkt som er spenningssatt. En separat kontroll av alle driftsbilder inkluderer også normaldrift.",
+      "Ik3p,min og Ik3p,maks er henholdsvis 12 og 20 kA i begge feltene. Alle forbindelser er idealiserte skinner med neglisjert impedans. Studiepunktene gjelder etter vernene. Innkommende klemmer på tilførselssiden trenger egne studier ved arbeid der."
+    ]
+  }
+}

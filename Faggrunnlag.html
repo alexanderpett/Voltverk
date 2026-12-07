@@ -104,7 +104,7 @@
       <tr><th>Fase og PE</th><td>Tålekurvene viser t = (kS/I)² ved referert k og S for en enkelt leder, innen 0,1–5 s. Strøm på x-aksen må henføres til aktuell leder. Kortslutningsverifikasjon ved strømbegrensning krever i tillegg dokumentert gjennomsluppet energi. <a href="https://www.electrical-installation.org/enwiki/Verification_of_the_withstand_capabilities_of_cables_under_short-circuit_conditions">Schneider Electric, Electrical Installation Guide, figur G52–G53</a></td></tr>
       <tr><th>Dokumenterte vernpar</th><td>Seks Eaton FAZ-C/3, 6–32 A, er registrert med selektivitetsgrense mot NZMB1-A63 ved 400 V AC. Oppstrømsvernets termiske og magnetiske innstillinger må stå på maksimum. Ordrekode, merkestrøm, poltall, frekvens, innstillinger og lokal maksimal feilstrøm inngår i vurderingen. <a href="https://www.eaton.com/content/dam/eaton/products/electrical-circuit-protection/circuit-breakers/faz-xeffect-miniature-circuit-breaker/eaton-xeffect-faz-mcb-catalog-ca003028de-de-de.pdf#page=34">Eaton, xEffect FAZ, CA003028DE, trykt s. 33</a></td></tr>
       <tr><th>Motor og jordingsfunksjon<br/>Kap. 5.7, s. 46</th><td>For Ex e/eb sammenlignes dokumentert total brytetid med sertifisert tE ved samme IA/IN og aktivt motorvern. PE, IE, IS og FE har egne dokumentreferanser. For PE-lederen kan (kS)² sammenlignes med største gjennomslupne I²t. Full Ex- og jordingsverifikasjon krever flere kontroller av installasjonen.</td></tr>
-      <tr><th>Rapporter og kontroll</th><td>Tegning i SVG, beregningsrapport og CSV-resultater kan eksporteres. Den lokale prosjektfilen beholder en redigerbar modell. Full NEK 400- eller offshoreverifikasjon, samsvarserklæring, lysbueenergi, Ex-vurdering, støtstrøm og dynamisk nettanalyse gjenstår som egne vurderinger.</td></tr>
+      <tr><th>Rapporter og kontroll</th><td>Tegning i SVG, beregningsrapport og CSV-resultater kan eksporteres. Den lokale prosjektfilen beholder en redigerbar modell. Full NEK 400- eller offshoreverifikasjon, samsvarserklæring, Ex-vurdering, støtstrøm og dynamisk nettanalyse gjenstår som egne vurderinger.</td></tr>
       </tbody></table>
       <p>FEBDOK beskriver egne kriterier for blant annet kabellast, vernlast, redusert Ikmin og valg av bryteevne. UPS-veiledningens kapittel 5 forklarer hvordan vekselretterens feilmodus, lastimpedans og den statiske bryterens tåleevne påvirker kontrollen. <a href="https://www.nhoelektro.no/produkter-og-tjenester/febdok-nyheter/hovednyheter-artikler/febdok-egnedimkrit/">NHO Elektro om dimensjoneringskriterier</a> · <a href="https://files.febdok.no/febdok/veiledning/faglig/Febdok_UPS_2021-10.pdf">FEBDOKs fagveiledning om UPS</a>.</p>
       <h2>Fagtermer i kursdata og resultater</h2>
@@ -226,6 +226,19 @@
         motstand i installasjonen.
         <a href="https://www.electrical-installation.org/enwiki/Calculation_of_minimum_levels_of_short-circuit_current">Schneider Electric – minimum short-circuit current</a>.
       </p>
+      <h2>Hendelsesenergi ved lysbue</h2>
+      <p>Lysbuestudien beregner termisk eksponering på oppgitt arbeidsavstand etter
+        IEEE 1584-2018. Den bruker trefaset boltet feilstrøm, elektrodegeometri,
+        kapsling og tiden fra lysbuen oppstår til strømmen er brutt. Både minste
+        og største feilstrøm må vurderes. En lavere lysbuestrøm kan gi lengre
+        brytetid og større energi. Lysbuegrensen er avstanden der modellen gir
+        1,2 cal/cm².</p>
+      <p>NFEA-veiledningens energibånd brukes til å merke resultatet på tegningen.
+        Prosjektets maksimum sammenlignes med uavrundet energi. Ved 8 cal/cm²
+        tilhører verdien PPE 2 og ligger akkurat på en prosjektgrense satt til 8.
+        Arbeidsoppgave, barrierer og den dokumenterte ytelsen til bekledningen
+        må vurderes ved valg av arbeidsmetode og utstyr.
+        <a href="docs/lysbuegrunnlag.md">Kilder og beregningsforutsetninger</a>.</p>
       <footer>
         Gjennomgangen bygger på offentlige produktbeskrivelser, forskrift med
         veiledning og standardutgivernes beskrivelser av virkeområde.
