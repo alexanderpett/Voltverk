@@ -46,12 +46,18 @@ def number_text(value, digits=2):
     return value_text.replace(",", " ").replace(".", ",")
 
 
+def limit_text(limit):
+    return str(limit).removesuffix(".0").replace(".", ",")
+
+
 def energy_text(value, limit=None):
     if value is None:
         return "—"
-    for threshold in (1.2, 4, 8, 25, 40, limit):
-        if threshold is not None and value != threshold and round(value, 2) == threshold:
-            return ("> " if value > threshold else "< ") + number_text(threshold)
+    for threshold in (limit, 1.2, 4, 8, 25, 40):
+        if threshold is not None and round(value, 2) == round(threshold, 2):
+            if value == threshold:
+                return limit_text(threshold)
+            return ("> " if value > threshold else "< ") + limit_text(threshold)
     return number_text(value)
 
 
@@ -197,36 +203,52 @@ def refresh_module(app):
             app.arc_window.close()
 
 
-def configure_project(app, *, activate=False):
+def configure_project(app, *, activate=False, site_window=None):
     if not app.inspector.flush():
         return
     project = app.project
-    parent = app.arc_window.window if app.arc_window else app.root
+    parent = site_window or (app.arc_window.window if app.arc_window else app.root)
+    previous_focus = parent.focus_get()
     dialog = tk.Toplevel(parent)
-    dialog.title("Prosjektvalg for lysbuestudien")
+    dialog.title("Prosjektgrense for lysbuestudien")
     dialog.transient(parent)
     frame = ttk.Frame(dialog, padding=18)
     frame.pack(fill="both", expand=True)
-    active = tk.BooleanVar(dialog, enabled(project) or (activate and not app.is_reader()))
-    limit = tk.StringVar(dialog, value=str(options(project).get("limit_cal_cm2") or "").replace(".", ","))
-    check = ttk.Checkbutton(frame, text="Aktiver lysbuestudie for dette prosjektet", variable=active)
-    check.pack(anchor="w")
+    dialog.active_var = tk.BooleanVar(dialog, enabled(project) or (activate and not app.is_reader()))
+    saved = options(project)
+    # An existing project may deliberately have no limit. Suggest 8 only on initial setup.
+    initial_limit = saved.get("limit_cal_cm2", 8 if not saved and not app.is_reader() else "")
+    dialog.limit_var = tk.StringVar(dialog, value=limit_text(initial_limit) if initial_limit is not None else "")
+    if site_window is None:
+        check = ttk.Checkbutton(frame, text="Aktiver lysbuestudie for dette prosjektet", variable=dialog.active_var)
+        check.pack(anchor="w")
+        if app.is_reader():
+            check.state(["disabled"])
     ttk.Label(frame, text="Maksimal hendelsesenergi ved arbeidsavstand (cal/cm²)").pack(anchor="w", pady=(13, 2))
-    entry = ttk.Entry(frame, textvariable=limit, width=18)
+    entry = ttk.Entry(frame, textvariable=dialog.limit_var, width=18)
     entry.pack(anchor="w")
-    ttk.Label(frame, text="Angi f.eks. 8. Et tomt felt gir en studie uten prosjektgrense.",
+    ttk.Label(frame, text="Grensen gjelder alle arbeidssteder og driftsbilder.\nLa feltet stå tomt for en studie uten grense.",
               foreground=MUTED).pack(anchor="w", pady=(3, 12))
+
+    def close():
+        dialog.destroy()
+        if site_window is not None and site_window.winfo_exists():
+            site_window.grab_set()
+            target = site_window
+            if previous_focus is not None and previous_focus.winfo_exists() and previous_focus.winfo_toplevel() == site_window:
+                target = previous_focus
+            target.focus_force()
 
     def apply():
         try:
-            maximum = positive(limit.get(), "Prosjektgrensen")
+            maximum = positive(dialog.limit_var.get(), "Prosjektgrensen")
         except ValueError as error:
             messagebox.showerror("Prosjektgrense", str(error), parent=dialog)
             return
         if app.is_reader() or project is not app.project:
-            dialog.destroy()
+            close()
             return
-        cfg = dict(options(project), enabled=active.get())
+        cfg = dict(options(project), enabled=dialog.active_var.get())
         if maximum is None:
             cfg.pop("limit_cal_cm2", None)
         else:
@@ -235,21 +257,23 @@ def configure_project(app, *, activate=False):
             if app.record() is False:
                 return
             project["settings"]["arc_flash"] = cfg
-        dialog.destroy()
+        close()
         app.update_all()
         if activate and cfg["enabled"]:
             open_study(app)
 
     bar = ttk.Frame(frame)
     bar.pack(fill="x")
-    ttk.Button(bar, text="Lukk" if app.is_reader() else "Avbryt", command=dialog.destroy).pack(side="right")
+    ttk.Button(bar, text="Lukk" if app.is_reader() else "Avbryt", command=close).pack(side="right")
     if app.is_reader():
-        check.state(["disabled"])
         entry.state(["readonly"])
     else:
         ttk.Button(bar, text="Bruk", command=apply).pack(side="right", padx=4)
-    dialog.bind("<Escape>", lambda _event: dialog.destroy())
+    dialog.protocol("WM_DELETE_WINDOW", close)
+    dialog.bind("<Escape>", lambda _event: close())
     dialog.grab_set()
+    entry.focus_set()
+    entry.selection_range(0, "end")
     return dialog
 
 
@@ -300,7 +324,7 @@ class ArcWindow:
         bar.pack(fill="x")
         self.summary = ttk.Label(bar, font=("TkDefaultFont", 10, "bold"))
         self.summary.pack(side="left")
-        ttk.Button(bar, text="Prosjektvalg…", command=lambda: configure_project(app)).pack(side="right")
+        ttk.Button(bar, text="Prosjektgrense…", command=lambda: configure_project(app)).pack(side="right")
         self.scenario_button = ttk.Button(bar, text="Driftsscenario…", command=app.scenarios)
         self.scenario_button.pack(side="right", padx=4)
         body = tk.PanedWindow(window, orient="horizontal", sashwidth=5, bd=0, bg="#d4dfe3", opaqueresize=False)
@@ -370,6 +394,7 @@ class ArcWindow:
     def refresh(self):
         from arc_flash import study
 
+        viewing_results = self.book.select() == str(self.overview) and self.all_result is not None
         if self.project is not self.app.project:
             self.project = self.app.project
             self.uid = None
@@ -386,7 +411,7 @@ class ArcWindow:
         if result["status"] == "pass":
             state_text += " ved undersøkte strømmer"
         if limit is not None:
-            summary = f"Prosjektgrense {number_text(limit)} cal/cm²  ·  {state_text}"
+            summary = f"Prosjektgrense {limit_text(limit)} cal/cm²  ·  {state_text}"
         elif options(self.project).get("limit_cal_cm2") not in (None, ""):
             summary = "Ugyldig prosjektgrense · Uavklart"
         else:
@@ -400,17 +425,20 @@ class ArcWindow:
             self.site_table.insert("", "end", iid=uid, values=(site["name"], SIDES.get(site.get("side"), "—"),
                 site_energy(site, limit), site.get("ppe") or "—",
                 STATUS.get(site["status"], "Uavklart")))
-        self.select_point(self.uid)
-        self.all_result = None
-        self.all_table.delete(*self.all_table.get_children())
-        self.all_summary.configure(text="Kontrollen omfatter grunnstilling og lagrede driftsbilder.")
+        self.select_point(self.uid, open_details=False)
+        if viewing_results:
+            self.run_all()
+        else:
+            self.all_result = None
+            self.all_table.delete(*self.all_table.get_children())
+            self.all_summary.configure(text="Kontrollen omfatter grunnstilling og lagrede driftsbilder.")
 
     def choose_table_point(self, _event):
         ids = self.site_table.selection()
         if ids and ids[0] != self.uid:
             self.select_point(ids[0], reveal=True)
 
-    def select_point(self, uid, *, reveal=False):
+    def select_point(self, uid, *, reveal=False, open_details=True):
         self.uid = uid
         self.drawing.set_selected([("node", uid)] if uid else [])
         if uid in self.sites:
@@ -420,6 +448,8 @@ class ArcWindow:
             self.site_table.selection_remove(*self.site_table.selection())
         if reveal:
             self.drawing.reveal(("node", uid))
+        if open_details:
+            self.book.select(0)
         self.show_details()
 
     def run_all(self):
@@ -443,7 +473,8 @@ class ArcWindow:
         lines = [f"{state} · {pending} uavklarte kombinasjoner av arbeidssted og driftsbilde."]
         if worst:
             prefix = "Høyeste kjente delresultat" if pending else "Høyeste energi ved undersøkte strømmer"
-            lines.append(f"{prefix} {energy_text(worst[0])} cal/cm² ved {worst[1]} i {worst[2]}.")
+            energy = energy_text(worst[0], self.result.get("limit_cal_cm2"))
+            lines.append(f"{prefix} {energy} cal/cm² ved {worst[1]} i {worst[2]}.")
         self.all_summary.configure(text="\n".join(lines))
 
     def show_details(self):
@@ -455,7 +486,6 @@ class ArcWindow:
         if not node:
             ttk.Label(target, text="Velg et arbeidssted i tegningen eller listen.", wraplength=300).pack(anchor="w")
             return
-        self.book.select(0)
         ttk.Label(target, text=node.get("name") or node["id"], font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
         site = self.sites.get(self.uid)
         if node["kind"] in STUDY_KINDS:
@@ -482,7 +512,7 @@ class ArcWindow:
         if site["status"] == "pass":
             limit_status += " ved prøvde strømmer"
         if limit is not None:
-            ttk.Label(target, text=f"Prosjektgrense {number_text(limit)} cal/cm² · {limit_status}",
+            ttk.Label(target, text=f"Prosjektgrense {limit_text(limit)} cal/cm² · {limit_status}",
                       foreground="#962d32" if site["status"] == "fail" else INK).pack(anchor="w", pady=(5, 2))
         known = site.get("known_energy_cal_cm2")
         if energy is None and known is not None:
@@ -593,7 +623,8 @@ class SiteDialog:
         head = ttk.Frame(w, padding=(14, 8))
         head.pack(fill="x")
         ttk.Label(head, text=node.get("name") or node["id"], font=("TkDefaultFont", 13, "bold")).pack(side="left")
-        ttk.Label(head, text=scope_name(view.result), foreground=MUTED).pack(side="right")
+        ttk.Button(head, text="Prosjektgrense…", command=lambda: configure_project(view.app, site_window=w)).pack(side="right")
+        ttk.Label(head, text=scope_name(view.result), foreground=MUTED).pack(side="right", padx=8)
         self.tabs = ttk.Notebook(w)
         self.tabs.pack(fill="both", expand=True, padx=8)
         locations = self.locations = ScrollableForm(self.tabs, horizontal=False)
@@ -615,15 +646,16 @@ class SiteDialog:
         self.electrode_box = self.choice(form, 2, "electrode", "Elektroder", ELECTRODES, width=24)
         self.entry(form, 3, "gap_mm", "Elektrodeavstand", unit="mm")
         self.entry(form, 4, "working_distance_mm", "Arbeidsavstand", unit="mm")
-        self.enclosure = ttk.LabelFrame(position, text=" Kapsling · innvendige mål ", padding=(8, 6))
-        for row, key in enumerate(self.ENCLOSURE):
-            self.entry(self.enclosure, row, key, self.CAPTIONS[key].capitalize(), unit="mm")
+        self.enclosure = ttk.LabelFrame(position, padding=(8, 6))
+        for key in self.ENCLOSURE:
+            self.entry_var(key, self.CAPTIONS[key].capitalize(), numeric=True)
         self.example_note = ttk.Label(position, foreground=MUTED, wraplength=580, justify="left")
         position.bind("<Configure>", self.layout_geometry, add="+")
         for group in (self.dimensions, self.enclosure, self.example_note):
             group.bind("<Configure>", locations._fit, add="+")
         for key in self.EXAMPLE:
             self.fields[key].trace_add("write", self.update_geometry)
+        self.electrode_box.bind("<<ComboboxSelected>>", self.update_geometry, add="+")
         self.update_geometry()
 
         clearing = timings.content
@@ -681,7 +713,9 @@ class SiteDialog:
         w.bind("<Escape>", lambda _event: w.destroy())
         w.grab_set()
 
-    def input(self, parent, key, label, *, numeric):
+    def entry_var(self, key, label, *, numeric):
+        if key in self.fields:
+            return self.fields[key]
         value = self.values.get(key)
         text = "" if value is None else str(value)
         if numeric:
@@ -691,7 +725,11 @@ class SiteDialog:
             self.numbers[key] = label
         self.initial_text[key] = text
         self.fields[key] = tk.StringVar(self.window, text)
-        entry = ttk.Entry(parent, name=key, textvariable=self.fields[key], width=8 if numeric else 21)
+        return self.fields[key]
+
+    def input(self, parent, key, label, *, numeric):
+        var = self.entry_var(key, label, numeric=numeric)
+        entry = ttk.Entry(parent, name=key, textvariable=var, width=8 if numeric else 21)
         if self.reader:
             entry.state(["readonly"])
         return entry
@@ -723,12 +761,12 @@ class SiteDialog:
         width = parent.winfo_width()
         if width > 1:
             self.electrode_box.configure(width=20 if width < 415 else 24)
-        stack = width > 1 and width < self.dimensions.winfo_reqwidth() + self.enclosure.winfo_reqwidth() + 24
-        if self.is_enclosed():
+        if self.enclosure.winfo_children() and self.is_enclosed():
+            stack = width > 1 and width < self.dimensions.winfo_reqwidth() + self.enclosure.winfo_reqwidth() + 24
             self.enclosure.grid(row=1 if stack else 0, column=0 if stack else 1, sticky="nw",
                                 padx=(10, 10), pady=(5, 4))
         else:
-            self.enclosure.grid_remove()
+            self.enclosure.grid_forget()
         if self.example_note.cget("text"):
             self.example_note.configure(wraplength=max(260, width - 24))
             self.example_note.grid(row=2, column=0, columnspan=2, sticky="ew", padx=10, pady=4)
@@ -736,12 +774,24 @@ class SiteDialog:
             self.example_note.grid_remove()
 
     def update_geometry(self, *_):
+        enclosed = self.is_enclosed()
+        controls = self.enclosure.winfo_children()
+        if enclosed and not controls:
+            self.enclosure.configure(text=" Kapsling · innvendige mål ")
+            for row, key in enumerate(self.ENCLOSURE):
+                self.entry(self.enclosure, row, key, self.CAPTIONS[key].capitalize(), unit="mm")
+            self.locations.bind_fields()
+        elif not enclosed and controls:
+            self.enclosure.grid_forget()
+            for control in controls:
+                control.destroy()
+            self.enclosure.configure(text="")
         relevant = set(self.EXAMPLE)
-        if not self.is_enclosed():
+        if not enclosed:
             relevant.difference_update(self.ENCLOSURE)
         offered = [k for k in self.EXAMPLE if k in relevant and k in self.proposed
                    and self.fields[k].get() == self.initial_text[k]]
-        if offered and len(offered) == len(relevant):
+        if enclosed and offered and len(offered) == len(relevant):
             text = "Tilpass eksempelverdiene til tavlefeltet og velg Lagre."
         elif offered:
             text = "Eksempelverdier for " + ", ".join(self.CAPTIONS[k] for k in offered) + ". Lagre for å bruke dem."

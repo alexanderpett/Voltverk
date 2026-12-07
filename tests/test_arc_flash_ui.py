@@ -26,6 +26,12 @@ def button(parent, label):
     return next(b for b in widgets(parent, ttk.Button) if b.cget("text") == label)
 
 
+def enter_limit(dialog, value):
+    entry = next(widgets(dialog, ttk.Entry))
+    entry.delete(0, "end")
+    entry.insert(0, value)
+
+
 class ArcFlashDesktop(unittest.TestCase):
     def setUp(self):
         try:
@@ -51,13 +57,23 @@ class ArcFlashDesktop(unittest.TestCase):
         view.select_point(board["id"])
         return board["data"], view
 
+    def open_limit(self, parent):
+        button(parent, "Prosjektgrense…").invoke()
+        self.root.update()
+        modal = self.root.grab_current()
+        self.assertIsInstance(modal, tk.Toplevel)
+        self.assertEqual(str(modal.transient()), str(parent))
+        return modal
+
     def test_optional_module_and_limit_survive_native_save_and_undo(self):
         self.project["settings"].pop("arc_flash")
         self.app.update_all()
         self.assertFalse(self.app.arc_button.winfo_manager())
         dialog = self.app.open_arc_study()
-        entry = next(widgets(dialog, ttk.Entry))
-        entry.insert(0, "8,0")
+        self.assertEqual(float(next(widgets(dialog, ttk.Entry)).get().replace(",", ".")), 8)
+        button(dialog, "Avbryt").invoke()
+        self.assertNotIn("arc_flash", self.project["settings"])
+        dialog = self.app.open_arc_study()
         button(dialog, "Bruk").invoke()
         self.root.update()
         win = self.app.arc_window
@@ -116,9 +132,100 @@ class ArcFlashDesktop(unittest.TestCase):
         self.project["settings"]["scenario"] = "Felt B frakoblet"
         self.app.update_all()
         self.root.update()
-        self.assertIsNone(win.all_result)
+        self.assertIsNotNone(win.all_result)
+        self.assertEqual(win.book.index("current"), 1)
         self.assertEqual(win.site_table.set("T2", "status"), "Frakoblet")
         self.assertEqual(win.site_table.set("T2", "energy"), "—")
+
+    def test_limit_changes_refresh_diagram_and_visible_scenarios_without_changing_ppe(self):
+        win = self.app.open_arc_study()
+        win.book.select(1)
+        win.all_button.invoke()
+        self.root.update()
+        diagram_colors = {}
+        for limit, expected in ((8, ("Innenfor", "Over grensen")), (10, ("Innenfor", "Innenfor")),
+                                (6, ("Over grensen", "Over grensen"))):
+            if limit != 8:
+                modal = self.open_limit(win.window)
+                enter_limit(modal, str(limit))
+                button(modal, "Bruk").invoke()
+                self.root.update()
+            self.assertIn(f"{limit} cal/cm²", win.summary.cget("text"))
+            self.assertEqual(win.book.index("current"), 1)
+            self.assertEqual(win.all_result["status"], "pass" if limit == 10 else "fail")
+            scenario_rows = [win.all_table.item(i, "values") for i in win.all_table.get_children()]
+            for uid, status, ppe in zip(("T1", "T2"), expected, ("PPE 2", "PPE 3")):
+                self.assertEqual(win.site_table.set(uid, "status"), status)
+                self.assertEqual(win.site_table.set(uid, "ppe"), ppe)
+                captions = [(win.drawing.itemcget(i, "text"), win.drawing.itemcget(i, "fill"))
+                            for i in win.drawing.find_all()
+                            if win.drawing._objects.get(i) == ("node", uid) and win.drawing.type(i) == "text"]
+                self.assertTrue(any(ppe in text and "cal/cm²" in text for text, _ in captions))
+                colors = [color for text, color in captions if status in text]
+                self.assertEqual(len(colors), 1)
+                diagram_colors[limit, uid] = colors[0]
+                rows = {r[0]: r[-1] for r in scenario_rows if r[1] == win.sites[uid]["name"]}
+                self.assertEqual(rows, {"Normaldrift": status, "Normal": status,
+                                        "Felt B frakoblet": "Frakoblet" if uid == "T2" else status})
+        self.assertNotEqual(diagram_colors[8, "T2"], diagram_colors[10, "T2"])
+        self.assertNotEqual(diagram_colors[10, "T1"], diagram_colors[6, "T1"])
+        self.app.undo()
+        self.root.update()
+        self.assertEqual(win.result["limit_cal_cm2"], 10)
+        self.assertEqual(win.all_result["status"], "pass")
+        self.assertEqual(win.book.index("current"), 1)
+
+    def test_limit_modal_restores_the_site_draft_and_keyboard_focus(self):
+        win = self.app.open_arc_study()
+        win.select_point("T1")
+        site = win.edit_site()
+        self.root.update()
+        entry = next(e for e in widgets(site.window, ttk.Entry) if e.winfo_name() == "working_distance_mm")
+        entry.delete(0, "end")
+        entry.insert(0, "825,5")
+        entry.focus_force()
+        self.root.update()
+        initial_energy = win.sites["T1"]["energy_cal_cm2"]
+        for action, saved_limit in (("WM_DELETE_WINDOW", 8), ("Avbryt", 8), ("Bruk", 10)):
+            modal = self.open_limit(site.window)
+            self.assertFalse(list(widgets(modal, ttk.Checkbutton)))
+            enter_limit(modal, "10")
+            if action == "WM_DELETE_WINDOW":
+                modal.tk.call(modal.protocol(action))
+            else:
+                button(modal, action).invoke()
+            self.root.update()
+            self.assertIs(self.root.grab_current(), site.window)
+            self.assertIs(self.root.focus_get(), entry)
+            self.assertEqual(entry.get(), "825,5")
+            self.assertEqual(win.result["limit_cal_cm2"], saved_limit)
+            self.assertEqual(win.sites["T1"]["energy_cal_cm2"], initial_energy)
+        site.save_button.invoke()
+        self.assertLess(win.sites["T1"]["energy_cal_cm2"], initial_energy)
+        self.assertEqual(win.result["limit_cal_cm2"], 10)
+
+    def test_explicit_blank_limit_survives_disabling_and_reopening(self):
+        self.project["settings"]["arc_flash"]["limit_cal_cm2"] = 12.5
+        win = self.app.open_arc_study()
+        modal = self.open_limit(win.window)
+        self.assertEqual(float(next(widgets(modal, ttk.Entry)).get().replace(",", ".")), 12.5)
+        enter_limit(modal, "")
+        button(modal, "Bruk").invoke()
+        self.assertEqual(win.sites["T2"]["status"], "calculated")
+        modal = configure_project(self.app)
+        self.assertEqual(next(widgets(modal, ttk.Entry)).get(), "")
+        next(widgets(modal, ttk.Checkbutton)).invoke()
+        button(modal, "Bruk").invoke()
+        self.assertIsNone(self.app.arc_window)
+        path = Path(self.enterContext(TemporaryDirectory())) / "Uten prosjektgrense.voltverk"
+        save_project(self.app.project, path)
+        self.app.switch(load_project(path))
+        modal = self.app.open_arc_study()
+        self.assertEqual(next(widgets(modal, ttk.Entry)).get(), "")
+        button(modal, "Bruk").invoke()
+        win = self.app.arc_window
+        self.assertIsNone(win.result["limit_cal_cm2"])
+        self.assertEqual(win.site_table.set("T2", "status"), "Uten grense")
 
     def test_edit_geometry_and_distinguish_line_and_load_side_at_an_incomer(self):
         win = self.app.open_arc_study()
@@ -315,16 +422,34 @@ class ArcFlashDesktop(unittest.TestCase):
         self.assertEqual(dialog.fields["depth_mm"].get(), "")
         self.assertFalse(hasattr(dialog, "save_button"))
         self.assertTrue(next(widgets(dialog.window, ttk.Entry)).instate(["readonly"]))
+        nested = self.open_limit(dialog.window)
+        entry = next(widgets(nested, ttk.Entry))
+        self.assertTrue(entry.instate(["readonly"]))
+        self.assertEqual(float(entry.get().replace(",", ".")), 8)
+        self.assertFalse(any(b.cget("text") == "Bruk" for b in widgets(nested, ttk.Button)))
+        button(nested, "Lukk").invoke()
+        self.assertIs(self.root.grab_current(), dialog.window)
         dialog.fields["working_distance_mm"].set("609,6")
         before = self.app.project
         dialog.save()
         self.assertEqual(before, load_project(path))
-        conf = configure_project(self.app)
-        self.assertTrue(next(widgets(conf, ttk.Checkbutton)).instate(["disabled"]))
-        self.assertTrue(next(widgets(conf, ttk.Entry)).instate(["readonly"]))
+        conf = self.open_limit(win.window)
+        self.assertTrue(next(widgets(conf, ttk.Checkbutton)).instate(["disabled", "selected"]))
+        entry = next(widgets(conf, ttk.Entry))
+        self.assertTrue(entry.instate(["readonly"]))
+        self.assertEqual(float(entry.get().replace(",", ".")), 8)
         self.assertFalse(any(b.cget("text") == "Bruk" for b in widgets(conf, ttk.Button)))
 
     def test_energy_on_either_side_of_limit_remains_distinguishable(self):
         self.assertEqual(energy_text(8.0, 8), "8")
         self.assertEqual(energy_text(8.0000002, 8), "> 8")
         self.assertEqual(energy_text(7.9999, 8), "< 8")
+        self.assertEqual(energy_text(9.876, 9.876), "9,876")
+        self.assertEqual(energy_text(9.8751, 9.876), "< 9,876")
+        win = self.app.open_arc_study()
+        modal = self.open_limit(win.window)
+        enter_limit(modal, "9,876")
+        button(modal, "Bruk").invoke()
+        self.root.update()
+        self.assertIn("9,876 cal/cm²", win.summary.cget("text"))
+        self.assertEqual(win.site_table.set("T2", "energy"), "> 9,876")

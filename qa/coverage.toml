@@ -1140,6 +1140,11 @@ boundary = "Syntetiske prosjektfiler og en reell Tk-økt. Farger følges av teks
 tests = [
     "test_arc_flash_ui.ArcFlashDesktop.test_optional_module_and_limit_survive_native_save_and_undo",
     "test_arc_flash_ui.ArcFlashDesktop.test_diagram_points_cases_and_all_scenarios_follow_active_model",
+    "test_arc_flash_ui.ArcFlashDesktop.test_limit_changes_refresh_diagram_and_visible_scenarios_without_changing_ppe",
+    "test_arc_flash_ui.ArcFlashDesktop.test_limit_modal_restores_the_site_draft_and_keyboard_focus",
+    "test_arc_flash_ui.ArcFlashDesktop.test_explicit_blank_limit_survives_disabling_and_reopening",
+    "test_arc_open_air_ui.OpenAirSiteDialog.test_popup_mouse_and_keyboard_remove_controls_after_redraw_and_restore_draft",
+    "test_arc_open_air_ui.OpenAirSiteDialog.test_saved_open_air_site_ignores_inactive_dimensions_after_reopening_project",
     "test_arc_flash_ui.ArcFlashDesktop.test_edit_geometry_and_distinguish_line_and_load_side_at_an_incomer",
     "test_arc_flash_ui.ArcFlashDesktop.test_geometry_suggestions_take_effect_only_when_saved",
     "test_arc_flash_ui.ArcFlashDesktop.test_legacy_partial_geometry_preserves_registered_values_and_overrides",

@@ -54,7 +54,9 @@ Før eksisterende last én gang. Dersom 160 A omfatter 12 A på en tegnet avgang
 
 ## Lysbuestudie og grense for hendelsesenergi
 
-Velg **Kontroll → Lysbuestudie…**, aktiver modulen for prosjektet og angi eventuell maksimal hendelsesenergi i cal/cm². Med en grense på 8 vises en verdi på nøyaktig 8 som innenfor. Et tomt grensefelt lar deg lese energien uten å sammenligne med et prosjektkrav. Modulen kan slås av under **Prosjektvalg…**. Lagre prosjektet for å ta med valget og studiene videre.
+Velg **Kontroll → Lysbuestudie…**. Første gang er maksimal hendelsesenergi fylt ut med **8 cal/cm²**. Velg **Bruk** for å aktivere studien med denne grensen, eller skriv inn prosjektets egen verdi. Med en grense på 8 regnes nøyaktig 8 som innenfor. Et tomt felt gir en studie uten prosjektgrense.
+
+**Prosjektgrense…** øverst i studien åpner innstillingen igjen. Samme knapp finnes i **Studiegrunnlag…** mens du redigerer et arbeidssted. Enlinjeskjemaet og en åpen, beregnet oversikt under **Alle driftsbilder** oppdateres når du velger **Bruk**. Fra hovedvinduet for lysbuestudien kan du også slå modulen av. Lagre prosjektfilen for å beholde endringene etter at du lukker programmet.
 
 1. Velg et tavlefelt i enlinjeskjemaet og åpne **Studiegrunnlag…**. På et nytt felt foreslår Voltverk VCB, 32 mm elektrodeavstand, 610 mm arbeidsavstand og et tavlerom med bredde, høyde og dybde på 508 mm. Tilpass forslaget til feltets innvendige mål og den aktuelle arbeidsoppgaven. **Lagre** tar verdiene i bruk. For elektroder i friluft trenger du bare avstandene. Når du velger en bryter, angir du også om arbeidet gjelder tilførsels- eller lastsiden. [Se konstruksjonsdata for et nytt tavlefelt](docs/lysbue-konstruksjonsdata.png)
 2. Kontroller lokal trefaset feilstrøm og hvilket vern som bryter en feil på denne siden. Modulen beregner både nominell og redusert lysbuestrøm. Bruk vernets dokumenterte totale brytetid ved den aktuelle strømmen, eller legg inn dokumenterte tider for hvert tilfelle med referanse. Ved lysbuedeteksjon skal tiden inkludere deteksjon, styring og bryterens åpning og slukking. Ved manuelle tider må gyldigheten bekreftes for det aktuelle driftsbildet.

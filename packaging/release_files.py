@@ -24,7 +24,7 @@ PUBLIC_PROJECTS = (
 )
 PUBLIC_TESTS = (
     "tests/test_arc_flash_transitions.py", "tests/test_arc_flash_calc.py", "tests/test_arc_flash.py",
-    "tests/test_arc_flash_ui.py", "tests/test_arc_flash_example.py",
+    "tests/test_arc_flash_ui.py", "tests/test_arc_open_air_ui.py", "tests/test_arc_flash_example.py",
     "tests/test_engine.py",
     "tests/test_abb_s202.py",
     "tests/test_schneider_ic60_2p.py",
