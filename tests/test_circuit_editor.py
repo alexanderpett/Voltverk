@@ -78,7 +78,7 @@ class Modal(unittest.TestCase):
         editor = CircuitEditor(self.root, model, ("edge", "W3"))
         editor._select_tab(ENDPOINT_TAB)
         self.root.update()
-        self.assertEqual(editor._tab(), ENDPOINT_TAB)
+        self.assertEqual(editor.book.tab(editor.book.select(), "text"), "Avansert")
         form = editor.fields
         self.assertFalse(form.variables["endpoint_time_limit"].get())
         form.variables["phase"].set("L1–N")
@@ -88,7 +88,7 @@ class Modal(unittest.TestCase):
         self.assertEqual(editor._tab(), "Kortslutningsdata")
         self.assertEqual(editor.fields.fault_inputs.kind, "LN")
         editor._return_from_source()
-        self.assertEqual(editor._tab(), ENDPOINT_TAB)
+        self.assertEqual(editor.book.tab(editor.book.select(), "text"), "Avansert")
         self.assertEqual(editor.key, ("edge", "W3"))
         data = editor.session.items[editor.key]["data"]
         self.assertEqual(data["phase"], "L1-N")
@@ -226,7 +226,10 @@ class Modal(unittest.TestCase):
             self.assertIs(win.grab_current(), win)
             self.assertEqual(project, before)
             win.calculate()
-            self.assertEqual(win._tab(), "Kontroller")
+            self.assertEqual(win._tab(), "Kabel")
+            win._select_tab("Kontroller")
+            self.root.update()
+            self.assertEqual(win.book.tab(win.book.select(), "text"), "Avansert")
             self.assertTrue(win.tree.get_children())
             win.accept() if accept else win.cancel()
             if accept:

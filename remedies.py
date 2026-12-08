@@ -151,11 +151,11 @@ def display(status):
 def recommend_cable(project, row):
     if row["scope"] != "edge" or row["status"] != "fail":
         return None
-    from cable_table import larger_profiles, apply_profile
+    from cable_table import cable_network, larger_installations
 
     edge = next(e for e in project["edges"] if e["id"] == row["id"])
-    for candidate in larger_profiles(edge["data"]):
-        data = apply_profile(edge["data"], candidate)
+    network = cable_network(project, edge)
+    for data in larger_installations(edge["data"], network):
         trial = candidate_model(project, "edge", edge["id"], data)
         if any(
             r["id"] == row["id"]
@@ -164,7 +164,7 @@ def recommend_cable(project, row):
             and r["status"] == "pass"
             for r in evaluate(trial)
         ):
-            return candidate["name"], data
+            return data["cable_basis"]["name"], data
     return None
 
 

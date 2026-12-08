@@ -299,11 +299,68 @@ class CableTemperature(unittest.TestCase):
 
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class CableChoiceScreeningWindow(unittest.TestCase):
+    def test_manufacturer_filter_and_reuse_of_documented_e_factor(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from unittest.mock import patch
+        from cable_table import choose_cable
+        from project import new_project
+
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        self.addCleanup(root.destroy)
+        project = new_project("Kabelvalg")
+        project["nodes"] = [
+            dict(id="T", name="Tavle", kind="board", x=0, y=0, data=dict(system="AC3", voltage=690, frequency=50)),
+            dict(id="L", name="Last", kind="load", x=0, y=100, data=dict(kw=4, pf=1)),
+        ]
+        route = dict(installation="E", cable_e_circuits=8, cable_e_spacing="Uten avstand",
+                     cable_e_support="Stiger, knekter mm.", cable_e_trays=1)
+        edge = dict(id="K", source="T", target="L", data=dict(kind="cable", length=30, ambient_temp=35,
+                                                               cable_extra_factor=.7, **route))
+        project["edges"] = [edge]
+        row = dict(name="Testserie A", manufacturer="Fabrikat A", area=6, temperature=35, ampacity=45,
+                   factor=1, reference="Testtabell", conditions="Syntetisk grunnlag", **route)
+        other_brand = dict(row, manufacturer="Fabrikat B", ampacity=25)
+
+        def controls(widget):
+            for child in widget.winfo_children():
+                yield child
+                yield from controls(child)
+
+        def pick(company):
+            errors = []
+            def interact():
+                win = next(w for w in root.winfo_children() if isinstance(w, tk.Toplevel))
+                try:
+                    tree = next(w for w in controls(win) if isinstance(w, ttk.Treeview))
+                    self.assertEqual(len(tree.get_children()), 1)
+                    tree.selection_set(tree.get_children()[0])
+                    win.update()
+                    next(w for w in controls(win) if isinstance(w, ttk.Button) and w["text"] == "Bruk valgt kabel").invoke()
+                except Exception as exc:
+                    errors.append(exc)
+                    win.destroy()
+            root.after(40, interact)
+            with patch("cable_table.read_company", return_value=company):
+                chosen = choose_cable(root, project, edge, manufacturer="Fabrikat A")
+            if errors:
+                raise errors[0]
+            return chosen
+
+        rows, installed = pick([row, other_brand])
+        self.assertAlmostEqual(installed["iz"], 31.5)
+        self.assertEqual(rows, [row])
+        # Only the saved project catalogue travels to the next cable.
+        project["settings"]["cable_table"] = [*rows, other_brand]
+        edge["data"]["cable_extra_factor"] = .8
+        _, reused = pick([])
+        self.assertEqual(reused["cable_product"], row)
+        self.assertAlmostEqual(reused["iz"], 36)
+
     def test_minimum_button_previews_candidate_and_only_apply_returns_new_product(self):
         from copy import deepcopy
         import tkinter as tk
@@ -383,3 +440,74 @@ class CableChoiceScreeningWindow(unittest.TestCase):
         edge["data"].update(ambient_temp=45, i2_factor=.6, i2_rule_ref="Lokalt krav")
         snapshot = deepcopy(project)
         self.assertIsNone(choose(False, expected_area="6", expected_overload="Innen krav"))
+
+
+class CableRouteFactors(unittest.TestCase):
+    def test_additional_and_total_factors_on_the_same_route(self):
+        from cable_catalog import BUNCHED, GENERAL, standard_rows
+        from cable_table import larger_profiles, select_installed_cable
+
+        raw = next(row for row in standard_rows() if row["name"] == "BFOU 2x6/6 0,6/1 kV")
+        network = dict(system="AC3", frequency=60, ambient_temp=35)
+        route = dict(installation=GENERAL, cable_grouping=BUNCHED, cable_extra_factor=.7)
+        installed = select_installed_cable(route, raw, network)
+        self.assertAlmostEqual(installed["iz"], raw["ampacity"] * 1.10 * .85 * .7)
+        self.assertEqual(select_installed_cable(installed, raw, network), installed)
+        larger = larger_profiles(installed)
+        self.assertTrue(larger)
+        for row in larger:
+            self.assertAlmostEqual(row["factor"], 1.10 * .85 * .7)
+        override = dict(route, cable_factor=.5, cable_factor_ref="Syntetisk samlet faktor")
+        overridden = select_installed_cable(override, raw, network)
+        self.assertAlmostEqual(overridden["iz"], raw["ampacity"] * .5)
+        self.assertEqual(larger_profiles(overridden), [])
+        for invalid in (0, -1, "nan", "abc"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                select_installed_cable(dict(route, cable_extra_factor=invalid), raw, network)
+
+    def test_layout_change_requires_matching_current_rating(self):
+        from cable_catalog import GENERAL, standard_rows
+        from cable_table import select_installed_cable
+        from circuit_editor import CircuitDraft
+
+        layout = dict(installation="E", cable_e_circuits=8, cable_e_spacing="Uten avstand",
+                      cable_e_support="Stiger, knekter mm.", cable_e_trays=1)
+        network = dict(system="AC3", frequency=60, ambient_temp=35)
+        rated = dict(layout, name="Kabel fra testtabell", area=6, ampacity=50, factor=1,
+                     temperature=35, reference="Øving rad 1", conditions="Metode E ved 35 °C")
+        self.assertEqual(select_installed_cable(layout, rated, network)["iz"], 50)
+        for different in (dict(cable_e_circuits=6), dict(cable_e_spacing="Med avstand"),
+                          dict(cable_e_trays=2), dict(cable_e_support="Perforert kabelbro")):
+            with self.subTest(different=different):
+                self.assertNotIn("iz", select_installed_cable(dict(layout, **different), rated, network))
+        raw = next(r for r in standard_rows() if r["name"] == "BFOU 2x6/6 0,6/1 kV")
+        self.assertNotIn("iz", select_installed_cable(dict(layout, cable_factor=.8,
+                             cable_factor_ref="B.4 i en annen forlegning"), raw, network))
+        prior = select_installed_cable(dict(installation=GENERAL, cable_factor=.8,
+                                             cable_factor_ref="Syntetisk B.4-grunnlag"), raw, network)
+        self.assertIn("iz", prior)
+        project = dict(settings={}, nodes=[
+            dict(id="T", kind="board", name="Test", x=0, y=0, data=network),
+            dict(id="L", kind="load", name="Last", x=1, y=1, data={})],
+            edges=[dict(id="W", name="W", source="T", target="L", data=prior)])
+        draft = CircuitDraft(project)
+        draft.apply_fields(("edge", "W"), layout, "W")
+        data = draft.project["edges"][0]["data"]
+        for stale in ("iz", "cable_factor", "cable_factor_ref"):
+            self.assertNotIn(stale, data)
+        self.assertIn("r90", data["cable_basis"])
+
+        # Project integrations can edit route data directly. Recheck the saved rating
+        # in the calculation as well, even if the cable window has never been opened.
+        from cable_overview import cable_overview
+        e = project["edges"][0]
+        project["nodes"][0]["data"].update(voltage=400, existing_a=0)
+        project["nodes"][1]["data"].update(kw=2, pf=1)
+        e["data"] = select_installed_cable(layout, rated, network)
+        self.assertEqual(cable_overview(project, e)["iz_a"], 50)
+        e["data"]["cable_e_circuits"] = 12
+        self.assertIsNone(cable_overview(project, e)["iz_a"])
+
+
+if __name__ == "__main__":
+    unittest.main()

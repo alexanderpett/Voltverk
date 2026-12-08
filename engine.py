@@ -91,6 +91,25 @@ class Demand:
         return hypot(self.kw, self.kvar) * 1000 / volts / factor + self.existing
 
 
+def cable_loss_kw(data, phase_currents, neutral_a=0.0):
+    """Conductor I²R losses at the resistance used by the voltage-drop model."""
+    length, area, rho = number(data, "length"), number(data, "area"), number(data, "rho")
+    if not (length and area and rho):
+        return None
+    resistance = rho * length / area
+    watts = sum(current * current * resistance for current in phase_currents)
+    if neutral_a:
+        if data.get("neutral_same") in (True, "yes", "true"):
+            neutral_resistance = resistance
+        else:
+            n_area, n_rho = number(data, "neutral_area"), number(data, "neutral_rho")
+            if not (n_area and n_rho):
+                return None
+            neutral_resistance = n_rho * length / n_area
+        watts += neutral_a * neutral_a * neutral_resistance
+    return watts / 1000 if isfinite(watts) else None
+
+
 class Checks:
     def __init__(self, project):
         self.results = []
@@ -435,6 +454,20 @@ class Checks:
             )
         if total_v is not None:
             detail += f" Totalt {fmt(total_v, 3)} V."
+        loss = None
+        # The general AC baseline is an upper bound when its power factor is unknown.
+        # Its arithmetic sum with the modeled demand is not a physical RMS current.
+        if not load.missing and (not load.existing or system == "DC"):
+            current = load.amps(volts, sqrt(3) if system == "AC3" else 1)
+            if system == "AC3":
+                loss = cable_loss_kw(d, (current,) * 3)
+            elif system == "DC":
+                if d.get("dc_return_path") == "equal":
+                    loss = cable_loss_kw(d, (current, current))
+            elif not any(d.get(key) for key in ("neutral_area", "neutral_rho", "neutral_x_ohm_km")):
+                # The scalar AC1 model uses two equal current-carrying conductors.
+                # An independently specified neutral requires a resolved conductor pair.
+                loss = cable_loss_kw(d, (current, current))
         self.put(
             e,
             "drop",
@@ -448,6 +481,8 @@ class Checks:
             total_drop_v=total_v,
             total_drop_pct=path_drop,
             nominal_voltage=volts,
+            drop_system=system,
+            cable_loss_kw=loss,
         )
         if d.get("drop_override") not in (None, ""):
             chosen = number(d, "drop_override", zero=True)

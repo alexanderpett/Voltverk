@@ -6,7 +6,7 @@
     "test_pc_workflow", "test_spare_feeder", "test_text_layout", "test_upstream_course",
 ]
 "Kabel, belastning og spenningsfall" = [
-    "test_cable_screening", "test_cable_table", "test_endpoint_cable", "test_engine", "test_febdok_reference",
+    "test_cable_editor_ui", "test_cable_overview", "test_cable_screening", "test_cable_table", "test_endpoint_cable", "test_engine", "test_febdok_reference",
 ]
 "Forsyninger, driftsmodi og feilstrømmer" = [
     "test_ac_fault", "test_coupled_sources", "test_dc_endpoint", "test_endpoint_protection", "test_ups_operation",

@@ -26,10 +26,13 @@ from cable_catalog import (
     WIRE_A1,
     WIRE_B1,
     WIRE_GROUPS,
+    DRAKA,
+    NEXANS,
 )
 
 FIELDS = {
     "name": "Kabeltype / betegnelse",
+    "manufacturer": "Fabrikat",
     "family": "Familie",
     "cores": "Antall ledere",
     "equal_working_cores": "Like strømførende ledere uten PE/skjerm",
@@ -43,6 +46,10 @@ FIELDS = {
     "installation": "Forlegningsmåte",
     "temperature": "Omgivelsestemperatur (°C)",
     "grouping": "Valgt gruppering",
+    "cable_e_circuits": "Antall grupperte kurser",
+    "cable_e_spacing": "Avstand mellom kablene",
+    "cable_e_support": "Underlag / bæresystem",
+    "cable_e_trays": "Antall kabelbroer",
     "conductor_limit": "Maks. kontinuerlig ledertemperatur (°C)",
     "rating_status": "Temperaturstatus",
     "rating_reason": "Begrensning for Iz",
@@ -69,6 +76,7 @@ NUMERIC = {
     "area",
     "ampacity",
     "factor",
+    "cable_e_circuits", "cable_e_trays",
     "cores", "equal_working_cores", "n_area", "n_rho", "n_x",
     "ampacity_dc",
     "temperature",
@@ -123,6 +131,8 @@ def normalized(row):
                 and field not in ("x_ohm_km", "n_x")
             ):
                 raise ValueError(f"Ugyldig verdi for {label.lower()}.")
+            if field in ("cable_e_circuits", "cable_e_trays") and not value.is_integer():
+                raise ValueError(f"{label} må være et heltall.")
         elif not isinstance(value, str) or len(value) > 2000:
             raise ValueError(f"Ugyldig tekst i {label.lower()}.")
         else:
@@ -193,8 +203,34 @@ def write_rows(filename, rows):
         temp.unlink(missing_ok=True)
 
 
+def cable_manufacturer(row):
+    """Read the brand of an installed or library product, including frozen pre-brand rows."""
+    if not isinstance(row, dict):
+        return ""
+    if row.get("manufacturer"):
+        return str(row["manufacturer"]).strip()
+    reference = str(row.get("reference") or "")
+    if reference.startswith("Draka Oil & Gas 2016, s. ") and DRAKA in reference:
+        return "Draka"
+    if reference.startswith("Nexans Installasjonskabelkatalogen 2022–2023, s. ") and NEXANS in reference:
+        return "Nexans"
+    return ""
+
+
 def product_key(row):
-    return tuple((row or {}).get(k) for k in ("name", "family", "area", "reference"))
+    row = row or {}
+    return (row.get("name"), row.get("family"), row.get("area"),
+            row.get("reference"), cable_manufacturer(row))
+
+
+def cable_manufacturers(project):
+    try:
+        company = read_company()
+    except (OSError, ValueError):
+        company = []
+    brands = {cable_manufacturer(row) for row in
+              (*standard_rows(), *company, *project.get("settings", {}).get("cable_table", []))}
+    return sorted(brands - {""}, key=str.casefold)
 
 
 def apply_neutral(data, old, row, electrical):
@@ -284,7 +320,9 @@ def apply_profile(edge_data, row, electrical=None):
     return result
 
 
-ROUTE_KEYS = {"ambient_temp", "installation", "cable_grouping", "cable_factor", "cable_factor_ref"}
+E_LAYOUT = ("cable_e_circuits", "cable_e_spacing", "cable_e_support", "cable_e_trays")
+ROUTE_KEYS = {"ambient_temp", "installation", "cable_grouping", "cable_factor", "cable_factor_ref",
+              "cable_extra_factor", *E_LAYOUT}
 PRODUCT_SETTINGS = {"installation": "installation", "cable_grouping": "grouping",
                     "cable_factor": "factor", "cable_factor_ref": "manual_ref"}
 
@@ -324,9 +362,24 @@ def terminal_context(incoming, node, edge):
     return out
 
 
-def rating_context(network):
+def rating_context(network, data=None):
     keys = ("system", "frequency", "ambient_temp", "installation", "phase", "network_neutral", "network_pair")
-    return {k: network[k] for k in keys if network.get(k) not in ("", None)}
+    context = {k: network[k] for k in keys if network.get(k) not in ("", None)}
+    if data:
+        route = {k: data[k] for k in ROUTE_KEYS if data.get(k) not in (None, "")}
+        if route:
+            context["route"] = route
+    return context
+
+
+def _positive_factor(value, label):
+    try:
+        number = float(str(value).replace(",", "."))
+    except (TypeError, ValueError):
+        number = 0
+    if not math.isfinite(number) or number <= 0:
+        raise ValueError(f"{label} må være et positivt tall.")
+    return number
 
 
 def cable_network(project, edge):
@@ -363,6 +416,9 @@ def select_installed_cable(data, raw, electrical):
     setting = route.get("installation") or electrical.get("installation") or (
         WIRE_A1 if wire else GENERAL if method == "B4" else raw.get("installation", ""))
     grouping = route.get("cable_grouping") or (next(iter(WIRE_GROUPS)) if wire else GROUPS[0])
+    if setting == "E":
+        circuits = route.get("cable_e_circuits")
+        grouping = f"{circuits:g} kretser" if isinstance(circuits, (int, float)) else route.get("cable_grouping", "")
     ambient = route.get("ambient_temp", electrical.get("ambient_temp", raw.get("temperature")))
     frequency = electrical.get("frequency")
     if electrical.get("system") == "DC":
@@ -376,12 +432,8 @@ def select_installed_cable(data, raw, electrical):
             hz = None
     factor = route.get("cable_factor")
     if factor is not None:
-        try:
-            factor = float(str(factor).replace(",", "."))
-        except (TypeError, ValueError):
-            raise ValueError("Samlet korreksjonsfaktor må være et positivt tall.") from None
-        if not math.isfinite(factor) or factor <= 0:
-            raise ValueError("Samlet korreksjonsfaktor må være et positivt tall.")
+        factor = _positive_factor(factor, "Samlet korreksjonsfaktor")
+    extra_factor = _positive_factor(route.get("cable_extra_factor", 1), "Annen korreksjonsfaktor")
     reason = str(route.get("cable_factor_ref") or "").strip()
     if method == "B4" and setting == CUSTOM and factor is None:
         issue = "Oppgi samlet korreksjonsfaktor og dokumentreferanse i kursdata."
@@ -399,6 +451,13 @@ def select_installed_cable(data, raw, electrical):
                        grouping == GROUPS[-1] and raw.get("cores") == 1)))
     if unsupported:
         issue = "Valgt forlegning eller gruppering mangler tabellgrunnlag for denne kabelen."
+    if setting == "E" and method == "B4":
+        issue = "Kabelens B.4-tabell dekker ikke metode E. Velg en kabelrad med strømverdi for denne forlegningen."
+    if method not in ("B4", "PVC70") and (setting == "E" or raw.get("installation") == "E"):
+        if raw.get("installation") != setting or any(
+            route.get(key) in (None, "") or route[key] != raw.get(key) for key in E_LAYOUT
+        ):
+            issue = "Kabelraden mangler strømverdi for den valgte metode E-forlegningen og grupperingen."
     if method in ("B4", "PVC70"):
         if electrical.get("system") not in ("DC", "AC1", "AC3") or hz is None:
             issue = "Angi strømart og eventuell AC-frekvens på mateveien for å beregne strømføringsevnen."
@@ -417,9 +476,11 @@ def select_installed_cable(data, raw, electrical):
             row.update(factor=factor, manual_ref=reason, installation=setting)
             if method != "B4":
                 row["conditions"] += f" Samlet korreksjonsfaktor {factor:g} · {reason}."
+        elif extra_factor != 1 and row.get("ampacity") is not None:
+            row["factor"] *= extra_factor
+            row["conditions"] += f" Annen korreksjonsfaktor {extra_factor:g}."
     result = apply_profile(data, row, electrical)
     result["cable_product"] = raw
-    result["cable_context"] = rating_context(electrical)
     result.update(route)
     # A rating evaluated at an inherited temperature must follow later project edits.
     if "ambient_temp" not in route:
@@ -430,12 +491,15 @@ def select_installed_cable(data, raw, electrical):
         result["local_only_settings"] = hidden
     else:
         result.pop("local_only_settings", None)
+    result["cable_context"] = rating_context(electrical, result)
     return result
 
 
 def update_cable_route(project, edge, old, values, edited):
     """Re-evaluate one product against the changed route before committing the draft."""
-    if not values.get("cable_basis") or not set(edited) & (ROUTE_KEYS | {"phase"}):
+    if not set(edited) & (ROUTE_KEYS | {"phase"}):
+        return values
+    if not values.get("cable_basis"):
         return values
     raw = source_row(old)
     if not raw or not raw.get("reference") or not raw.get("conditions"):
@@ -448,6 +512,14 @@ def update_cable_route(project, edge, old, values, edited):
     for key, value in course_installation(old).items():
         if key not in edited:
             working.setdefault(key, value)
+    layout_changed = any(working.get(k) != old.get(k) for k in E_LAYOUT if k in edited)
+    if (layout_changed or "installation" in edited) and "E" in (
+        (old.get("cable_basis") or {}).get("installation"), working.get("installation")
+    ):
+        # A total documented for one arrangement cannot silently follow another.
+        if not set(edited) & {"cable_factor", "cable_factor_ref"}:
+            working.pop("cable_factor", None)
+            working.pop("cable_factor_ref", None)
     working["cable_product"] = raw
     pending = dict(edge, data=working)
     trial = dict(project, edges=[pending if obj["id"] == edge["id"] else obj for obj in project["edges"]])
@@ -462,10 +534,95 @@ def _fmt(value):
     return format(value, ".8g").replace(".", ",")
 
 
+def _product_details(row):
+    fields = ("family", "usage", "voltage", "material", "cores", "area",
+              "cable_e_circuits", "cable_e_spacing", "cable_e_support", "cable_e_trays",
+              "r20", "r90", "x50", "x60", "reference")
+    applications = {"power": "Kraftkabel", "instrument": "Instrumentkabel",
+                    "data": "Datakabel", "unrated": "Uten oppgitt strømføringsevne"}
+    rows = [(FIELDS["manufacturer"], cable_manufacturer(row) or "Ikke oppgitt")]
+    for key in fields:
+        if row.get(key) not in (None, ""):
+            value = row[key]
+            if key == "usage":
+                value = applications.get(value, value)
+            rows.append(("Bruksområde" if key == "usage" else FIELDS[key], value))
+    ceiling = conductor_limit(row)
+    if ceiling is not None:
+        rows.append(("Tillatt kontinuerlig ledertemperatur (°C)", ceiling))
+    return rows
+
+
+def _detail_text(rows):
+    return "\n".join(f"{label}   {_fmt(value) if isinstance(value, (int, float)) else value}"
+                     for label, value in rows)
+
+
+def show_cable_data(master, project, edge):
+    """Inspect the actual chosen row and route without entering a second cable picker."""
+    from circuit_fields import E_ROUTE_FIELDS, installed_cable_summary
+    from native_layout import place_dialog
+
+    data = edge["data"]
+    context = cable_network(project, edge)
+    if data.get("cable_product") and rating_context(context, data) != data.get("cable_context"):
+        try:
+            data = select_installed_cable(data, data["cable_product"], context)
+        except (TypeError, ValueError) as exc:
+            messagebox.showinfo("Kabeldata", f"Kan ikke hente data for valgt forlegning. {exc}", parent=master)
+            return
+    basis = data.get("cable_basis") or {}
+    sections = []
+    if basis:
+        sections.append(("Produktdata", _product_details(data.get("cable_product") or basis)))
+    installed = installed_cable_summary(data, context)
+    manual_fields = {"rho": FIELDS["rho"], "x_ohm_km": FIELDS["x_ohm_km"],
+                     "dc_rho_max": FIELDS["dc_rho_max"],
+                     "ac_r_cold": "Laveste AC-resistans per fase (Ω/km)",
+                     "ac_r_hot": "Høyeste AC-resistans per fase (Ω/km)",
+                     "ac_cable_ref": DEPENDENT["ac_cable_ref"],
+                     "cable_extra_factor": "Annen korreksjonsfaktor"}
+    installed.extend((label, data[key]) for key, label in manual_fields.items() if data.get(key) not in ("", None))
+    if (data.get("installation") or context.get("installation") or basis.get("installation")) == "E":
+        installed.extend((f.label, data[f.key]) for f in E_ROUTE_FIELDS if data.get(f.key) not in ("", None))
+    if basis.get("conditions"):
+        installed.append(("Tabellbetingelser", basis["conditions"]))
+    sections.append(("Data for kabelstrekket", installed))
+
+    win = tk.Toplevel(master)
+    win.transient(master)
+    win.title("Kabeldata")
+    place_dialog(win, master, (690, 510))
+    body = ttk.Frame(win, padding=12)
+    body.pack(fill="both", expand=True)
+    ttk.Label(body, text=basis.get("name") or data.get("tag") or edge.get("name") or edge["id"],
+              font=("TkDefaultFont", 13, "bold")).pack(anchor="w", pady=(0, 6))
+    close = ttk.Button(body, text="Lukk", command=win.destroy)
+    close.pack(side="bottom", anchor="e", pady=(8, 0))
+    content = tk.Text(body, wrap="word", font="TkDefaultFont", padx=8, pady=5, relief="flat")
+    scroll = ttk.Scrollbar(body, command=content.yview)
+    content.configure(yscrollcommand=scroll.set)
+    scroll.pack(side="right", fill="y")
+    content.pack(fill="both", expand=True)
+    content.tag_configure("heading", font=("TkDefaultFont", 10, "bold"))
+    for heading, rows in sections:
+        content.insert("end", heading + "\n", "heading")
+        content.insert("end", _detail_text(rows) + "\n\n")
+    content.configure(state="disabled")
+    prev = master.grab_current()
+    win.bind("<Escape>", lambda event: win.destroy())
+    win.grab_set()
+    close.focus_set()
+    win.wait_window()
+    if prev is not None and prev.winfo_exists() and master.grab_current() is None:
+        prev.grab_set()
+
+
 def _edit_row(parent, original):
     popup = tk.Toplevel(parent)
     popup.title("Bedriftens kabelrad")
     popup.transient(parent)
+    from circuit_fields import E_ROUTE_FIELDS, METHOD_E_LABEL
     from native_layout import ScrollableForm, place_dialog
     place_dialog(popup, parent, (700, 680))
     footer = ttk.Frame(popup, padding=(10, 6))
@@ -478,8 +635,10 @@ def _edit_row(parent, original):
     entries = {}
     # Imported manufacturer rows retain read-only engineering metadata. Editing a
     # copy creates a company basis with its own manual factor.
+    e_specs = {field.key: field for field in E_ROUTE_FIELDS}
     keys = (
         "name",
+        "manufacturer",
         "family",
         "usage",
         "voltage",
@@ -493,6 +652,8 @@ def _edit_row(parent, original):
         "ampacity",
         "factor",
         "temperature",
+        "installation",
+        *e_specs,
         "conductor_limit",
         "reference",
         "conditions",
@@ -502,6 +663,7 @@ def _edit_row(parent, original):
     )
     hints = {
         "name": ("Betegnelse i datablad", "Bruk produsentens fullstendige kabelbetegnelse, inkludert lederoppbygning."),
+        "manufacturer": ("Fabrikat", "Oppgi kabelprodusenten som står i databladet."),
         "neutral_model": ("Fra kabeldatablad", "Velg dokumentert utførelse for nøytrallederen. Et tomt valg lar N stå uavklart."),
         "n_area": ("Ved egne N-data", "Angi tverrsnittet til en separat dokumentert N-leder."),
         "n_rho": ("Ved egne N-data", "Angi dokumentert resistivitet ved driftstemperaturen til N."),
@@ -515,6 +677,11 @@ def _edit_row(parent, original):
         "ampacity": ("Tabellstrøm i A", "Bruk strømføringsevnen i produsentens tabell ved de angitte referansebetingelsene."),
         "factor": ("Dokumentert faktor", "Oppgi samlet korreksjonsfaktor. Velg 1 bare når tabellverdien gjelder prosjektets faktiske forhold."),
         "temperature": ("Tabellens omgivelse", "Oppgi omgivelsestemperaturen som produsentens strømverdi gjelder ved, i °C."),
+        "installation": ("Forlegning i tabellen", "Velg referanseinstallasjonsmetode E når strømverdien gjelder flerlederkabel i luft."),
+        "cable_e_circuits": ("Antall kurser", "Angi antall grupperte, belastede kurser i tabellgrunnlaget."),
+        "cable_e_spacing": ("Kabelavstand i tabellen", "Velg avstanden som den dokumenterte strømføringsevnen gjelder for."),
+        "cable_e_support": ("Føring i tabellen", "Velg typen bro eller stige i tabellgrunnlaget."),
+        "cable_e_trays": ("Antall broer eller stiger", "Oppgi antall broer eller stiger som inngår i tabellgrunnlaget."),
         "conductor_limit": ("Fra kabeldatablad", "Bruk høyeste tillatte ledertemperatur ved kontinuerlig belastning, i °C."),
         "reference": ("Datablad, utgave og rad", "Angi kilden som dokumenterer strømføringsevnen ved valgt installasjon."),
         "conditions": ("Forlegning og temperatur", "Beskriv referanseinstallasjon, antall belastede ledere og andre betingelser for tabellverdien."),
@@ -523,32 +690,56 @@ def _edit_row(parent, original):
         "dc_rho_max": ("Resistivitet i Ω·mm²/m", "Oppgi ledermaterialets dokumenterte resistivitet ved temperaturen brukt for minste DC-feilstrøm."),
     }
     options = {"family": ("BFOU", "RFOU", "PN", "RK", "RKK"), "cores": (1, 2, 3, 4, 5),
+               "installation": (METHOD_E_LABEL, WIRE_A1, WIRE_B1, GENERAL, CUSTOM),
                "material": ("Cu", "Al"), "area": (1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120),
                "factor": ("1",), "temperature": (30, 40, 45, 50, 60, 70, 80, 85, 90)}
     purposes = {"Kraftkabel": "power", "Strømføringsevne ikke oppgitt": "unrated", "Datakabel": "data", "Instrumentkabel": "instrument"}
     n_models = {"Samme impedans som fase": "same", "Egne N-data": "separate", "Ingen N-leder": "none"}
+    e_widgets = []
     for i, key in enumerate(keys):
         label = "Bruksområde" if key == "usage" else FIELDS[key]
-        ttk.Label(frame, text=label).grid(row=i, column=0, sticky="w", pady=2)
-        value = original.get(key, "")
+        caption = ttk.Label(frame, text=label)
+        caption.grid(row=i, column=0, sticky="w", pady=2)
+        value = cable_manufacturer(original) if key == "manufacturer" else original.get(key, "")
+        if key == "installation" and value == "E":
+            value = METHOD_E_LABEL
         options_by_label = purposes if key == "usage" else n_models if key == "neutral_model" else None
+        if key in e_specs and e_specs[key].choices:
+            options_by_label = {label: value for value, label in e_specs[key].choices if value}
         if options_by_label:
             value = next((text for text, code in options_by_label.items() if code == value), value)
         var = tk.StringVar(frame, value=value)
         entries[key] = var
         prompt, hint = hints[key]
         widget = guided_input(
-            frame, var, "cable_record_" + key, width=35, label=label,
+            frame, var, "cable_record_" + key, name=key, width=35, label=label,
             prompt=prompt, hint=hint, choices=("", *options_by_label) if options_by_label else None,
-            suggestions=tuple(str(x).replace(".", ",") for x in options.get(key, ())), numeric=key in NUMERIC,
+            suggestions=tuple(_fmt(x) if isinstance(x, (int, float)) else str(x)
+                              for x in options.get(key, ())), numeric=key in NUMERIC,
         )
         widget.grid(row=i, column=1, sticky="ew", pady=2)
+        if key in e_specs:
+            e_widgets.extend((caption, widget))
+    def show_e_route(*_):
+        is_e = entries["installation"].get().strip() in ("E", METHOD_E_LABEL)
+        for widget in e_widgets:
+            if is_e:
+                widget.grid()
+            else:
+                widget.grid_remove()
+    entries["installation"].trace_add("write", show_e_route)
+    show_e_route()
     answer = None
 
     def save():
         nonlocal answer
         try:
             row = {k: var.get() for k, var in entries.items()}
+            if row["installation"].strip() in ("E", METHOD_E_LABEL):
+                row["installation"] = "E"
+            else:
+                for key in e_specs:
+                    row.pop(key)
             row["usage"] = purposes.get(row["usage"], row["usage"])
             row["neutral_model"] = n_models.get(row["neutral_model"], row["neutral_model"])
             answer = normalized(row)
@@ -566,7 +757,7 @@ def _edit_row(parent, original):
     return answer
 
 
-def _library(master, project=None, edge=None, *, ambient=None):
+def _library(master, project=None, edge=None, *, ambient=None, manufacturer=None):
     manager = edge is None
     try:
         original = read_company()
@@ -587,7 +778,7 @@ def _library(master, project=None, edge=None, *, ambient=None):
     win = tk.Toplevel(master)
     win.transient(master)
     win.title("Administrer kabelbibliotek" if manager else "Velg kabel")
-    from native_layout import place_dialog, ui_font, wrap_at_width
+    from native_layout import filter_grid, place_dialog, ui_font, wrap_at_width
     place_dialog(win, master, (1040, 760), (620, 480))
     body = ttk.Frame(win, padding=12)
     body.pack(expand=True, fill="both")
@@ -609,14 +800,14 @@ def _library(master, project=None, edge=None, *, ambient=None):
     edge_data = {} if manager else edge["data"]
     current_basis = edge_data.get("cable_basis", {})
     previous_search = getattr(master, "_voltverk_last_cable_name", "")
-    q = tk.StringVar(value=previous_search if not manager and not current_basis else "")
+    q = tk.StringVar(value=previous_search if not manager and not current_basis and not manufacturer else "")
     family = tk.StringVar(value="Alle familier")
     origin = tk.StringVar(value="Alle kataloger")
-    ttk.Label(top, text="Søk").pack(side="left")
+    all_brands = "Alle fabrikater"
+    brand = tk.StringVar(value=manufacturer or all_brands)
+    bc = ttk.Combobox(top, name="manufacturer", textvariable=brand, state="readonly", width=14)
     search = guided_input(top, q, "filter_cable", name="product_search", width=24, prompt="Søk i kabelbetegnelse", hint="Skriv hele eller deler av betegnelsen fra kabeldatabladet.")
-    search.pack(side="left", padx=4)
     fc = ttk.Combobox(top, textvariable=family, state="readonly", width=18)
-    fc.pack(side="left", padx=2)
     oc = ttk.Combobox(
         top,
         textvariable=origin,
@@ -626,7 +817,9 @@ def _library(master, project=None, edge=None, *, ambient=None):
         if manager
         else ("Alle kataloger", "Standard", "Bedrift", "Prosjekt"),
     )
-    oc.pack(side="left", padx=2)
+    filter_grid(top, [(ttk.Label(top, text=label), field) for label, field in (
+        ("Søk i kabelbetegnelse", search), ("Fabrikat", bc), ("Kabeltype / familie", fc), ("Katalog", oc)
+    )], columns=4, min_width=140)
     dims = ttk.Frame(filters)
     dims.pack(fill="x", pady=(4,0))
     conductor_filter = tk.StringVar(win, "Alle")
@@ -641,6 +834,7 @@ def _library(master, project=None, edge=None, *, ambient=None):
     dimension("Tverrsnitt (mm²)", area_filter, "area")
     def reset_filters():
         q.set("")
+        brand.set(all_brands)
         family.set("Alle familier")
         origin.set("Alle kataloger")
         conductor_filter.set("Alle")
@@ -649,7 +843,7 @@ def _library(master, project=None, edge=None, *, ambient=None):
     ttk.Label(dims, textvariable=total).pack(side="right", padx=4)
     holder = ttk.Frame(body)
     holder.grid(row=2, sticky="nsew")
-    columns = [("name", "Variant", 315), ("area", "mm²", 58)]
+    columns = [("name", "Kabeltype/-lederløsning", 285), ("area", "mm²", 58)]
     if not manager:
         columns.extend([("fit", "Kabelreferanse", 126), ("overload", "Overlastvern", 108)])
     columns.extend([("voltage", "U₀/U", 86), ("ampacity", "Tabellstrøm [A]", 116), ("source", "Katalog", 80)])
@@ -714,11 +908,20 @@ def _library(master, project=None, edge=None, *, ambient=None):
         sel = tree.selection()
         return rows[int(sel[0])] if sel else (None, None, None)
 
-    variants = {(r["name"],r.get("family"),r.get("area"),r["reference"]):r for r in standard}
+    variants = {product_key(r): r for r in standard}
+    installed_pairs = [(item["data"]["cable_basis"], item["data"]["cable_product"])
+                       for item in (project or {}).get("edges", [])
+                       if item["data"].get("cable_basis") and item["data"].get("cable_product")]
+
     def raw_row(source, row):
         if source == "Prosjekt":
-            product = edge_data.get("cable_product") or {}
-            return product if product_key(product) == product_key(row) else variants.get(product_key(row), row)
+            # Old project catalogues contain configured rows. The same physical
+            # product can have several documented installation-specific ratings.
+            for installed, product in installed_pairs:
+                if installed == row:
+                    return product
+            if row.get("method") in ("B4", "PVC70"):
+                return variants.get(product_key(row), row)
         return row
 
     def proposed():
@@ -785,12 +988,9 @@ def _library(master, project=None, edge=None, *, ambient=None):
         technical = ""
         evaluation = "Velg en kabelvariant for å se vurderingen i denne kursen."
         if row:
-            tech_fields = ("family","usage","voltage","material","cores","area","r20","r90","x50","x60",
-                           "rho","x_ohm_km","reference")
-            technical = "\n".join(f"{FIELDS[k]}   {row[k]}" for k in tech_fields if k in row)
-            ceiling = conductor_limit(row)
-            if ceiling is not None:
-                technical += f"\nTillatt kontinuerlig ledertemperatur   {ceiling:g} °C"
+            tech = _product_details(row)
+            tech.extend((FIELDS[k], row[k]) for k in ("rho", "x_ohm_km") if k in row)
+            technical = _detail_text(tech)
             try:
                 after = None if manager else proposed()
                 picked = row if manager else after["cable_basis"]
@@ -878,12 +1078,16 @@ def _library(master, project=None, edge=None, *, ambient=None):
             )
             for i, row in enumerate(items)
         ]
+        brands = sorted({cable_manufacturer(r) for _, _, r in rows} - {""}, key=str.casefold)
+        bc.configure(values=(all_brands, *brands))
         families = sorted({r.get("family") or "Egendefinert" for _, _, r in rows})
         fc.configure(values=("Alle familier", *families))
         tree.delete(*tree.get_children())
         words = q.get().casefold().replace("×", "x").replace(",", ".").split()
         selected = None
         for i, (src, idx, r) in enumerate(rows):
+            if brand.get() != all_brands and cable_manufacturer(r) != brand.get():
+                continue
             if any(var.get() != "Alle" and (k not in r or var.get() != _fmt(r[k]))
                    for var, k in ((conductor_filter,"cores"),(area_filter,"area"))):
                 continue
@@ -944,7 +1148,12 @@ def _library(master, project=None, edge=None, *, ambient=None):
             if not local:
                 return
             row = local["cable_basis"]
-            result = (project_rows if row in project_rows else [*project_rows, row], local)
+            # A case-specific correction is applied anew whenever this product
+            # is selected in another course, from its original documented row.
+            keep_product = (row.get("installation") == "E" or local.get("cable_factor") is not None
+                            or local.get("cable_extra_factor", 1) != 1)
+            catalogue_row = local["cable_product"] if keep_product else row
+            result = (project_rows if catalogue_row in project_rows else [*project_rows, catalogue_row], local)
             master._voltverk_last_cable_name = row["name"]
         win.destroy()
 
@@ -969,6 +1178,7 @@ def _library(master, project=None, edge=None, *, ambient=None):
             company[idx] = new
         else:
             company.append(new)
+        brand.set(all_brands)
         family.set("Alle familier")
         origin.set("Bedrift")
         q.set("")
@@ -1021,7 +1231,7 @@ def _library(master, project=None, edge=None, *, ambient=None):
     )
     apply_btn.pack(side="right")
     ttk.Button(actions, text="Avbryt", command=win.destroy).pack(side="right", padx=4)
-    for var in (q, family, origin, conductor_filter, area_filter):
+    for var in (q, brand, family, origin, conductor_filter, area_filter):
         var.trace_add("write", refresh)
     tree.bind("<<TreeviewSelect>>", update)
     tree.bind(
@@ -1040,24 +1250,23 @@ def _library(master, project=None, edge=None, *, ambient=None):
     return result
 
 
-def choose_cable(master, project, edge, *, ambient=None):
-    return _library(master, project, edge, ambient=ambient)
+def choose_cable(master, project, edge, *, ambient=None, manufacturer=None):
+    return _library(master, project, edge, ambient=ambient, manufacturer=manufacturer)
 
 
 def manage_cables(master):
     return _library(master)
 
 
-def larger_profiles(edge_data):
-    """Next catalogue sizes in the same series, installation and electrical configuration."""
+def larger_installations(edge_data, network):
+    """Evaluate larger sizes in this series with the same actual route and supply."""
     from re import search
 
     basis = edge_data.get("cable_basis") or {}
-    if basis.get("method") not in ("B4", "PVC70") or basis.get("installation") in (
-        "",
-        None,
-        CUSTOM,
-    ):
+    # A documented override for the installed cross-section cannot qualify a different product.
+    if (basis.get("method") not in ("B4", "PVC70") or
+        basis.get("installation") not in (GENERAL, WIRE_A1, WIRE_B1) or
+        basis.get("manual_ref") or course_installation(edge_data).get("cable_factor") is not None):
         return []
     if rating_issue(edge_data)[0] or basis.get("usage") != "power" or not basis.get("area"):
         return []
@@ -1079,13 +1288,17 @@ def larger_profiles(edge_data):
             basis
         ):
             continue
-        configured = configure(
-            row,
-            installation=basis["installation"],
-            temperature=basis["temperature"],
-            grouping=basis["grouping"],
-            hz={"50 Hz": 50, "60 Hz": 60, "DC": 0}[basis["frequency"]],
-        )
-        if "ampacity" in configured:
-            found.append(normalized(configured))
-    return sorted(found, key=lambda row: row["area"])
+        data = select_installed_cable(edge_data, row, network)
+        if data.get("iz") is not None:
+            found.append(data)
+    return sorted(found, key=lambda data: data["area"])
+
+
+def larger_profiles(edge_data):
+    """Return candidate catalogue profiles using the stored installation context."""
+    basis = edge_data.get("cable_basis") or {}
+    frequency = basis.get("frequency")
+    network = {"ambient_temp": basis.get("temperature"), "installation": basis.get("installation"),
+               "system": "DC" if frequency == "DC" else "AC3",
+               "frequency": str(frequency or "").removesuffix(" Hz"), **(edge_data.get("cable_context") or {})}
+    return [data["cable_basis"] for data in larger_installations(edge_data, network)]

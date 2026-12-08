@@ -74,7 +74,9 @@ class CircuitFieldValues(unittest.TestCase):
         self.assertNotIn("rho", first_fields)
         self.assertIn("rho", manual_fields)
         self.assertNotIn("length", manual_fields)
-        self.assertTrue({"length", "ambient_temp", "installation", "cable_grouping", "cable_factor"} <= first_fields)
+        self.assertTrue({"length", "ambient_temp", "installation", "cable_grouping", "cable_extra_factor"} <= first_fields)
+        self.assertIn("cable_factor", manual_fields)
+        self.assertNotIn("cable_factor", first_fields)
         summary = dict(installed_cable_summary(data, {"ambient_temp": "90,0"}))
         self.assertEqual(summary["Omgivelsestemperatur"], "90 °C")
         self.assertEqual(summary["Korrigert Iz ved aktuell temperatur"], "Uavklart")
@@ -128,6 +130,44 @@ class NativeCircuitTabTests(unittest.TestCase):
         self.form = CircuitFields(
             self.book, self.p, ("node", obj["id"]), results=evaluate(self.p)
         )
+
+    def test_advanced_cable_controls_preserve_scopes_and_legacy_e_inputs(self):
+        from pathlib import Path
+        from cable_catalog import GENERAL
+        from circuit_editor import CircuitEditor
+        from project import load_project
+
+        p = load_project(Path(__file__).resolve().parents[1] / "examples" / "Febdok-referanse-230V-IT.voltverk")
+        edge = next(e for e in p["edges"] if e["id"] == "W1")
+        edge["data"]["local_only_settings"].append("future_scope")
+        edge["data"]["future_metadata"] = {"keep": 1}
+        editor = CircuitEditor(self.root, p, ("edge", "W1"))
+        form = editor.fields
+        self.assertEqual(form.variables["cable_e_circuits"].get(), "8")
+        self.assertEqual(form.values(), {})
+        method = form.fields["installation"]
+        form.variables["cable_e_circuits"].set("2,5")
+        with self.assertRaisesRegex(ValueError, "helt antall"):
+            form.values(focus_error=False)
+        form.variables["installation"].set(method.display(GENERAL))
+        self.assertNotIn("cable_e_circuits", form.values())
+        form.variables["installation"].set(method.display("E"))
+        self.assertEqual(form.variables["cable_e_circuits"].get(), "2,5")
+        form.variables["cable_e_circuits"].set("8")
+        form.open_section("Kontrollvalg og referanser")
+        form.widgets["skip_adiabatic"].invoke()
+        form.scope_choices["drop_limit"].set(True)
+        editor.norms.choice.set(editor.norms.labels["custom"])
+        editor.norms._choose()
+        editor.norms.draft_standard.set("IEC 60364")
+        editor.norms.scope.current(1)
+        editor.accept()
+        saved = next(e["data"] for e in editor.answer["edges"] if e["id"] == "W1")
+        self.assertTrue(saved["skip_adiabatic"])
+        self.assertEqual(saved["future_metadata"], {"keep": 1})
+        self.assertCountEqual(saved["local_only_settings"], ["ambient_temp", "installation",
+                              "future_scope", "drop_limit", "standard_profile", "standard"])
+        self.assertNotIn("skip_adiabatic", edge["data"])
 
     def test_cable_overload_preset_and_product_time_fields_are_editable(self):
         from field_guidance import IEC_OVERLOAD_RULE

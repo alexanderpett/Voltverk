@@ -454,6 +454,7 @@ tests = [
     "test_cable_table.CableLibrary.test_traceable_immutable_application",
     "test_cable_table.CableLibrary.test_identical_selection_preserves_later_qualified_fault_data",
     "test_cable_table.CableChoiceScreeningWindow.test_minimum_button_previews_candidate_and_only_apply_returns_new_product",
+    "test_cable_table.CableChoiceScreeningWindow.test_manufacturer_filter_and_reuse_of_documented_e_factor",
     "test_cable_screening.CableCandidateTests.test_candidate_never_reuses_previous_products_loop",
 ]
 
@@ -488,14 +489,31 @@ state = "automated"
 check = "Beregn korrigert strømføringsevne med gjeldende montasje og temperatur. Fjern utdaterte fase- og nøytralverdier og knytt tillegg til riktig kabel."
 boundary = "Utvalgte PVC- og katalogeksempler. Andre forlegninger og produsentvilkår trenger eget underlag."
 tests = [
+    "test_cable_table.CableRouteFactors.test_additional_and_total_factors_on_the_same_route",
+    "test_cable_table.CableRouteFactors.test_layout_change_requires_matching_current_rating",
     "test_cable_table.CableTemperature.test_hot_ambient_preserves_cable_but_removes_stale_ratings",
     "test_cable_table.CableTemperature.test_pvc_and_documented_high_temperature_company_row",
     "test_cable_table.CableTemperature.test_course_conditions_before_and_after_catalogue_selection",
     "test_cable_table.CableTemperature.test_product_chosen_before_supply_follows_the_live_installation",
     "test_cable_table.CableTemperature.test_documented_supplement_tracks_its_physical_product",
     "test_cable_table.CableTemperature.test_neutral_model_respects_phase_count_pe_and_reduced_neutral",
+    "test_circuit_fields.NativeCircuitTabTests.test_advanced_cable_controls_preserve_scopes_and_legacy_e_inputs",
     "test_circuit_fields.CircuitFieldValues.test_first_cable_tab_hides_manual_impedance_and_blocks_stale_iz",
     "test_circuit_fields.CircuitFieldValues.test_changing_manual_ambient_requires_new_phase_and_neutral_ampacities",
+]
+
+[[cases]]
+id = "KABEL-OVERSIKT"
+role = "drawing"
+state = "automated"
+check = "Vis strøm, spenningsfall, lederparspenning, tap og lengdegrense for valgt kabel og driftsbilde med sporbare beregningsdata."
+boundary = "Syntetiske AC- og DC-kurser, med manglende grunnlag, åpen matevei, flere matinger og ulik fase- og nøytralleder."
+tests = [
+    "test_cable_overview.CableOverview.test_section_upstream_and_total_follow_cable_length_and_cited_limit",
+    "test_cable_overview.CableOverview.test_balanced_ac_and_confirmed_dc_return",
+    "test_cable_overview.CableOverview.test_phase_and_neutral_use_the_actual_pair_voltage_and_return_resistance",
+    "test_cable_overview.CableOverview.test_inactive_and_multisource_paths_never_reuse_other_edges",
+    "test_cable_overview.CableOverview.test_missing_data_preserve_independently_calculated_values",
 ]
 
 [[cases]]
@@ -505,6 +523,11 @@ state = "automated"
 check = "Behold originalen ved første åpning, ugyldige inndata, tilbakeføring og avbrudd. Samle godkjente endringer fra flere objekter i ett utkast."
 boundary = "Tk-navigasjon og syntetiske prosjektdata. Funksjonell kontroll av lagret eller forkastet utkast."
 tests = [
+    "test_cable_editor_ui.CableEditorWorkflow.test_values_follow_draft_length_and_advanced_data",
+    "test_cable_editor_ui.CableEditorWorkflow.test_switching_installation_method_ignores_only_inactive_values",
+    "test_cable_editor_ui.CableEditorWorkflow.test_catalogue_route_cancel_save_undo_and_reopen",
+    "test_cable_editor_ui.CableEditorWorkflow.test_compact_read_only_and_internal_connection",
+    "test_cable_editor_ui.CableEditorWorkflow.test_existing_free_text_installation_and_unknown_rating_survive_browsing",
     "test_circuit_editor.Transaction.test_replacing_rating_and_cable_inputs_only_invalidates_changed_draft",
     "test_circuit_editor.Modal.test_endpoint_fields_source_shortcut_and_draft_cancel",
     "test_circuit_editor.Modal.test_sparse_navigation_cancel_and_ok_are_single_transaction",

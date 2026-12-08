@@ -51,9 +51,7 @@ def trial_cable(project, area, *, proxy_rating=False, document_loop=True):
     raw = next(r for r in standard_rows() if r["name"] == name)
     changes = {}
     if proxy_rating:
-        changes.update(installation=GENERAL, cable_grouping=BUNCHED,
-                       cable_factor=1.10 * .85 * .70,
-                       cable_factor_ref="Øving: B.4 ved 35 °C × gruppefaktor ved >6 kabler × annen faktor 0,70")
+        changes.update(installation=GENERAL, cable_grouping=BUNCHED, cable_extra_factor=.70)
     after = select_installed_cable(dict(cable["data"], **changes), raw, electrical)
     if document_loop:
         after.update(loop_kind="LL", loop_r_cold=2 * raw["r20"], loop_r_hot=2 * raw["r90"],
