@@ -1,7 +1,6 @@
 """Candidate screening in the active, electrically continuous installation section."""
 
 from copy import deepcopy
-from math import isclose, sqrt
 import re
 from dataclasses import dataclass
 
@@ -171,10 +170,10 @@ def characteristic_data(data, context):
         reason = conflict
     elif bus in ("AC1", "AC3"):
         ranges = data.get("icu_ratings")
-        ln = bus == "AC1" and context.get("fault_type") == "LN"
-        if ln and voltage and isclose(voltage, 400 / sqrt(3), rel_tol=1e-7):
-            voltage = 230
-        limits = ("icn1_voltage", "icn_voltage", "icu_voltage") if ln else ("icn_voltage", "icu_voltage")
+        single_pole_fault = bus == "AC1" and context.get("fault_type") in ("LN", "LPE")
+        if single_pole_fault:
+            _, voltage, _ = breaking_test_scope(data, bus, voltage, context["fault_type"])
+        limits = ("icn1_voltage", "icn_voltage", "icu_voltage") if single_pole_fault else ("icn_voltage", "icu_voltage")
         conditions = [str(data[k]) for k in limits if data.get(k)]
         if ranges and isinstance(ranges, list):
             supported = voltage is not None and any(

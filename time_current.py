@@ -91,6 +91,7 @@ def fields_for_curve(data):
         "icn_standard",
         "icn_ka",
         "icn1_ka",
+        "icn1_standard",
         "icn1_voltage",
         "icn1_ref",
         "icu_standard",
