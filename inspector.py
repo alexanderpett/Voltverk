@@ -507,6 +507,17 @@ def review_input_change(kind, before, values, edited):
                 values.pop(key)
                 cleared.append(key)
 
+        if not profile:
+            from cable_table import E_LAYOUT
+            route_change = bool(changed & {"installation", "cable_grouping", "cable_factor"})
+            if values.get("installation") == "E" and changed.intersection(E_LAYOUT):
+                route_change = True
+            if "cable_extra_factor" in changed and (before.get("cable_extra_factor") or 1) != (values.get("cable_extra_factor") or 1):
+                route_change = True
+            if route_change:
+                clear("iz")
+                clear("neutral_iz")
+
         if "ambient_temp" in changed:
             from cable_catalog import ambient_value
 
@@ -647,6 +658,7 @@ class Inspector(ttk.Frame):
         self._skips = {}
         self._edited = set()
         self.on_coordination = self.on_cable_table = self.on_equipment = self.on_upstream = None
+        self.on_cable_editor = None
         self.on_norm_basis = None
         self._tooltips_enabled = True
         self._tip = self._tip_after = None
@@ -1198,8 +1210,8 @@ class Inspector(ttk.Frame):
         if kind in ("breaker", "motor_protection") and self.on_equipment:
             self.on_equipment()
             return
-        if kind == "edge" and self.on_cable_table:
-            self.on_cable_table()
+        if kind == "edge" and self.on_cable_editor:
+            self.on_cable_editor()
             return
         win = tk.Toplevel(self)
         win.title(TYPES.get(kind, kind) + " · komponentveiviser")

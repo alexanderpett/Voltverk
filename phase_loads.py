@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from math import hypot, isfinite, sqrt
 
 from cable_catalog import rating_issue
-from engine import Checks, fmt, number, protection_current, ref
+from engine import Checks, cable_loss_kw, fmt, number, protection_current, ref
 
 PHASES = ("L1-N", "L2-N", "L3-N")
 LINE_PAIRS = ("L1-L2", "L2-L3", "L3-L1")
@@ -249,7 +249,7 @@ def _segment(data, demand, selected, has_neutral):
     return values
 
 
-def _drop_rows(result, edge, wanted, segment, total, volts, ll):
+def _drop_rows(result, edge, wanted, segment, total, volts, ll, loss_kw):
     data = edge["data"]
     wire = data.get("kind") == "wire"
     key = "connection" if wire else "drop"
@@ -262,6 +262,8 @@ def _drop_rows(result, edge, wanted, segment, total, volts, ll):
         phase_connection=wanted,
         per_phase_segment_v=segvals,
         per_phase_total_v=totals,
+        per_phase_nominal_v=nominal,
+        cable_loss_kw=loss_kw,
         nominal_voltage=nominal[pairs[0]] if len(set(nominal.values())) == 1 else None,
         unit="%",
     )
@@ -419,10 +421,13 @@ def _solve_scope(children, nodes, incoming, source, order, result, row_phases, b
             breakers[j] = breaker
             seg = _segment(data, flow, allocation, has_neutral[j])
             total[j] = _add(total[i], seg)
-            _drop_rows(result, e, allocation, seg, total[j], volts if has_neutral[j] else None, ll)
+            currents = flow.currents()
+            loss = None
+            if data.get("kind") != "wire" and not flow.missing:
+                loss = cable_loss_kw(data, (currents[k] for k in ("L1", "L2", "L3")), currents["N"])
+            _drop_rows(result, e, allocation, seg, total[j], volts if has_neutral[j] else None, ll, loss)
             if data.get("kind") == "wire":
                 continue
-            currents = flow.currents()
             amps = None if flow.missing else max(currents[f"L{k}"] for k in (1, 2, 3))
             # Reuse phase-conductor cable verification; neutral ampacity is a
             # separate criterion because a smaller return conductor is possible.

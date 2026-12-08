@@ -8,7 +8,7 @@ APPLICATION_ICONS = ("assets/voltverk-16.png", "assets/voltverk-32.png", "assets
 GUIDE_FILES = (
     "docs/verndekning.md", "docs/kurveavlesning.md", "docs/kravdekning.md",
     "docs/lysbuegrunnlag.md", "docs/lysbuevisning.png", "docs/lysbue-konstruksjonsdata.png",
-    "docs/febdok-referanse.md", "qa/README.md", "qa/coverage.toml", "qa/run.py",
+    "docs/febdok-referanse.md", "docs/kabelmeny.png", "qa/README.md", "qa/coverage.toml", "qa/run.py",
     ".codex/agents/voltverk_drawing.toml", ".codex/agents/voltverk_stress.toml",
     ".codex/agents/voltverk_standards.toml", ".codex/agents/voltverk_mapper.toml",
     ".codex/agents/voltverk_repair.toml", ".codex/agents/voltverk_verify.toml",
@@ -36,6 +36,7 @@ PUBLIC_TESTS = (
     "tests/test_special_checks.py",
     "tests/test_cable_screening.py",
     "tests/test_cable_table.py",
+    "tests/test_cable_editor_ui.py", "tests/test_cable_overview.py",
     "tests/test_circuit_editor.py",
     "tests/test_circuit_fields.py",
     "tests/test_coupled_sources.py",

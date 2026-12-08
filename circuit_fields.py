@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import re
 import tkinter as tk
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from math import isfinite
 from tkinter import ttk
 
-from native_layout import field_label_width, ui_font
+from native_layout import ScrollableForm, field_label_width, ui_font
 from cable_catalog import GENERAL, CUSTOM, WIRE_A1, WIRE_B1, GROUPS, WIRE_GROUPS, rating_issue
 from cable_table import cable_network, course_installation, rating_context, select_installed_cable
 from field_guidance import fill_iec_overload, guided_input, inherited_context, reference_options
@@ -18,7 +19,10 @@ from inspector import (
     AC_CABLE,
     AC_SOURCE,
     BASELINE,
+    BASIS,
     BOUND,
+    CRITERIA,
+    OBJECT_CHECKS,
     CABLE,
     CAPACITY,
     CONVERTER,
@@ -88,6 +92,58 @@ class SignedNumber(Field):
         if not isfinite(value):
             raise ValueError("Skriv inn et endelig tall.")
         return value
+
+
+class PositiveCount(Field):
+    """Counts represent physical circuits and supports, so fractional input is invalid."""
+
+    def read(self, raw):
+        value = super().read(raw)
+        if value is None:
+            return None
+        if not value.is_integer():
+            raise ValueError("Oppgi et helt antall.")
+        return int(value)
+
+
+@dataclass(frozen=True)
+class _DefaultOnFlag(Field):
+    asserted: bool = True
+
+    def display(self, value):
+        return "off" if value is self.asserted else "on"
+
+    def read(self, raw):
+        return self.asserted if raw == "off" else None
+
+
+METHOD_E_LABEL = "E · Flerleder i luft (inkl. stige)"
+E_ROUTE_FIELDS = (
+    PositiveCount("cable_e_circuits", "Antall grupperte kurser", minimum=1),
+    choice("cable_e_spacing", "Avstand mellom kabler", (
+        ("Uten avstand", "Uten avstand"), ("Med avstand", "Med avstand"))),
+    choice("cable_e_support", "Føring", tuple((v, v) for v in
+           ("Stiger, knekter mm.", "Perforert kabelbro", "Uperforert kabelbro"))),
+    PositiveCount("cable_e_trays", "Antall broer / stiger", minimum=1),
+)
+CABLE_PRIMARY_KEYS = {
+    "length", "installation", "ambient_temp", "cable_grouping", "cable_extra_factor",
+    *(f.key for f in E_ROUTE_FIELDS),
+}
+
+
+def cable_field_initial(key, data):
+    """Preserve older snapshots and the factor identity without creating a project override."""
+    value = data.get(key)
+    if value is not None:
+        return value
+    if key == "cable_extra_factor":
+        return 1
+    route = course_installation(data)
+    if key == "cable_e_circuits" and route.get("installation") == "E":
+        match = re.fullmatch(r"(\d+) (?:krets|kretser)", str(route.get("cable_grouping", "")))
+        return int(match[1]) if match else None
+    return route.get(key)
 
 
 FREQ = positive("frequency", "Frekvens (Hz)")
@@ -485,9 +541,13 @@ def _groups_for(project, scope, obj):
         def route_choice(key, title, available):
             existing = route.get(key)
             items = list(available)
+            if key == "installation":
+                items.append("E")
             if existing and existing not in items:
                 items.append(existing)
-            return F(key, title, choices=(("", "Fra matevei eller kabeltabell"), *((v, v) for v in items)))
+            options = [(value, METHOD_E_LABEL if key == "installation" and value == "E" else value)
+                       for value in items]
+            return F(key, title, choices=(("", "Fra matevei eller kabeltabell"), *options))
         return [
             (
                 "Kabel",
@@ -497,8 +557,8 @@ def _groups_for(project, scope, obj):
                         route_choice("installation", "Forlegningsmåte", methods),
                         SignedNumber("ambient_temp", "Omgivelsestemperatur (°C)"),
                         route_choice("cable_grouping", "Gruppering", groups),
-                        positive("cable_factor", "Samlet korreksjonsfaktor (egen)"),
-                        F("cable_factor_ref", "Grunnlag for egen faktor"),
+                        positive("cable_extra_factor", "Annen korreksjonsfaktor"),
+                        *E_ROUTE_FIELDS,
                     ), ""),
                     ("Tilkobling", REFS, ""),
                 ],
@@ -507,6 +567,10 @@ def _groups_for(project, scope, obj):
             (
                 "Manuelle kabeldata",
                 [
+                    ("Overstyrt korreksjonsfaktor", (
+                        positive("cable_factor", "Samlet korreksjonsfaktor (egen)"),
+                        F("cable_factor_ref", "Grunnlag for egen faktor"),
+                    ), "Samlet faktor erstatter tabellens temperatur- og grupperingsfaktorer. Oppgi dokumentgrunnlaget."),
                     (
                         "Faseledere",
                         (
@@ -532,7 +596,7 @@ def _groups_for(project, scope, obj):
                     ("Spenningsfall", DROP, ""),
                     ("Dokumentert brytetid for valgt feiltype", TIME if ac else tuple(
                         f for f in TIME if f.key not in ("time_case", "time_device_id", "time_source_ref")),
-                     "Velg feiltype, vern og driftsbilde som dokumentet gjelder. Kravet til kortslutning ved kursende har egen fane."
+                     "Velg feiltype, vern og driftsbilde som dokumentet gjelder. Kravet ved kursenden angis under «Kortslutning ved kursende»."
                      if ac else "Velg DC og driftsbildet som gjelder for det dokumenterte tidsgrunnlaget."),
                     (
                         "Samkjøring ved tomgang",
@@ -876,7 +940,7 @@ class _Page(ttk.Frame):
 class CircuitFields:
     """Typed tabs for one object. values() returns edits, with None for explicit clearing."""
 
-    def __init__(self, parent, project, selection, *, results=None):
+    def __init__(self, parent, project, selection, *, results=None, cable_layout=None):
         self.parent = parent
         self.project = project
         self.selection = tuple(selection)
@@ -902,6 +966,10 @@ class CircuitFields:
         )
         self.fault_inputs = None
         self.confirm_shock = False
+        self.cable_layout = cable_layout
+        self.cable_topics = {}
+        self.active_section = ""
+        self.scope_choices = {}
         shock_blocks = {}
         tabs = groups_for(project, scope, self.obj)
         if self.is_upstream:
@@ -922,6 +990,9 @@ class CircuitFields:
                 tabs.insert(slot, ("Kortslutningsdata", [("DC-kildemodell", DC_SOURCE, "")]))
             else:
                 tabs.insert(slot, ("Kortslutningsdata", []))
+        if cable_layout is not None:
+            self._cable_pages(cable_layout, tabs, shock_blocks)
+            tabs = ()
         for title, groups in tabs:
             page = _Page(parent)
             page.help_text = tk.StringVar(page, "Velg et felt for veiledning. F1 viser felthjelpen.")
@@ -946,18 +1017,7 @@ class CircuitFields:
                 block = page.block(group_title)
                 if title == SHOCK_TAB and group_title in {info[0] for info in SHOCK_METHODS.values()}:
                     shock_blocks[group_title] = block
-                for row, field in enumerate(fields):
-                    self._add_field(page, block, row, field)
-                if hint:
-                    self._note(block, len(fields), hint)
-                if fields == I2_RULES:
-                    ttk.Button(block, text="Bruk generelt IEC-krav (1,45 × Iz)",
-                               command=lambda: fill_iec_overload(self.variables)).grid(
-                                   row=len(fields) + 1, column=0, columnspan=2, sticky="w", pady=4)
-                if title == SHOCK_TAB and group_title == SHOCK_METHODS["ads"][0]:
-                    ttk.Button(block, text="Bekreft studie for aktiv matevei",
-                               command=self._confirm_shock_study).grid(
-                                   row=len(fields) + 1, column=0, columnspan=2, sticky="w", pady=4)
+                self._fill_group(page, block, fields, hint, title, group_title)
             if self.is_upstream and title == "Kortslutningsdata" and not groups:
                 self.fault_inputs = FaultInputs(page, self.data, self.effective)
             if self.is_upstream and title == ("Mating" if self.kind == "source" else "Nettsystem"):
@@ -994,6 +1054,142 @@ class CircuitFields:
             for key in rated_fields:
                 self.variables[key].trace_add("write", refresh_proposals)
 
+    def _fill_group(self, page, block, fields, hint, title, group_title):
+        for row, field in enumerate(fields):
+            self._add_field(page, block, row, field)
+        if hint:
+            self._note(block, len(fields), hint)
+        if fields == I2_RULES:
+            ttk.Button(block, text="Bruk generelt IEC-krav (1,45 × Iz)",
+                       command=lambda: fill_iec_overload(self.variables)).grid(
+                           row=len(fields) + 1, column=0, columnspan=2, sticky="w", pady=4)
+        if title == SHOCK_TAB and group_title == SHOCK_METHODS["ads"][0]:
+            ttk.Button(block, text="Bekreft studie for aktiv matevei",
+                       command=self._confirm_shock_study).grid(
+                           row=len(fields) + 1, column=0, columnspan=2, sticky="w", pady=4)
+
+    def _cable_pages(self, layout, tabs, shock_blocks):
+        self.pages["Kabel"] = layout.main_page
+        page = ScrollableForm(self.parent, horizontal=False)
+        page.view = page.canvas
+        page.help_text = tk.StringVar(page)
+        self.pages["Avansert"] = page
+        self.parent.add(page, text="Avansert")
+        self.sections = {}
+        self.advanced_block("Manuelle kabeldata")
+        by_topic = dict(tabs)
+        for group_title, fields, _ in by_topic.pop("Kabel"):
+            for field in fields:
+                if field.key in CABLE_PRIMARY_KEYS:
+                    layout.add_field(self, field)
+            remaining = tuple(f for f in fields if f.key not in CABLE_PRIMARY_KEYS)
+            if remaining:
+                by_topic.setdefault("Dokumentasjon", []).append((group_title, remaining, ""))
+        by_topic["Dokumentasjon"].extend((
+            ("Utstyr og kildedata", APPARATUS, ""),
+            ("Sertifikat og Ex-merking", META[3:6], ""),
+            ("Jordingsfunksjoner", EARTH, ""),
+            ("Lokale nettverdier", (SYSTEM, VOLTAGE, FREQ, EARTHING),
+             "Tomme nettverdier følger prosjektet og kursens matevei."),
+        ))
+        for topic, groups in by_topic.items():
+            body = self.advanced_block(topic)
+            for title, fields, hint in groups:
+                block = self._advanced_group(body, title)
+                for field in fields:
+                    self.cable_topics[field.key] = topic
+                self._fill_group(page, block, fields, hint, topic, title)
+                if topic == SHOCK_TAB and title in {v[0] for v in SHOCK_METHODS.values()}:
+                    shock_blocks[title] = block
+        self._cable_rules(page)
+        help_line = ttk.Label(page, textvariable=page.help_text, anchor="w", foreground="#48626d",
+                              wraplength=450, justify="left", padding=(7, 4))
+        help_line.grid(row=2, column=0, sticky="ew")
+        page.bind("<Configure>", lambda e: help_line.configure(wraplength=max(160, e.width-36)), add=True)
+        page.bind_fields()
+
+    @staticmethod
+    def _advanced_group(body, title):
+        grid = body.field_groups
+        block = ttk.LabelFrame(grid, text=title, padding=(8, 5))
+        block.grid(row=grid.grid_size()[1], column=0, sticky="ew", padx=2, pady=3)
+        block.columnconfigure(1, weight=1)
+        return block
+
+    def advanced_block(self, title):
+        """Return the section's content area; callers may pack additional controls here."""
+        if title not in self.sections:
+            page = self.pages["Avansert"]
+            outer = ttk.Frame(page.content)
+            outer.pack(fill="x", padx=6, pady=(3, 0))
+            button = ttk.Button(outer, text="▸  " + title,
+                                command=lambda: self.open_section("" if self.active_section == title else title))
+            button.cable_navigation = True
+            button.pack(fill="x")
+            interior = ttk.Frame(outer, padding=(8, 0))
+            grid = ttk.Frame(interior)
+            grid.columnconfigure(0, weight=1)
+            grid.pack(fill="x")
+            interior.field_groups = grid
+            self.sections[title] = button, interior
+        return self.sections[title][1]
+
+    def open_section(self, title):
+        if title and title not in self.sections:
+            return False
+        page = self.pages["Avansert"]
+        self.parent.select(page)
+        if self.active_section:
+            button, interior = self.sections[self.active_section]
+            button.configure(text="▸  " + self.active_section)
+            interior.pack_forget()
+        self.active_section = title
+        if title:
+            button, interior = self.sections[title]
+            button.configure(text="▾  " + title)
+            interior.pack(fill="x")
+            page.bind_fields()
+            page.update_idletasks()
+            y = button.winfo_rooty() - page.content.winfo_rooty()
+            page.canvas.yview_moveto(y / max(1, page.content.winfo_height()))
+        return True
+
+    def _cable_rules(self, page):
+        topic = "Kontrollvalg og referanser"
+        parent = self.advanced_block(topic)
+        scope = self._advanced_group(parent, "Arv og virkeområde")
+        self._flag(scope, 0, "inherit_settings", "Arv fra prosjekt og matevei", asserted=False,
+                   topic=topic)
+        ttk.Label(scope, text="Begrens disse lokale verdiene til denne forbindelsen").grid(
+            row=1, column=0, columnspan=2, sticky="w", pady=4)
+        for index, field in enumerate(BASIS):
+            value = tk.BooleanVar(scope, value=field.key in self.data.get("local_only_settings", []))
+            self.scope_choices[field.key] = value
+            ttk.Checkbutton(scope, text=field.label, variable=value).grid(
+                row=2 + index // 2, column=index % 2, sticky="w", pady=1)
+        keys = (*OBJECT_CHECKS["edge"], *("earth_" + role for role in ("pe", "is", "ie", "fe")))
+        for key in keys:
+            title = CRITERIA[key]
+            block = self._advanced_group(parent, title)
+            self._flag(block, 0, "skip_" + key, "Utfør kontroll", asserted=True, topic=topic)
+            for row, field in enumerate((F(key + "_standard", "Standard for kontrollen"),
+                                         F(key + "_ref", "Kravgrunnlag · utgave og punkt")), 1):
+                if field.key not in self.fields:
+                    self.cable_topics[field.key] = topic
+                    self._add_field(page, block, row, field)
+
+    def _flag(self, group, row, key, label, *, asserted, topic):
+        # Stored flags are sparse. Checking the default restores ordinary inheritance/checks.
+        field = _DefaultOnFlag(key, label, asserted=asserted)
+        display = field.display(self.data.get(key))
+        var = tk.StringVar(group, value=display)
+        widget = ttk.Checkbutton(group, text=label, variable=var, onvalue="on", offvalue="off")
+        widget.grid(row=row, column=0, columnspan=2, sticky="w")
+        self.fields[key], self.variables[key], self.widgets[key] = field, var, widget
+        self.original[key] = display
+        self.page_of[key] = self.pages["Avansert"]
+        self.cable_topics[key] = topic
+
     def _source_voltages(self, page):
         from upstream import network_expectations
         try:
@@ -1022,7 +1218,7 @@ class CircuitFields:
         display = self.data
         if self.data.get("cable_product"):
             network = cable_network(self.project, self.obj)
-            if rating_context(network) != self.data.get("cable_context"):
+            if rating_context(network, self.data) != self.data.get("cable_context"):
                 try:
                     display = select_installed_cable(self.data, self.data["cable_product"], network)
                 except (TypeError, ValueError):
@@ -1106,7 +1302,7 @@ class CircuitFields:
         ttk.Label(group, text=field.label, wraplength=field_label_width(group, field.label), justify="left").grid(
             row=row, column=0, sticky="w", pady=3, padx=(0, 8)
         )
-        current = self.data.get(key)
+        current = cable_field_initial(key, self.data) if self.cable_layout else self.data.get(key)
         if key == "source_type" and not current:
             from upstream import source_kind
             current = source_kind({**self.effective, **self.data})
@@ -1153,7 +1349,10 @@ class CircuitFields:
             return False
         widget = self.widgets[key]
         page = self.page_of[key]
-        self.parent.select(page)
+        if key in self.cable_topics:
+            self.open_section(self.cable_topics[key])
+        else:
+            self.parent.select(page)
         self.parent.update_idletasks()
         height = page.content.winfo_height()
         if height:
@@ -1204,13 +1403,24 @@ class CircuitFields:
 
     def _confirm_shock_study(self):
         self.confirm_shock = True
-        self.pages[SHOCK_TAB].help_text.set(
+        self.page_of["shock_method"].help_text.set(
             "Studien knyttes til gjeldende matevei og verninnstillinger når du bruker utkastet eller beregner med F5."
         )
 
-    def values(self):
+    def values_with_norms(self, norm_patch, *, focus_error=True):
+        patch = self.values(focus_error=focus_error)
+        if "local_only_settings" in patch and "local_only_settings" in norm_patch:
+            from standard_basis import PROFILE_KEYS
+            other = [k for k in patch["local_only_settings"] or () if k not in PROFILE_KEYS]
+            profile = [k for k in norm_patch["local_only_settings"] or () if k in PROFILE_KEYS]
+            norm_patch = dict(norm_patch, local_only_settings=other + profile or None)
+        return {**patch, **norm_patch}
+
+    def values(self, *, focus_error=True):
         patch = {}
         for key, var in self.variables.items():
+            if self.cable_layout and not self.cable_layout.route_active(key):
+                continue
             raw = var.get()
             if raw == self.original[key]:
                 continue
@@ -1218,10 +1428,17 @@ class CircuitFields:
             try:
                 value = field.read(raw)
             except ValueError as exc:
-                self.focus_field(key)
+                if focus_error:
+                    self.focus_field(key)
                 raise ValueError(f"{field.label}: {exc}") from None
             if value != self.data.get(key):
                 patch[key] = value
+        if self.scope_choices:
+            old = self.data.get("local_only_settings", [])
+            if any(var.get() != (key in old) for key, var in self.scope_choices.items()):
+                selected = [key for key in old if key not in self.scope_choices]
+                selected.extend(key for key, var in self.scope_choices.items() if var.get())
+                patch["local_only_settings"] = selected or None
         if self.is_upstream:
             from upstream import edit_network_fields
             updated = self.data

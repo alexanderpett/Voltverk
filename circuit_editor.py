@@ -592,6 +592,8 @@ class CircuitEditor(tk.Toplevel):
         self.endpoint_return = None
         self.key = selection
         self.answer = None
+        self.cable = None
+        self.cable_timer = None
         self.results = None
         self.building = False
         self.pending_message = ""
@@ -687,13 +689,16 @@ class CircuitEditor(tk.Toplevel):
 
     def _tab(self):
         selected = self.book.select()
-        return self.book.tab(selected, "text") if selected else ""
+        title = self.book.tab(selected, "text") if selected else ""
+        if self.cable and title == "Avansert":
+            return self.fields.active_section or title
+        return title
 
     def _endpoint_navigation(self):
         from circuit_fields import ENDPOINT_TAB
         from engineering import active_edges
 
-        page = self.fields.pages.get(ENDPOINT_TAB)
+        page = self.fields.advanced_block(ENDPOINT_TAB) if self.cable else self.fields.pages.get(ENDPOINT_TAB)
         if page:
             upstream = {e["target"]: e for e in active_edges(self.session.project)}
             link = next((e for e in upstream.values() if e["id"] == self.key[1]), None)
@@ -708,9 +713,10 @@ class CircuitEditor(tk.Toplevel):
                     if node["kind"] in ("board", "source"):
                         source_key = ("node", node["id"])
                         label = node["data"].get("tag") or node.get("name") or node["id"]
-                        ttk.Button(page, text=f"Kildens kortslutningsdata · {label}",
-                                   command=lambda: self._open_endpoint_source(source_key)).pack(
-                                       before=page.view, anchor="w", padx=8, pady=(4, 0))
+                        button = ttk.Button(page, text=f"Kildens kortslutningsdata · {label}",
+                                            command=lambda: self._open_endpoint_source(source_key))
+                        button.cable_navigation = True
+                        button.pack(anchor="w", padx=8, pady=(4, 0))
                     break
                 node = self.session.items.get(("node", previous["source"]))
         elif self.fields.is_upstream and self.endpoint_return:
@@ -746,14 +752,23 @@ class CircuitEditor(tk.Toplevel):
         for tab in self.book.tabs():
             if self.book.tab(tab, "text") == title:
                 self.book.select(tab)
-                break
+                return
+        if self.cable:
+            self.fields.open_section(title)
 
     def render(self, tab=""):
         from circuit_fields import CircuitFields
 
         self.building = True
         try:
+            self._cancel_cable_timer()
+            self.cable = None
             obj = self.obj
+            cable = self.key[0] == "edge" and obj["data"].get("kind", "cable") == "cable"
+            if cable:
+                self.identity.pack_forget()
+            elif not self.identity.winfo_manager():
+                self.identity.pack(before=self.body, fill="x")
             self.name.set(obj.get("name", ""))
             self.tag.set(obj["data"].get("tag", ""))
             if obj.get("kind") in LOAD_TYPES:
@@ -810,17 +825,14 @@ class CircuitEditor(tk.Toplevel):
                 return button
 
             coordination = None
-            if self.key[0] == "edge":
-                if obj["data"].get("kind", "cable") == "cable":
-                    action("Velg kabel…", self.pick_cable)
-                    action("Bekreft I²t-grunnlag…", self.confirm_energy)
-            else:
+            if self.key[0] != "edge":
                 if obj["kind"] in ("breaker", "motor_protection"):
                     action("Velg vern…", self.pick_equipment)
                     coordination = action("Strøm–tid / selektivitet…", self.adjust_protection)
                 else:
                     action("Utstyrsbibliotek…", self.pick_equipment)
-            action("Flere felt…", self.advanced)
+            if not cable:
+                action("Flere felt…", self.advanced)
             self._arrange_actions(self.picker.winfo_width())
 
             for child in self.body.winfo_children():
@@ -829,8 +841,11 @@ class CircuitEditor(tk.Toplevel):
             self.book.pack(fill="both", expand=True)
             if self.results is None:
                 self._evaluate()
+            if cable:
+                from cable_editor_ui import CablePage
+                self.cable = CablePage(self, self.book)
             self.fields = CircuitFields(
-                self.book, self.session.project, self.key, results=self.results
+                self.book, self.session.project, self.key, results=self.results, cable_layout=self.cable
             )
             self._endpoint_navigation()
             if self.fields.is_upstream:
@@ -841,22 +856,50 @@ class CircuitEditor(tk.Toplevel):
                         control.bind("<<ComboboxSelected>>", self._network_selection, add=True)
             from native_layout import ScrollableForm
             from standard_profile_ui import ProfileEditor
-            self.norm_page = ScrollableForm(self.book, horizontal=False)
-            self.book.add(self.norm_page, text="Normgrunnlag")
-            self.norms = ProfileEditor(self.norm_page.content, self.session.project, self.key)
+            if cable:
+                self.cable.finish(self.fields)
+                norm_parent = self.fields.advanced_block("Normgrunnlag")
+                details = self.fields.advanced_block("Dokumentasjon")
+                name_line = ttk.Frame(details, padding=6)
+                name_line.pack(fill="x")
+                ttk.Label(name_line, text="Navn i tegningen").pack(side="left", padx=(0, 8))
+                from field_guidance import guided_input
+                guided_input(name_line, self.name, "_name", width=28).pack(side="left")
+                actions = self.fields.advanced_block("Kortslutning ved kursende")
+                ttk.Button(actions, text="Bekreft I²t-grunnlag…", command=self.confirm_energy).pack(
+                    anchor="w", padx=8, pady=(4, 0))
+            else:
+                self.norm_page = ScrollableForm(self.book, horizontal=False)
+                self.book.add(self.norm_page, text="Normgrunnlag")
+                norm_parent = self.norm_page.content
+            self.norms = ProfileEditor(norm_parent, self.session.project, self.key)
             self.norms.pack(fill="x")
-            self.norm_page.bind_fields()
+            if not cable:
+                self.norm_page.bind_fields()
             self._result_tab()
             self._changed_indicator = False
 
             def mark_edited(*_):
-                if self.building or self._changed_indicator:
+                if self.building:
                     return
-                self._changed_indicator = True
-                self.fields.refresh_results([])
-                self._note("Redigerer utkast. F5 oppdaterer beregnede verdier.")
+                if self.cable:
+                    self._queue_cable_preview()
+                elif not self._changed_indicator:
+                    self._changed_indicator = True
+                    self.fields.refresh_results([])
+                    self._note("Redigerer utkast. F5 oppdaterer beregnede verdier.")
 
-            for var in self.fields.variables.values():
+            observed = list(self.fields.variables.values())
+            if cable:
+                observed.extend(self.fields.scope_choices.values())
+                self._preview_norms = {}
+                def check_norms(_event):
+                    if self.cable and not self.building and self.norms.changes(check=False) != self._preview_norms:
+                        self._queue_cable_preview()
+                self.cable.main_page.bind("<Map>", check_norms, add="+")
+                self.tree.bind("<Map>", check_norms, add="+")
+                self.cable.show_results(self.session.project, obj, self.results)
+            for var in observed:
                 var.trace_add("write", mark_edited)
             if tab:
                 self._select_tab(tab)
@@ -865,6 +908,13 @@ class CircuitEditor(tk.Toplevel):
                 from project_history_ui import disable_inputs
                 for frame in (self.identity, self.actions, self.body):
                     disable_inputs(frame)
+                if cable:
+                    def enable_navigation(widget):
+                        if getattr(widget, "cable_navigation", False):
+                            widget.state(["!disabled"])
+                        for child in widget.winfo_children():
+                            enable_navigation(child)
+                    enable_navigation(self.body)
                 if coordination is not None:
                     coordination.state(["!disabled"])
                 self._note("Lesetilgang · Viser de lagrede kursdataene som gjaldt ved åpning.")
@@ -873,6 +923,34 @@ class CircuitEditor(tk.Toplevel):
         finally:
             self.pending_message = ""
             self.building = False
+
+    def _cancel_cable_timer(self):
+        if self.cable_timer is not None:
+            self.after_cancel(self.cable_timer)
+            self.cable_timer = None
+
+    def _queue_cable_preview(self):
+        self._cancel_cable_timer()
+        self.cable.show_results(self.session.project, self.obj, None)
+        self.cable_timer = self.after(160, self._preview_cable)
+
+    def _preview_cable(self):
+        # Evaluate a disposable copy. Half-entered values must neither invalidate saved
+        # evidence nor commit a succession of intermediate edits to the working draft.
+        self.cable_timer = None
+        try:
+            self._preview_norms = self.norms.changes(check=False)
+            patch = self.fields.values_with_norms(self.norms.changes(), focus_error=False)
+            draft = CircuitDraft(self.session.project)
+            draft.apply_fields(self.key, patch, self.name.get(), confirm_shock=self.fields.confirm_shock)
+            rows = evaluate(draft.project)
+            self.cable.show_results(draft.project, draft.items[self.key], rows)
+            self._fill_results(rows)
+            self._note()
+        except (ValueError, ArithmeticError, RecursionError) as err:
+            self.cable.show_results(self.session.project, self.obj, None)
+            self._fill_results([])
+            self._note(str(err), True)
 
     def _network_selection(self, _event):
         if self.building:
@@ -926,7 +1004,8 @@ class CircuitEditor(tk.Toplevel):
 
     def commit_fields(self):
         try:
-            patch = {**self.fields.values(), **self.norms.changes()}
+            patch = (self.fields.values_with_norms(self.norms.changes()) if self.cable
+                     else {**self.fields.values(), **self.norms.changes()})
             previous = self.obj["data"].get("tag", "")
             if self.tag.get() != previous:
                 patch = dict(patch, tag=self.tag.get().strip() or None)
@@ -963,8 +1042,11 @@ class CircuitEditor(tk.Toplevel):
             self.pending_message = f"Utkastet kan redigeres. Beregningen stoppet: {err}"
 
     def _result_tab(self):
-        page = ttk.Frame(self.book, padding=(9, 9))
-        self.book.add(page, text="Kontroller")
+        if self.cable:
+            page = self.fields.advanced_block("Kontroller")
+        else:
+            page = ttk.Frame(self.book, padding=(9, 9))
+            self.book.add(page, text="Kontroller")
         ttk.Label(
             page,
             text=type_of(self.obj) + " · " + title_of(self.obj),
@@ -998,7 +1080,21 @@ class CircuitEditor(tk.Toplevel):
         )
         self.tree.tag_configure("fail", foreground="#922527")
         self.tree.tag_configure("pending", foreground="#785617")
-        self.rows = [r for r in self.results if (r["scope"], r["id"]) == self.key]
+        def detail(_event=None):
+            ids = self.tree.selection()
+            if ids:
+                row = self.rows[int(ids[0])]
+                self.detail.configure(text="\n".join([row["detail"], *rule_lines(row)]))
+
+        self.tree.bind("<<TreeviewSelect>>", detail)
+        self._describe_row = detail
+        self._fill_results(self.results)
+
+    def _fill_results(self, results):
+        current = self.tree.get_children()
+        if current:
+            self.tree.delete(*current)
+        self.rows = [r for r in results if (r["scope"], r["id"]) == self.key]
         for i, r in enumerate(self.rows):
             self.tree.insert(
                 "",
@@ -1013,21 +1109,16 @@ class CircuitEditor(tk.Toplevel):
                 tags=(r["status"],),
             )
 
-        def detail(_event=None):
-            ids = self.tree.selection()
-            if ids:
-                row = self.rows[int(ids[0])]
-                self.detail.configure(text="\n".join([row["detail"], *rule_lines(row)]))
-
-        self.tree.bind("<<TreeviewSelect>>", detail)
         if self.rows:
             self.tree.selection_set("0")
-            detail()
+            self._describe_row()
         else:
             self.detail.configure(text="Ingen objektkontroller i valgt driftsbilde.")
 
     def on_tab(self, event):
         if self.building or event.widget != self.book:
+            return
+        if self.cable:
             return
         if self.fields.is_upstream and self._tab() == "Kortslutningsdata":
             # Re-read typed voltages and other network fields before displaying fault inputs.
@@ -1053,7 +1144,7 @@ class CircuitEditor(tk.Toplevel):
     def calculate(self):
         if self.commit_fields():
             self.results = None
-            self.render("Kontroller")
+            self.render(self._tab() if self.cable and self.obj["data"].get("kind", "cable") == "cable" else "Kontroller")
         return "break"
 
     def confirm_energy(self):
@@ -1172,11 +1263,23 @@ class CircuitEditor(tk.Toplevel):
         """Navigate the open notebook when a command requests short-circuit input."""
         self._select_tab("Kortslutningsdata")
 
+    def cable_data(self):
+        from cable_table import show_cable_data
+        if self.read_only:
+            show_cable_data(self, self.session.project, self.obj)
+        else:
+            self._picker(lambda: show_cable_data(self, self.session.project, self.obj))
+
     def pick_cable(self):
         from cable_table import choose_cable
+        if self.read_only:
+            return
+        manufacturer = self.cable.manufacturer.get() if self.cable else ""
+        if manufacturer in ("Alle fabrikater", "Ikke oppgitt"):
+            manufacturer = ""
 
         def choose():
-            result = choose_cable(self, self.session.project, self.obj)
+            result = choose_cable(self, self.session.project, self.obj, manufacturer=manufacturer or None)
             if result is None:
                 return False
             rows, value = result
@@ -1233,6 +1336,10 @@ class CircuitEditor(tk.Toplevel):
             return True
 
         self._picker(choose)
+
+    def destroy(self):
+        self._cancel_cable_timer()
+        super().destroy()
 
     def accept(self):
         if self.read_only:

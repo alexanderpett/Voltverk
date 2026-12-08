@@ -273,7 +273,7 @@ class App(HistoryMixin, EditorMixin):
                 ("Brukerveiledning", self.guide),
                 ("Faggrunnlag", lambda: webbrowser.open((BASE / "Faggrunnlag.html").as_uri())),
                 ("Importmerknader", self.import_notes),
-                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.6.0-rc.11 · PC-utgave\nProsjektformat 2", parent=self.root)),
+                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.6.0-rc.12 · PC-utgave\nProsjektformat 2", parent=self.root)),
             ],
         )
         menu(
@@ -508,6 +508,7 @@ class App(HistoryMixin, EditorMixin):
         self.inspector = Inspector(shell, self.apply, self.note)
         self.inspector.set_tooltips(self.help_bubbles.get())
         self.inspector.on_cable_table = self.cable_table
+        self.inspector.on_cable_editor = self.open_circuit
         self.inspector.on_coordination = self.current_chart
         self.inspector.on_equipment = self.equipment
         self.inspector.on_upstream = self.upstream

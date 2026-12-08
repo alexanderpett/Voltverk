@@ -490,7 +490,7 @@ def _prepared(project, nodes, edges, basis):
         data = e["data"]
         if data.get("cable_product"):
             context = {**active, **route_at.get(e["target"], {})}
-            if rating_context(context) != data.get("cable_context"):
+            if rating_context(context, data) != data.get("cable_context"):
                 try:
                     data = select_installed_cable(data, data["cable_product"], context)
                 except (ValueError, TypeError):

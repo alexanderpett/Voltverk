@@ -190,6 +190,11 @@
         "ambient_temp": 35,
         "installation": "E",
         "cable_grouping": "8 kretser",
+        "cable_e_circuits": 8,
+        "cable_e_spacing": "Uten avstand",
+        "cable_e_support": "Stiger, knekter mm.",
+        "cable_e_trays": 1,
+        "cable_extra_factor": 0.7,
         "description": "BFOU-katalograd som stedfortreder for BFOU M. Annen oppgitt faktor 0,70.",
         "cable_basis": {
           "name": "BFOU 2x2.5/6 0,6/1 kV",
