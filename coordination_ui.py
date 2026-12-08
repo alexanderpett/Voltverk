@@ -762,9 +762,6 @@ class CoordinationWindow(tk.Toplevel):
         for key, value in defaults.items():
             if new.get(key) not in (None, ""):
                 continue
-            installed_ir = positive(new.get("ir_a"))
-            if key == "isd_a" and defaults.get("ir_a") and installed_ir:
-                value = round(value * installed_ir / defaults["ir_a"], 6)
             if value in setting_options(new, self.context.get("system")).get(key, ()):
                 new = apply_setting(new, key, value)
         node = self.devices[index]

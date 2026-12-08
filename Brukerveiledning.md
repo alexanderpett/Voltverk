@@ -112,10 +112,13 @@ Dobbeltklikk på kabelen i enlinjeskjemaet. På **Kabel** finner du identifikasj
 |---|---|
 | Installasjonsmetode og gruppering | Velg den faktiske forlegningen. Ved metode E kan du beskrive antall kurser, avstand, underlag og antall broer eller stiger. Antallet gjelder kurser som er forlagt sammen. |
 | Omgivelsestemperatur og korreksjon | Bruk prosjekttemperaturen, eller angi lokal temperatur for traseen. «Annen korreksjonsfaktor» multipliseres med tabellens korreksjoner. Verdien 1 gir ingen tilleggskorreksjon. |
+| Maks. ledertemperatur i drift | Hentes fra produktdata for valgt kabel. Draka BFOU 0,6/1 kV tåler 90 °C kontinuerlig ledertemperatur. Ved 35 °C luft rundt kabelen viser vinduet derfor 35 °C for omgivelsen og 90 °C som ledergrense. |
 | Kabeltype, tverrsnitt og impedans | Hentes fra valgt produkt der kabelregisteret inneholder data. Frekvensen følger matingen. Der lederoppbygningen og fasetilkoblingen gir grunnlag, følger N-lederens impedans faselederens. Skjerm og PE telles separat. |
 | Laststrøm og strømføringsevne | Laststrømmen Ib følger belastningen i aktivt driftsbilde. Strømføringsevnen Iz trenger grunnlag for kabelen ved valgt temperatur og forlegning. Instrument- og datakabler kan finnes i registeret uten strømverdi for kraftlast. |
 
-Spenningsfall og spenning gjelder aktivt driftsbilde og den valgte kabelenden. Maksimal lengde i spenningsfallsfeltet gjelder prosjektets dokumenterte spenningsfallsgrense ved uendret last. Vernets utkobling ved kursenden har en egen kontroll. Aktuell ledertemperatur krever en termisk beregning og står uavklart i denne modellen.
+For Draka BFOU 2×6/6 bruker Voltverk tabellens lederresistans ved 90 °C, 3,97 Ω/km, til resistivt spenningsfall og ledertap. Den faktiske ledertemperaturen ved en bestemt last krever en måling eller en termisk beregning som tar hensyn til forlegningen og omgivelsene. [Draka Oil & Gas, produktdata s. 56 og lederresistans s. 62](https://www.powerandcables.com/wp-content/uploads/2017/02/Prysmian-Draka-Cables-NEK-606-BFOU-RFOU.pdf#page=57)
+
+Spenningsfall og spenning gjelder aktivt driftsbilde og den valgte kabelenden. Maksimal lengde i spenningsfallsfeltet gjelder prosjektets dokumenterte spenningsfallsgrense ved uendret last. Vernets utkobling ved kursenden har en egen kontroll.
 
 **Avansert** samler blant annet manuelle kabelverdier, dokumentasjon for feilsløyfen og prosjektets krav til spenningsfall. Har du en dokumentert **samlet korreksjonsfaktor**, angi faktor og referanse her. Den samlede faktoren erstatter de automatiske faktorene og eventuell tilleggskorreksjon. Hvis dokumentasjonen bare angir en ekstra reduksjon, bruker du **Annen korreksjonsfaktor** på hovedsiden.
 

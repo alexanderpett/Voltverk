@@ -251,7 +251,10 @@ def _evidence_context(root, device, phase, kind, cfg):
         system = "AC1"
         if kind == "LN":
             voltage = nominal_phase_voltage(root["data"])
-    return dict(system=system, voltage_v=voltage, frequency_hz=number(cfg, "frequency"))
+    context = dict(system=system, voltage_v=voltage, frequency_hz=number(cfg, "frequency"))
+    if system == "AC3" and kind == "LN":
+        context["fault_voltage_v"] = nominal_phase_voltage(root["data"])
+    return context
 
 
 def endpoint_rows(project, model, rows, basis, voltage_failures):

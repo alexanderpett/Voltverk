@@ -8,7 +8,7 @@ from protection_curves import curve_evidence
 
 class SchneiderTwoPoleTests(TestCase):
     def test_picker_reaches_verified_articles_and_published_curve(self):
-        rows = filter_profiles(supplied_profiles(), kind="breaker", make="Schneider Electric", poles="2")
+        rows = filter_profiles(supplied_profiles(), kind="breaker", make="Schneider Electric", model="iC60N", poles="2")
         self.assertEqual(len(rows), 14)
         for letter, prefix, page in (("B", "A9F732", 8), ("C", "A9F742", 10)):
             series = {row["data"]["rating"]: row for row in rows if row["data"]["characteristic"] == letter}
@@ -28,7 +28,7 @@ class SchneiderTwoPoleTests(TestCase):
                 self.assertFalse(curve_evidence(device, "DC").bands)
 
     def test_capacity_is_scoped_to_voltage_fault_and_number_of_poles(self):
-        rows = filter_profiles(supplied_profiles(), kind="breaker", make="Schneider Electric",
+        rows = filter_profiles(supplied_profiles(), kind="breaker", make="Schneider Electric", model="iC60N",
                                poles="2", rating="16", curve="C")
         device = rows[0]["data"]
         for voltage, fault, duty_applies in ((400, "LL", True), (230, "LN", True),

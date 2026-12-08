@@ -7,7 +7,7 @@ refers to one fault type and current; it does not certify the entire circuit.
 from dataclasses import dataclass, replace
 from math import isclose, isfinite, sqrt
 
-from manufacturer_curves import abb_s202_operating_limit
+from vern_abb_catalog import abb_operating_limit
 from mcb_characteristic import test_points
 from protection_characteristics import setting_characteristic
 
@@ -48,7 +48,7 @@ def ac_operating_limit(data):
     """Read the documented operating voltage separately from fault ratings."""
     limit = _positive(data.get("max_operating_ac_v"))
     reference = _text(data, "max_operating_ac_ref")
-    catalogue_limit, catalogue_ref = abb_s202_operating_limit(data)
+    catalogue_limit, catalogue_ref = abb_operating_limit(data)
     if catalogue_limit and (not limit or not reference or catalogue_limit < limit):
         return catalogue_limit, catalogue_ref
     if limit and reference:
@@ -64,12 +64,34 @@ def operating_voltage_conflict(data, voltage):
     return ""
 
 
-def _capacity(data, voltage, system, hz, mcb, fault_type):
+def breaking_test_scope(data, system, voltage, fault_type, fault_voltage=None):
+    """Select the tested pole arrangement and its voltage. AC3 voltage is line-to-line."""
+    if system not in ("AC1", "AC3") or fault_type not in ("LN", "LPE"):
+        return system, voltage, ("icn", "icu")
+    if system == "AC3":
+        voltage = _positive(fault_voltage)
+    if voltage:
+        for line, phase in ((400, 230), (690, 400)):
+            if isclose(voltage, line / sqrt(3), rel_tol=1e-7):
+                voltage = phase
+                break
+    # A line-neutral or line-PE fault can be interrupted by one protected pole.
+    # A multipole Icn/Icu at the same numerical voltage does not establish that duty.
+    if _positive(data.get("poles")) != 1:
+        return "AC1", voltage, ("icn1",)
+    if data.get("icn1_ka") is not None:
+        return "AC1", voltage, ("icn1", "icu")
+    return "AC1", voltage, ("icn", "icu")
+
+
+def _capacity(data, voltage, system, hz, mcb, fault_type, fault_voltage=None):
     """Scoped catalogue duty. A rating at another voltage cannot cap the timing domain."""
     from protection_picker import capacity_applies
 
-    key = "icn" if mcb else "icu"
-    if not _text(data, key + "_ref") or not _text(data, key + "_standard"):
+    system, voltage, keys = breaking_test_scope(data, system, voltage, fault_type, fault_voltage)
+    key = keys[0] if mcb else "icu"
+    standard = _text(data, key + "_standard") or (key == "icn1" and _text(data, "icn_standard"))
+    if not voltage or key not in keys or not _text(data, key + "_ref") or not standard:
         return None
     if key == "icu" and "icu_ratings" in data:
         if system != "AC3" or _positive(data.get("poles")) != 3 or hz not in (data.get("icu_frequencies_hz") or ()):
@@ -86,14 +108,6 @@ def _capacity(data, voltage, system, hz, mcb, fault_type):
                 matches.add(ka)
         return 1000 * matches.pop() if len(matches) == 1 else None
     rating = _positive(data.get(key + "_ka"))
-    # A 400 V line-to-line supply has a nominal phase-to-neutral designation
-    # of 230 V. Only normalise the exact derived voltage in the 1P loop case.
-    if system == "AC1" and fault_type in ("LN", "LPE") and isclose(voltage, 400 / sqrt(3), rel_tol=1e-7):
-        voltage = 230
-    if key == "icn" and system == "AC1" and fault_type == "LN" and _text(data, "icn1_ref"):
-        individual = _positive(data.get("icn1_ka"))
-        if individual and capacity_applies(_text(data, "icn1_voltage"), voltage, system, hz, data.get("poles")):
-            return 1000 * individual
     if rating and capacity_applies(_text(data, key + "_voltage"), voltage, system, hz, data.get("poles")):
         return 1000 * rating
     return None
@@ -109,7 +123,8 @@ def documented_ac_breaking_capacity(data, context, fault_type):
             or fault_type not in ("3P", "LL", "LN", "LPE")
             or fault_type == "3P" and (system != "AC3" or poles not in (3, 4))):
         return None
-    limits = (_capacity(data, voltage, system, hz, mcb, fault_type) for mcb in (False, True))
+    limits = (_capacity(data, voltage, system, hz, mcb, fault_type, context.get("fault_voltage_v"))
+              for mcb in (False, True))
     return max((limit for limit in limits if limit is not None), default=None)
 
 
@@ -249,7 +264,8 @@ def assess_fault(data, context, current_a, fault_type, required_s=None):
     points = () if model is not None else test_points(local, system)
     if model is None and not points:
         return replace(result, reason="Dokumenterte tidsgrenser for denne vernutgaven og innstillingen mangler.")
-    duty = _capacity(local, voltage, system, hz, mcb=bool(points), fault_type=fault_type)
+    duty = _capacity(local, voltage, system, hz, mcb=bool(points), fault_type=fault_type,
+                     fault_voltage=context.get("fault_voltage_v"))
     if duty is None:
         return replace(result, reason="Mangler dokumentert bryteevne ved den aktuelle polkoblingen, spenningen eller frekvensen.")
     cold = context.get("thermal_state") == "cold"

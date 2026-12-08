@@ -69,6 +69,7 @@ class CandidateTests(unittest.TestCase):
             curve="C",
             make="ABB",
             rating="40",
+            model="S203-C40",
         )
         self.assertEqual([r["id"] for r in rows], ["ABB-S203-C40"])
         screen = Screening(p, q)
@@ -154,11 +155,17 @@ class CandidateTests(unittest.TestCase):
             total["profiles"] += 1
             total[bases[0]] += 1
             total["tests"] += int("Prøvepunkter I1–I5" in bases)
+        fields = ("profiles", "Produktkurve", "Innstillingsmodell", "Prøvepunkter I1–I5", "tests")
+        counts["Sum", ""] = sum(counts.values(), Counter())
+        expected = {family: tuple(count[k] for k in fields) for family, count in counts.items()}
         guide = (Path(__file__).resolve().parents[1] / "docs" / "verndekning.md").read_text(encoding="utf-8")
-        fields = ("profiles", "Produktkurve", "Innstillingsmodell", "Prøvepunkter I1–I5",
-                  "Utløseterskler", "Merkedata", "tests")
-        for family, count in counts.items():
-            self.assertIn("| " + " | ".join([*family, *(str(count[k]) for k in fields)]) + " |", guide)
+        published = {}
+        for line in guide.splitlines():
+            if line.startswith("| "):
+                make, family, *values = (cell.strip().strip("*") for cell in line.strip("|").split("|"))
+                if make != "Fabrikat":
+                    published[make, family] = tuple(map(int, values))
+        self.assertEqual(published, expected)
 
     def test_original_and_stricter_criteria_and_invalidation(self):
         p, q, c, installed, profiles = fixture()
@@ -375,6 +382,38 @@ class CandidateTests(unittest.TestCase):
     os.name == "nt" or os.environ.get("DISPLAY"), "native Tk display required"
 )
 class PickerViewTests(unittest.TestCase):
+    def test_archived_device_and_local_profile_remain_selectable_after_catalogue_cleanup(self):
+        import tkinter as tk
+
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        project, node, _, _, _ = fixture()
+        retired_id = "Siemens-5SU1326-6FP06"
+        node["data"] = {
+            "manufacturer": "Siemens", "model": "5SU1326-6FP06", "order_code": "5SU1326-6FP06",
+            "equipment_profile_id": retired_id, "equipment_ref": "Arkivert referanse",
+            "operating_system": "AC", "device_class": "Jordfeilautomat", "poles": 2, "rating": 6,
+        }
+        before = deepcopy(project)
+        with tempfile.TemporaryDirectory() as tmp:
+            library = Library(Path(tmp) / "test.sqlite")
+            local = library.save(dict(id="user-q1", kind="breaker", name="Prosjektvern Q1",
+                                      data=dict(node["data"], manufacturer="Lokalt", model="Prosjektvern Q1")))
+            ui = EquipmentDialog(root, library, "breaker", node, None, True, project)
+            ui.filters["model"].set("5SU1326-6FP06")
+            root.update()
+            mounted = ui.current()
+            self.assertTrue(mounted["installed"])
+            self.assertNotIn(retired_id, ui.rows)
+            self.assertEqual(mounted["data"]["equipment_ref"], "Arkivert referanse")
+            self.assertEqual(ui.tree.set(mounted["id"], "basis"), "Merkedata")
+            ui.filters["model"].set("Prosjektvern Q1")
+            root.update()
+            self.assertEqual(list(ui.rows), [local["id"]])
+            ui.use()
+            self.assertEqual(ui.result["id"], local["id"])
+            self.assertEqual(project, before)
+
     def test_filter_select_and_inspect_without_changing_project(self):
         import tkinter as tk
 
@@ -407,6 +446,7 @@ class PickerViewTests(unittest.TestCase):
             ui.filters["curve"].set("C")
             ui.filters["rating"].set("6")
             ui.filters["make"].set("ABB")
+            ui.filters["model"].set("S203-C6")
             root.update()
             self.assertEqual(list(ui.rows), ["ABB-S203-C6"])
             self.assertEqual(ui.tree.set(ui.current()["id"], "drift"), "For liten")

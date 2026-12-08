@@ -3,7 +3,9 @@ import unittest
 from copy import deepcopy
 from math import sqrt
 
+from cable_catalog import standard_rows
 from cable_overview import cable_overview
+from cable_table import select_installed_cable
 from engineering import evaluate
 
 
@@ -26,6 +28,40 @@ def network(system="AC3"):
 
 
 class CableOverview(unittest.TestCase):
+    def test_conductor_limit_follows_selected_product_and_survives_legacy_snapshots(self):
+        p = network("AC1")
+        e = p["edges"][1]
+        products = standard_rows()
+        bfou = next(row for row in products if row["name"] == "BFOU 2x6/6 0,6/1 kV")
+        supply = {"system": "AC1", "frequency": 50}
+        for ambient in (35, 45, 90):
+            for method in ("E", None):
+                with self.subTest(ambient=ambient, method=method):
+                    course = dict(cable("end", "T", "L", 100)["data"], ambient_temp=ambient)
+                    if method:
+                        course["installation"] = method
+                    e["data"] = select_installed_cable(course, bfou, supply)
+                    view = cable_overview(p, e)
+                    self.assertEqual(view["conductor_limit_c"], 90)
+                    self.assertIsNone(view["conductor_temp_c"])
+                    # 10 A in a 100 m two-conductor circuit at 3.97 ohm/km, tabulated at 90 °C.
+                    self.assertAlmostEqual(view["loss_kw"], 2 * 10**2 * .1 * 3.97 / 1000)
+                    self.assertAlmostEqual(view["segment_drop_pct"], 2 * 10 * .1 * 3.97 / 400 * 100)
+                    self.assertNotIn("loop_r_hot", e["data"])
+                    self.assertNotIn("ac_r_hot", e["data"])
+                    if method == "E" or ambient == 90:
+                        self.assertIsNone(view["iz_a"])
+        old = dict(bfou)
+        del old["conductor_limit"]
+        for family, expected in (("PN", 70), ("RK", 70), ("RK 90", 90), ("RKK", 70), ("ToughCat", None)):
+            e["data"]["cable_product"] = next(row for row in products if row["family"] == family)
+            self.assertEqual(cable_overview(p, e, [])["conductor_limit_c"], expected)
+        del e["data"]["cable_product"]
+        for product, expected in ((old, 90), (dict(old, reference="Syntetisk datablad"), None),
+                                  (dict(old, conductor_limit="105,5"), 105.5), (dict(old, conductor_limit="x"), None)):
+            e["data"]["cable_basis"] = product
+            self.assertEqual(cable_overview(p, e, [])["conductor_limit_c"], expected)
+
     def test_section_upstream_and_total_follow_cable_length_and_cited_limit(self):
         p = network("AC1")
         edge = p["edges"][1]

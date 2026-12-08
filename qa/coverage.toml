@@ -509,6 +509,7 @@ state = "automated"
 check = "Vis strøm, spenningsfall, lederparspenning, tap og lengdegrense for valgt kabel og driftsbilde med sporbare beregningsdata."
 boundary = "Syntetiske AC- og DC-kurser, med manglende grunnlag, åpen matevei, flere matinger og ulik fase- og nøytralleder."
 tests = [
+    "test_cable_overview.CableOverview.test_conductor_limit_follows_selected_product_and_survives_legacy_snapshots",
     "test_cable_overview.CableOverview.test_section_upstream_and_total_follow_cable_length_and_cited_limit",
     "test_cable_overview.CableOverview.test_balanced_ac_and_confirmed_dc_return",
     "test_cable_overview.CableOverview.test_phase_and_neutral_use_the_actual_pair_voltage_and_return_resistance",
@@ -792,6 +793,10 @@ state = "automated"
 check = "Knytt katalogfiltre, ordrekoder og dokumentasjonsreferanser til aktuelle ABB, Schneider og Siemens-artikler, og avstem publisert katalogoversikt mot prosjektets profiler."
 boundary = "Kontroll av testede produktposter og intern oversikt. Aktuelle produktdata krever produsentens dokumentasjon."
 tests = [
+    "test_abb_s200m.ABBS200MTests.test_ordered_articles_and_cold_trip_curves",
+    "test_schneider_ic60h.SchneiderIC60HTests.test_order_codes_ratings_and_pole_configuration",
+    "test_siemens_5sl6_4p.SiemensFourPoleTests.test_catalogued_protected_poles_and_ratings",
+    "test_supplied_catalog.SuppliedCatalogTests.test_every_supplied_protection_device_has_timing_evidence",
     "test_abb_s202.ABBTwoPoleTests.test_complete_verified_2p_order_selection",
     "test_schneider_ic60_2p.SchneiderTwoPoleTests.test_picker_reaches_verified_articles_and_published_curve",
     "test_manufacturer_curves.ManufacturerCurveTests.test_part_numbers_sources_and_samples",
@@ -807,6 +812,11 @@ state = "automated"
 check = "Avgrens bryteevne og utløsning etter strømtype, spenning, frekvens, antall poler og feiltype. Krev bekreftelse på faktisk tilkobling ved utskifting."
 boundary = "Utvalgte katalogvern og testtilkoblinger. Dekket Icn, Icu og Icn1 avhenger av produsentens produktvilkår."
 tests = [
+    "test_supplied_catalog.SuppliedCatalogTests.test_breaking_capacity_uses_faulted_pole_and_loop_voltage",
+    "test_supplied_catalog.SuppliedCatalogTests.test_picker_changes_duty_when_switching_faulted_conductors",
+    "test_abb_s200m.ABBS200MTests.test_breaking_duty_voltage_and_time_are_independent",
+    "test_industrial_catalog.IndustrialCatalogTests.test_specific_breaking_part_release_and_voltage",
+    "test_schneider_ic60h.SchneiderIC60HTests.test_ten_ka_only_at_documented_ac_duty",
     "test_abb_s202.ABBTwoPoleTests.test_normal_device_selection_per_pole_current_and_timing",
     "test_schneider_ic60_2p.SchneiderTwoPoleTests.test_capacity_is_scoped_to_voltage_fault_and_number_of_poles",
     "test_protection_picker.CandidateTests.test_replacement_requires_its_own_confirmation_of_dc_pole_wiring",
@@ -840,6 +850,8 @@ state = "automated"
 check = "Skill illustrert kurve, prøvepunkt og dokumentert grense. Avvis tidsmargin ved ekstrapolering, ukvalifisert overgang, feil utstyr eller irrelevant innstilling."
 boundary = "Modellerte grafiske områder og kurvedata for utvalgte vern. En dokumentert sammenligning trenger underlag for riktig artikkel og strømområde."
 tests = [
+    "test_siemens_5sl6_4p.SiemensFourPoleTests.test_numeric_band_and_application_limits",
+    "test_supplied_catalog.SuppliedCatalogTests.test_european_faz_c_three_pole_trip_band_and_limits",
     "test_manufacturer_curves.ManufacturerCurveTests.test_graph_boundaries_and_circuit_domain",
     "test_manufacturer_curves.ManufacturerCurveTests.test_picker_does_not_verify_total_time_or_motor_start_from_graphic_region",
     "test_manufacturer_curves.ManufacturerCurveTests.test_bad_graphics_rejected_and_foreign_device_evidence_removed",
@@ -856,6 +868,8 @@ state = "automated"
 check = "Modeller aktive trinn og tillatte innstillinger for langtids-, korttids- og momentantrinn. Skill relative opptaksstrømmer, toleranseområder, inverse skisser og dokumenterte tider."
 boundary = "Utvalgte Micrologic- og termomagnetiske produkter. Fysiske innstillinger og produsentkurver er spesifikke for artiklene."
 tests = [
+    "test_industrial_catalog.IndustrialCatalogTests.test_dials_follow_the_trip_unit_not_the_frame_or_ir",
+    "test_industrial_catalog.IndustrialCatalogTests.test_partial_trip_time_evidence_and_repeated_setting_changes",
     "test_fault_trip_evidence.FaultTripTests.test_three_series_devices_below_between_and_above_pickups",
     "test_fault_trip_evidence.FaultTripTests.test_nsx_s_i_and_unqualified_graph",
     "test_fault_trip_evidence.FaultTripTests.test_unsupported_settings_and_inverse_graph_have_no_time_assessment",
@@ -879,6 +893,8 @@ state = "automated"
 check = "Trekk tilbake utløsedata og graf når vern, merkestrøm eller forsinkelse endres. Bevar lokal norm og dokumentasjonens historikk."
 boundary = "Testede typer og endringer. Oppdatert dokumentasjon må gjelde nytt vern eller ny innstilling."
 tests = [
+    "test_industrial_catalog.IndustrialCatalogTests.test_reselect_keeps_dials_only_on_the_same_release",
+    "test_supplied_catalog.SuppliedCatalogTests.test_retired_catalogue_entries_preserve_local_rows_and_installed_snapshot",
     "test_protection_characteristics.TripUnitTests.test_replace_profile_and_reselect_same_breaker",
     "test_protection_picker.CandidateTests.test_replacement_clears_archived_curve_definition_even_without_profile_field_list",
     "test_protection_picker.CandidateTests.test_product_change_keeps_the_installations_standard_including_legacy_profiles",
@@ -907,6 +923,8 @@ state = "automated"
 check = "Filtrer produktliste og vurder kandidat uten skjult prosjektendring. Avbryt beregning og sammenligningsutkast, og angre en godtatt oppstrømsinnstilling."
 boundary = "Tk-dialog med modellerte vern. Et synlig kandidatresultat dekker det underlaget som vises i dialogen."
 tests = [
+    "test_protection_picker.PickerViewTests.test_archived_device_and_local_profile_remain_selectable_after_catalogue_cleanup",
+    "test_protection_sources.SourceLinksTests.test_document_links_follow_current_selection",
     "test_protection_picker.PickerViewTests.test_filter_select_and_inspect_without_changing_project",
     "test_protection_picker.PickerViewTests.test_cascading_filters_and_cancellable_coordination_draft",
     "test_protection_picker.PickerViewTests.test_course_cancel_and_desktop_undo_restore_upstream_adjustment",

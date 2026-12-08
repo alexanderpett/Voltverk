@@ -143,7 +143,7 @@ def _duty(dev, kind, context, voltage):
                 ref(dev, "icn1_voltage"), nominal, "AC1", hz, dev.get("poles")):
             return {"Icn1": rating * 1000}
         return {}
-    if kind == "LPE":
+    if kind in ("LN", "LPE"):
         system = "AC1"
     elif kind == "LL" and poles != 2:
         return {}

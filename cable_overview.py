@@ -1,6 +1,7 @@
 """Read-only quantities for the selected cable in the current operating scenario."""
 from math import isfinite
 
+from cable_catalog import conductor_limit
 from engine import number
 from engineering import evaluate
 
@@ -8,7 +9,8 @@ from engineering import evaluate
 METRIC_HINTS = {
     "ib_a": "Dimensjonerende laststrøm på valgt strekning. Ved fasefordelt last vises høyeste fasestrøm.",
     "iz_a": "Korrigert strømføringsevne fra kabelkontrollen i valgt driftsbilde.",
-    "conductor_temp_c": "Temperatur under last krever en termisk modell. Tillatt ledertemperatur er en merkeverdi.",
+    "conductor_limit_c": "Høyeste tillatte ledertemperatur ved kontinuerlig drift, fra produktdata for valgt kabel. "
+                         "Temperaturen lederen faktisk oppnår, avhenger av last, omgivelse og forlegning.",
     "total_drop_pct": "Samlet spenningsfall fra matingen til denne kabelenden i beregnet spenningsnivå.",
     "upstream_drop_pct": "Samlet spenningsfall fram til kabelstart, for samme lederpar som ved kabelenden.",
     "segment_drop_pct": "Spenningsfall på den valgte kabelen, for dimensjonerende lederpar.",
@@ -36,6 +38,17 @@ def _maximum_length(length, limit, paths):
     if upper < lower:
         return 0.0
     return upper if isfinite(upper) else None
+
+
+def installed_conductor_limit(data):
+    product = data.get("cable_product") or data.get("cable_basis")
+    if isinstance(product, dict):
+        try:
+            return conductor_limit(product)
+        except (ValueError, TypeError):
+            # A legacy/imported product can lack a usable manufacturer rating.
+            return None
+    return None
 
 
 def cable_overview(project, edge, results=None):
@@ -78,6 +91,7 @@ def cable_overview(project, edge, results=None):
     ib = overload.get("ib_a", ampacity.get("current_a", ampacity.get("actual")))
     return {
         "iz_a": iz, "ib_a": ib,
+        "conductor_limit_c": installed_conductor_limit(edge["data"]),
         "conductor_temp_c": None,
         "total_drop_pct": total, "upstream_drop_pct": total - segment if total is not None and segment is not None else None,
         "segment_drop_pct": segment,

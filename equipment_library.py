@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import sqlite3
 import tkinter as tk
+import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from copy import deepcopy
@@ -19,6 +21,35 @@ from equipment_types import NAMES as KINDS
 from manufacturer_curves import (
     ABB_PRODUCTS, ABB_CURVES, ABB_CERTIFICATE, ABB_SAMPLES, abb_s202_profiles, graphical_mcb_profiles,
 )
+
+
+class SourceText(tk.Text):
+    """Read-only product details with links to the cited documents."""
+
+    def __init__(self, master, **kwargs):
+        super().__init__(master, **kwargs)
+        self.tag_configure("source", underline=True, foreground="#216780")
+        self.tag_bind("source", "<Button-1>", self._open_source)
+        self.tag_bind("source", "<Enter>", lambda _: self.configure(cursor="hand2"))
+        self.tag_bind("source", "<Leave>", lambda _: self.configure(cursor=""))
+
+    def set_content(self, text):
+        self.configure(state="normal", cursor="")
+        self.delete("1.0", "end")
+        start = 0
+        for match in re.finditer(r"https?://[^\s<>]+", text):
+            url = match.group().rstrip(").,;")
+            self.insert("end", text[start:match.start()], ())
+            self.insert("end", url, "source")
+            start = match.start() + len(url)
+        self.insert("end", text[start:], ())
+        self.configure(state="disabled")
+
+    def _open_source(self, event):
+        index = self.index(f"@{event.x},{event.y}")
+        if "source" in self.tag_names(index):
+            start, end = self.tag_prevrange("source", f"{index} + 1 char")
+            webbrowser.open(self.get(start, end))
 
 
 def supplied_profiles():
@@ -771,7 +802,7 @@ class EquipmentDialog:
             self.test_table.bind("<<TreeviewSelect>>", self.show_test_details)
             information = ttk.Frame(basis_page)
             information.pack(fill="both", expand=True)
-            self.basis_view = tk.Text(information, wrap="word", width=50, height=4, relief="flat", padx=6, pady=5)
+            self.basis_view = SourceText(information, wrap="word", width=50, height=4, relief="flat", padx=6, pady=5)
             scroll = ttk.Scrollbar(information, command=self.basis_view.yview)
             self.basis_view.configure(yscrollcommand=scroll.set)
             scroll.pack(side="right", fill="y")
@@ -866,7 +897,7 @@ class EquipmentDialog:
             self.tree.bind("<ButtonRelease-1>", self._criterion_clicked)
         information = ttk.Frame(right)
         information.pack(fill="x")
-        self.info = tk.Text(
+        self.info = SourceText(
             information,
             height=6,
             width=35,
@@ -918,10 +949,7 @@ class EquipmentDialog:
         text = self.basis_description
         if point:
             text = f"{point.label} · {point.outcome} · {test_time(point)}\n{point.condition}\n{point.reference}\n\n" + text
-        self.basis_view.configure(state="normal")
-        self.basis_view.delete("1.0", "end")
-        self.basis_view.insert("end", text)
-        self.basis_view.configure(state="disabled")
+        self.basis_view.set_content(text)
 
     def _criterion_clicked(self, event):
         if self.tree.identify_region(event.x, event.y) != "cell":
@@ -1312,10 +1340,7 @@ class EquipmentDialog:
 
         if self.pinned:
             text += "\nGrafisk sammenligning. For selektivitetsverifikasjon kreves dokumenterte koordinasjonstabeller for apparatparet."
-        self.info.configure(state="normal")
-        self.info.delete("1.0", "end")
-        self.info.insert("end", text)
-        self.info.configure(state="disabled")
+        self.info.set_content(text)
 
     def candidate_project(self, row):
         if self.staged_id == row["id"] and self.staged_project is not None:
