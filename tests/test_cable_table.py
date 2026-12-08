@@ -147,6 +147,13 @@ class CableTemperature(unittest.TestCase):
         self.assertNotIn("ampacity", configure(row, temperature=91))
         self.assertNotIn("ampacity", configure(dict(row, conductor_limit=None), temperature=90))
         self.assertEqual(configure(self.raw, temperature="-10,5")["temperature"], -10.5)
+        cooler = dict(self.raw, conductor_limit=80)
+        self.assertEqual(configure(cooler, temperature=45)["rating_status"], "no_table")
+        self.assertEqual(configure(cooler, temperature=80)["rating_status"], "no_margin")
+        warmer = dict(self.raw, conductor_limit=105)
+        self.assertEqual(configure(warmer, temperature=90)["rating_status"], "no_table")
+        with self.assertRaisesRegex(ValueError, "ledertemperatur"):
+            normalized(dict(cooler, conductor_limit="ukjent"))
 
     def test_course_conditions_before_and_after_catalogue_selection(self):
         import tkinter as tk

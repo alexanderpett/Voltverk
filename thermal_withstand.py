@@ -3,7 +3,7 @@ import hashlib
 import json
 from collections import defaultdict
 from copy import deepcopy
-from math import isclose, isfinite, sqrt
+from math import isclose, isfinite
 import re
 
 from engine import fmt, number, ref
@@ -129,7 +129,7 @@ def _path(incoming, edge, source_id, device_id, aliases):
 
 def _duty(dev, kind, context, voltage):
     """Return published breaking ratings that apply to the selected conductors."""
-    from fault_trip_evidence import _capacity
+    from fault_trip_evidence import _capacity, breaking_test_scope
     from protection_picker import capacity_applies
 
     system, hz = context["system"], context["frequency_hz"]
@@ -137,13 +137,13 @@ def _duty(dev, kind, context, voltage):
     if (kind == "LPE" and poles != 1) or (kind == "LN" and (
             poles not in (1, 2) or number(dev, "icn1_ka"))):
         # Require a documented individual-pole rating for these applications.
-        nominal = 230 if isclose(voltage, 400 / sqrt(3), rel_tol=1e-7) else voltage
+        _, nominal, _ = breaking_test_scope(dev, "AC1", voltage, kind)
         rating = number(dev, "icn1_ka")
         if rating and ref(dev, "icn1_ref") and capacity_applies(
                 ref(dev, "icn1_voltage"), nominal, "AC1", hz, dev.get("poles")):
             return {"Icn1": rating * 1000}
         return {}
-    if kind == "LPE":
+    if kind in ("LN", "LPE"):
         system = "AC1"
     elif kind == "LL" and poles != 2:
         return {}

@@ -1,7 +1,6 @@
 """Candidate screening in the active, electrically continuous installation section."""
 
 from copy import deepcopy
-from math import isclose, sqrt
 import re
 from dataclasses import dataclass
 
@@ -9,7 +8,7 @@ from engine import protection_current
 from equipment_types import object_data_sets
 from engineering import _active, _basis, _prepared, evaluate
 from endpoint_protection import terminal_operating_voltages
-from fault_trip_evidence import operating_voltage_conflict
+from fault_trip_evidence import breaking_test_scope, operating_voltage_conflict
 from protection_study import study_context
 from report import rule_lines
 from time_current import (
@@ -171,10 +170,10 @@ def characteristic_data(data, context):
         reason = conflict
     elif bus in ("AC1", "AC3"):
         ranges = data.get("icu_ratings")
-        ln = bus == "AC1" and context.get("fault_type") == "LN"
-        if ln and voltage and isclose(voltage, 400 / sqrt(3), rel_tol=1e-7):
-            voltage = 230
-        limits = ("icn1_voltage", "icn_voltage", "icu_voltage") if ln else ("icn_voltage", "icu_voltage")
+        single_pole_fault = bus == "AC1" and context.get("fault_type") in ("LN", "LPE")
+        if single_pole_fault:
+            _, voltage, _ = breaking_test_scope(data, bus, voltage, context["fault_type"])
+        limits = ("icn1_voltage", "icn_voltage", "icu_voltage") if single_pole_fault else ("icn_voltage", "icu_voltage")
         conditions = [str(data[k]) for k in limits if data.get(k)]
         if ranges and isinstance(ranges, list):
             supported = voltage is not None and any(
@@ -286,12 +285,11 @@ class Screening:
         if not voltage:
             return Result("Mangler Un", "Nominell spenning ved vernet mangler.")
         details = []
-        phase_neutral = system == "AC1" and (ctx.get("fault_type") or ctx.get("ik_max_kind")) == "LN"
-        if phase_neutral and isclose(voltage, 400 / sqrt(3), rel_tol=1e-7):
-            voltage = 230
-        # For a multipole device on an L–N circuit a per-pole rating may be lower
-        # than its multipole short-circuit breaking rating.
-        keys = ("icn1",) if phase_neutral and data.get("icn1_ka") is not None else ("icn", "icu")
+        system, voltage, keys = breaking_test_scope(
+            data, system, voltage, ctx.get("fault_type") or ctx.get("ik_max_kind"), ctx.get("fault_voltage_v")
+        )
+        if not voltage:
+            return Result("Mangler Un", "Spenningen i den aktuelle feilsløyfen mangler.")
         for key in keys:
             name = {"icn": "Icn", "icn1": "Icn1", "icu": "Icu"}[key]
             rating = positive(data.get(key + "_ka"))
@@ -325,6 +323,8 @@ class Screening:
             return Result(f"{no(rating)} kA · OK", text)
         if details:
             return Result("Sjekk vilkår", "\n".join(details))
+        if keys == ("icn1",):
+            return Result("Uavklart", "En feil gjennom én beskyttet pol krever dokumentert Icn1 ved sløyfespenningen.")
         return Result("Uavklart", "Dokumentert Icn eller Icu med driftsspenning, standard og kilde mangler.")
 
     def set_catalogue(self, profiles):

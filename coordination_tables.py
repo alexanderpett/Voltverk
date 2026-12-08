@@ -21,6 +21,14 @@ FAZ_C_3P = (
     (20, "278874", 1500), (25, "278875", 1500), (32, "278876", 1000),
 )
 
+# CA003028DE, printed p. 20, top left, common thermal band for FAZ B/C/D.
+# Multiple of In, lower and upper tripping times in seconds, rounded outwards.
+FAZ_THERMAL = (
+    (1.5, 120, 670), (1.6, 78, 365), (1.75, 46, 190), (2, 23, 91),
+    (2.25, 14, 54), (2.55, 8.9, 34), (3, 5.2, 20), (3.5, 3.4, 13.1),
+    (4, 2.4, 9.5),
+)
+
 
 def eu_faz_profiles():
     for rating, code, _ in FAZ_C_3P:
@@ -34,8 +42,11 @@ def eu_faz_profiles():
                 "equipment_ref": "Eaton CA003028DE, s. 6. " + EATON_FAZ + "#page=7",
                 "icu_ka": 15, "icu_voltage": "400 V AC, 50/60 Hz", "icu_standard": "IEC/EN 60947-2",
                 "icu_ref": EATON_FAZ + "#page=7", "instantaneous_a": [5 * rating, 10 * rating],
-                "curve_conditions": "C-karakteristikk, magnetisk utløseområde for AC. Tidsbånd mangler.",
-                "curve_ref": "Eaton CA003028DE, s. 17. " + EATON_FAZ + "#page=18",
+                "curve_time_kind": "trip",
+                "curve_points": [[round(m * rating, 3), lo, hi] for m, lo, hi in FAZ_THERMAL],
+                "curve_conditions": "AC. Termisk utløsetid avlest ved 1,5–4 × In på FAZ-diagrammet "
+                                    "for B/C/D. Magnetisk terskel for C er 5–10 × In.",
+                "curve_ref": "Eaton CA003028DE, s. 17 (terskel) og 20 (tidsbånd). " + EATON_FAZ + "#page=21",
             },
         }
 

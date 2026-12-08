@@ -28,7 +28,7 @@ ABB_CERTIFICATE = (
     "Certificate%20AENOR_S200_B-C-D_UNE-EN%2060898_030-002431_G.pdf"
 )
 SCHNEIDER_CATALOG = (
-    "https://ckm-content.se.com/ckmContent/sfc/servlet.shepherd/document/download/0698V00000p02ACQAY"
+    "https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf"
 )
 SCHNEIDER_CURVES = (
     "https://ckm-content.se.com/ckmContent/sfc/servlet.shepherd/document/download/0691H00000F9sX6QAJ#page=2"
@@ -99,7 +99,7 @@ SCHNEIDER_THERMAL = (
 
 
 def _mcb(uid, make, model, sku, amps, poles, letter, samples, threshold, catalog,
-         breaking_ref, curve_ref, conditions, *, voltage=None, time_kind="trip"):
+         breaking_ref, curve_ref, conditions, *, voltage=None, time_kind="trip", breaking_ka=6):
     voltage = voltage or ("230/400" if poles == 1 else "400")
     return {
         "id": uid, "name": model, "kind": "breaker",
@@ -107,7 +107,7 @@ def _mcb(uid, make, model, sku, amps, poles, letter, samples, threshold, catalog
             "manufacturer": make, "model": model, "order_code": sku, "device_class": "Automatsikring",
             "rating": amps, "poles": poles, "characteristic": letter, "operating_system": "AC",
             "product_standard": "IEC/EN 60898-1", "icn_standard": "IEC/EN 60898-1",
-            "icn_ka": 6, "icn_voltage": voltage + " V AC, 50/60 Hz",
+            "icn_ka": breaking_ka, "icn_voltage": voltage + " V AC, 50/60 Hz",
             "equipment_ref": catalog, "icn_ref": breaking_ref,
             "curve_ref": curve_ref, "curve_conditions": conditions, "curve_time_kind": time_kind,
             "curve_points": [[round(x * amps, 4), lo, hi] for x, lo, hi in samples],
@@ -183,13 +183,13 @@ def graphical_mcb_profiles():
             )
 
             sku = f"A9F74{poles}{amps:02d}"
-            catalog = SCHNEIDER_CATALOG + ("#page=1" if poles == 1 else "#page=2")
+            catalog = SCHNEIDER_CATALOG + "#page=8"
             item = _mcb(
                 "SE-" + sku, "Schneider Electric", sku, sku, amps, poles, "C", SCHNEIDER_THERMAL,
-                (6.4, 9.6), catalog, SCHNEIDER_CATALOG + "#page=1",
+                (6.4, 9.6), catalog, catalog,
                 "Schneider Electric CA908024E v4.1, s. 3. " + SCHNEIDER_CURVES,
                 "Acti9 iC60N 6–63 A. 30 °C, 50/60 Hz AC. Grafisk avlest brytetidsbånd i "
-                "termisk område. Magnetutløser 8 × In ±20 % iht. produktkatalogen s. 3.",
+                "termisk område. Magnetutløser 8 × In ±20 % iht. produktkatalogen, PDF-s. 9.",
                 voltage="230" if poles == 1 else "400", time_kind="clearing",
             )
             item["name"] = f"Acti9 iC60N {poles}P C{amps} · {sku}"

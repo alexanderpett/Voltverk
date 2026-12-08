@@ -70,6 +70,8 @@ def _point_values(index, scope, obj):
         bound = {"maks.": "max_a", "min.": "min_a"}.get(r.get("bound"))
         if bound:
             add(r["fault_type"], bound, number(r, "actual"))
+            if bound == "max_a" and number(r, "actual") is not None:
+                by_kind[r["fault_type"]]["fault_voltage_v"] = number(r, "loop_voltage_v")
     for r in index.get((scope, ident, "fault"), ()):
         if r.get("fault_type") == "DC":
             add("DC", "min_a", number(r, "actual"))
@@ -104,6 +106,7 @@ def _terminal_context(node, basis, index):
         "frequency_hz": None if system == "DC" else number(cfg, "frequency"),
         "ik_max_a": highest["max_a"] if highest else None,
         "ik_max_kind": highest["kind"] if highest else None,
+        "fault_voltage_v": highest.get("fault_voltage_v") if highest else None,
         "ik_max_for_breaking": system == "AC3" and "3P" in kinds
                                or system == "AC1" and bool(kinds & {"LL", "LN"}),
         "fault_points": terminal,

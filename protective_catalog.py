@@ -2,30 +2,15 @@
 
 from coordination_tables import eu_faz_profiles
 from manufacturer_curves import SCHNEIDER_CURVES, SCHNEIDER_THERMAL
+from vern_abb_catalog import abb_profiles
+from vern_industrial_catalog import industrial_profiles
+from vern_schneider_catalog import schneider_profiles
+from vern_siemens_catalog import siemens_profiles
 
 EATON = (
     "https://www.eaton.com/content/dam/eaton/products/"
     "low-voltage-power-distribution-controls-systems/"
     "Eaton%20EA%20Low%20Voltage%20Final%20Distribution%20Catalogue.pdf"
-)
-TESYS = "https://download.se.com/files?filename=Catalog&p_Doc_Ref=MKTED210011EN"
-SIEMENS = "https://cache.industry.siemens.com/dl/files/"
-LV10 = (
-    SIEMENS
-    + "637/109750637/att_959094/v1/LV10_042018_Chap02_EN_web_201808061237372074.pdf"
-)
-RCBO = (
-    SIEMENS
-    + "639/109750639/att_1144045/v1/04_ResidualCurrentProtectiveDevices_LV10_042023_EN_202306011610411215.pdf"
-)
-VL250 = "https://sieportal.siemens.com/en-sa/products-services/detail/3VL37201AE360AA0"
-VL160_OLD = (
-    "https://www.paratrasnet.ro/pdf/aparataj-joasa-tensiune/"
-    "INTRERUPATOARE%20DE%20PUTERE%20COMPACTE%203VL.pdf"
-)
-VL160_ES = (
-    "https://www.acomee.com.mx/catalogos/catalogoss/"
-    "SIEMENS%20INTERRUPTORES%20AUTOMATICOS%20PARA%20CORRIENTE%20ALTERNA.pdf"
 )
 IEC_BREAKER = "IEC 60947-2"
 # ABB SACE Tmax XT1N 3P TMD, trip-unit In and fixed magnetic pickup I3 (A).
@@ -301,146 +286,6 @@ def _eaton_mccb():
     )
 
 
-def _siemens_rcbo():
-    # Only the ranges/columns printed in LV 10 04/2023, pp. 4/44–4/45.
-    for poles, ka, volts, prefix in (
-        (2, 6, 230, "5SU1326"),
-        (2, 10, 230, "5SU1324"),
-        (3, 6, 400, "5SU1336"),
-        (4, 6, 400, "5SU1346"),
-    ):
-        for letter, code in (("B", 6), ("C", 7)):
-            for amps in (6, 10, 13, 16, 20, 25, 32):
-                sku = f"{prefix}-{code}FP{amps:02d}"
-                yield _profile(
-                    "Siemens",
-                    f"5SU1 {poles}P {letter}{amps} {ka} kA · {sku}",
-                    sku,
-                    "breaker",
-                    "Jordfeilautomat",
-                    RCBO,
-                    rating=amps,
-                    poles=poles,
-                    operating_system="AC",
-                    characteristic=letter,
-                    residual_ma=30,
-                    rcd_type="A",
-                    product_standard="IEC/EN 61009-1, IEC/EN 61009-2-1",
-                    icn_ka=ka,
-                    icn_voltage=f"{volts} V AC",
-                    icn_standard="IEC/EN 61009-1",
-                    icn_ref=RCBO,
-                    description=f"SENTRON 5SU1 · {poles}P · {letter}{amps} · "
-                    f"type A, 30 mA · {volts} V AC · LV 10, s. 4/44–45.",
-                )
-
-
-def _siemens_mccb():
-    ratings = (
-        (16, "96", 320),
-        (20, "20", 320),
-        (25, "25", 320),
-        (32, "32", 320),
-        (40, "40", 400),
-        (50, "50", 500),
-        (63, "63", 630),
-        (80, "80", 800),
-        (100, "10", 1000),
-        (125, "12", 1250),
-        (160, "16", 1600),
-    )
-    for amps, symbol, ii in ratings:
-        for capacity_code, ka in (("4", 36), ("5", 55), ("6", 70)):
-            sku = f"3VA11{symbol}-{capacity_code}ED36-0AA0"
-            yield _profile(
-                "Siemens",
-                f"3VA1 TM210 {amps} A · {sku}",
-                sku,
-                "breaker",
-                "Effektbryter",
-                LV10,
-                rating=amps,
-                poles=3,
-                operating_system="AC",
-                product_standard=IEC_BREAKER,
-                icu_ka=ka,
-                icu_voltage="380–415 V AC, 50/60 Hz",
-                icu_standard=IEC_BREAKER,
-                icu_ref=LV10,
-                magnetic_setting_a=ii,
-                description=f"TM210 FTFM, fast Ir = {amps} A, nominell Ii = {ii} A. "
-                "LV 10 04/2018 s. 2/6–7 og 2/26–27.",
-            )
-
-    sku = "3VL3720-1AE36-0AA0"
-    yield _profile(
-        "Siemens",
-        "3VL250N ETU20 · " + sku,
-        sku,
-        "breaker",
-        "Effektbryter",
-        VL250,
-        rating=200,
-        poles=3,
-        operating_system="AC",
-        product_standard=IEC_BREAKER,
-        adjustable_ir=True,
-        thermal_setting_range_a=[80, 200],
-        magnetic_setting_a=2200,
-        short_pickup_ir_range=[1.5, 10],
-        icu_ka=55,
-        icu_voltage="415 V AC",
-        icu_standard=IEC_BREAKER,
-        icu_ref=VL250,
-        description="VL250N · ETU20 LSI · Ir 80–200 A, Isd 1,5–10 × Ir, Ii 11 × In. "
-        "Utgått modell. Kontroller innstillinger på installert vern.",
-    )
-
-    # These order-code suffixes changed on later generations. Use the original
-    # Siemens selection tables, including the exact 4th-pole release variant.
-    sku = "3VL2706-1BA43-0AA0"
-    yield _profile(
-        "Siemens",
-        "VL160N ETU10 LIN · " + sku,
-        sku,
-        "breaker",
-        "Effektbryter",
-        VL160_OLD + "#page=30",
-        rating=63,
-        poles=4,
-        operating_system="AC",
-        product_standard=IEC_BREAKER,
-        adjustable_ir=True,
-        thermal_setting_range_a=[25, 63],
-        magnetic_setting_range_a=[78.75, 693],
-        description="Siemens LV 1 2008, s. 16/7 og 16/30. 4P med vern i N. "
-        "Ir 25–63 A, justerbar Ii 1,25–11 × In. "
-        "Bekreft bryteevnen for montert utgave og driftsspenning.",
-    )
-
-    sku = "3VL2706-1BE43-0AA0"
-    yield _profile(
-        "Siemens",
-        "VL160N ETU20 LSI · " + sku,
-        sku,
-        "breaker",
-        "Effektbryter",
-        VL160_ES + "#page=33",
-        rating=63,
-        poles=4,
-        operating_system="AC",
-        product_standard=IEC_BREAKER,
-        adjustable_ir=True,
-        thermal_setting_range_a=[25.2, 63],
-        magnetic_setting_a=693,
-        short_pickup_ir_range=[1.5, 10],
-        short_delay_range_s=[0, 0.5],
-        description="Siemens Control y Distribución 2002, s. 11/33. 4P med ubeskyttet N. "
-        "Ir 0,4–1 × In, Isd 1,5–10 × Ir, tsd 0–0,5 s, Ii 11 × In. "
-        "Bekreft bryteevnen for montert utgave og driftsspenning.",
-    )
-
-
 def _nsx630n():
     import nsx630_characteristic as nsx
 
@@ -487,77 +332,19 @@ def _schneider_micrologic():
         )
 
 
-def _tesys_motors():
-    # TeSys 2026, August edition, B6/14: do not merge with older product tables.
-    # None denotes a blank tabular entry or a "greater than" figure, not an exact Icu.
-    records = (
-        ("01", 0.1, 0.16, 1.93, None),
-        ("02", 0.16, 0.25, 3.08, None),
-        ("03", 0.25, 0.4, 5.8, None),
-        ("04", 0.4, 0.63, 9.3, None),
-        ("05", 0.63, 1, 15.1, None),
-        ("06", 1, 1.6, 26.2, None),
-        ("07", 1.6, 2.5, 39, None),
-        ("08", 2.5, 4, 74, None),
-        ("10", 4, 6.3, 91, None),
-        ("14", 6, 10, 149, None),
-        ("16", 9, 14, 253.4, 15),
-        ("20", 13, 18, 341, 15),
-        ("21", 17, 23, 341, 15),
-        ("22", 20, 25, 388.3, 15),
-        ("32", 24, 32, 537.6, 10),
-    )
-    for suffix, low, high, ii, icu in records:
-        sku = "GV2ME" + suffix
-        capacity = (
-            dict(
-                icu_ka=icu,
-                icu_voltage="400/415 V AC, 50/60 Hz",
-                icu_standard=IEC_BREAKER,
-                icu_ref=TESYS,
-            )
-            if icu is not None
-            else {}
-        )
-        yield _profile(
-            "Schneider Electric",
-            f"TeSys GV2 {sku} · 08/2026",
-            sku,
-            "motor_protection",
-            "Motorvernbryter",
-            TESYS,
-            rating=high,
-            poles=3,
-            operating_system="AC",
-            adjustable_ir=True,
-            thermal_setting_range_a=[low, high],
-            instantaneous_ir_independent=True,
-            trip_class="10",
-            trip_class_ref="https://www.se.com/uk/en/faqs/FA22878/",
-            magnetic_setting_a=ii,
-            instantaneous_a=[round(ii * 0.8, 4), round(ii * 1.2, 4)],
-            curve_ref=TESYS + "#page=452",
-            curve_conditions="TeSys-katalog august 2026, s. B6/14. Fast magnetisk terskel "
-            "Ii ±20 %. Eldre utførelser kan ha annen magnetutløser.",
-            description=f"TeSys GV2 · skruetilkobling · Ir {low:g}–{high:g} A · "
-            f"Ii {ii:g} A ±20 %. B6/83 viser midlere tider ved 20 °C "
-            "for egne starttilstander. Kontroller montert utgave.",
-            **capacity,
-        )
-
-
 def additional_profiles():
     """Independent records suitable for installation-free use and local SQLite selection."""
     return [
+        *abb_profiles(),
         *_abb_tmax_xt1(),
+        *industrial_profiles(),
         *_eaton_ac(),
         *eu_faz_profiles(),
         *_eaton_dc(),
         *_eaton_mccb(),
-        *_siemens_rcbo(),
-        *_siemens_mccb(),
+        *siemens_profiles(),
         *_schneider_ic60n_2p(),
+        *schneider_profiles(),
         *_schneider_micrologic(),
         _nsx630n(),
-        *_tesys_motors(),
     ]

@@ -19,7 +19,8 @@ class ABBTwoPoleTests(TestCase):
         cls.rows = supplied_profiles()
 
     def select(self, **criteria):
-        return filter_profiles(self.rows, kind="breaker", make="ABB", poles="2", **criteria)
+        rows = filter_profiles(self.rows, kind="breaker", make="ABB", poles="2", **criteria)
+        return [row for row in rows if row["data"]["model"].startswith("S202-")]
 
     def test_complete_verified_2p_order_selection(self):
         rows = self.select()
@@ -73,7 +74,7 @@ class ABBTwoPoleTests(TestCase):
         ll = check()
         self.assertEqual((ll["status"], ll["actual"], ll["limit"]), ("fail", 690, 440))
         self.assertEqual(Screening(project, breaker).breaking({"installed": True}).label, "For høy spenning")
-        mounted.update(model="S202M-C16", order_code="2CDS272001R0164")
+        mounted.update(model="Prosjektvern", order_code="Egen artikkel")
         self.assertFalse(any(r["key"] == "protection_voltage" for r in evaluate(project)))
 
     def test_external_point_and_envelope_cannot_qualify_above_operating_voltage(self):

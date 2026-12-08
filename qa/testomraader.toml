@@ -12,9 +12,10 @@
     "test_ac_fault", "test_coupled_sources", "test_dc_endpoint", "test_endpoint_protection", "test_ups_operation",
 ]
 "Vernvalg, produktdata og utløsevilkår" = [
-    "test_abb_s202", "test_fault_trip_evidence", "test_manufacturer_curves", "test_mcb_characteristic",
+    "test_abb_s200m", "test_abb_s202", "test_fault_trip_evidence", "test_manufacturer_curves", "test_mcb_characteristic",
     "test_nsx630", "test_protection_characteristics", "test_protection_picker", "test_protection_study",
-    "test_schneider_ic60_2p",
+    "test_schneider_ic60_2p", "test_schneider_ic60h", "test_siemens_5sl6_4p", "test_industrial_catalog",
+    "test_supplied_catalog", "test_protection_sources",
 ]
 "Selektivitet og termisk holdfasthet" = [
     "test_conductor_curve", "test_coordination_exports", "test_coordination_tables", "test_coordination_ui",

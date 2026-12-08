@@ -1,6 +1,7 @@
 """Physical trip-unit dials and setting-dependent evidence, in amperes and seconds."""
 
 import nsx630_characteristic as nsx
+import vern_industrial_catalog as xt4
 
 from math import exp, isclose, isfinite, log, nextafter
 
@@ -79,6 +80,8 @@ def _multiples(base, factors):
 
 def discrete_ir_steps(data):
     """Only stepped dials, never endpoints of continuous ranges."""
+    if xt4.supported(data):
+        return xt4.options(data)["ir_a"]
     if nsx.supported(data):
         return nsx.IR
     return _multiples(_number(data.get("rating")), IR_STEPS) if _supported(data) else ()
@@ -88,6 +91,8 @@ def setting_options(data, system=None):
     """Documented dial positions. The two Eaton fields list documented endpoints only."""
     if system not in (None, "", "AC", "AC1", "AC3"):
         return {}
+    if xt4.supported(data):
+        return xt4.options(data) if system != "AC1" else {}
     if nsx.supported(data):
         return nsx.options(data)
     if _eaton(data):
@@ -110,8 +115,12 @@ def setting_options(data, system=None):
 
 def setting_defaults(data):
     """Trial settings for an explicit user action. Not unverified installed settings."""
+    if xt4.supported(data):
+        amps = _number(data.get("rating"))
+        return {"ir_a": amps, "tr_s": 12, "isd_a": 3.5 * amps, "short_i2t": "off",
+                "short_delay_s": .1, "ii_a": 10 * amps}
     if nsx.supported(data):
-        return {"ir_a": 630, "isd_a": 3150}
+        return {"ir_a": 630, "isd_a": 5 * (_number(data.get("ir_a")) or 630)}
     if _eaton(data):
         return {"ir_a": 63, "magnetic_setting_a": 630}
     xt1 = _xt1_current(data)
@@ -120,12 +129,12 @@ def setting_defaults(data):
     if not _supported(data):
         return {}
     amps = _number(data.get("rating"))
-    return {"ir_a": amps, "tr_s": 8, "isd_a": 5 * amps, "short_i2t": "off",
+    return {"ir_a": amps, "tr_s": 8, "isd_a": 5 * (_number(data.get("ir_a")) or amps), "short_i2t": "off",
             "short_delay_s": .1, "ii_a": 10 * amps}
 
 
 def apply_setting(data, key, value):
-    """Apply one physical dial. Isd follows Ir because the S dial measures ×Ir."""
+    """Apply one physical dial, preserving an Ir-relative S setting where applicable."""
     values = setting_options(data).get(key, ())
     if value not in ("off", "on"):
         try:
@@ -219,6 +228,8 @@ def _stage_transition(out, label, pickup, left, right):
 
 def setting_characteristic(data, system=None):
     """Return only covered operating sections. Pickup tolerance gaps are intentional."""
+    if xt4.supported(data):
+        return xt4.characteristic(data, system)
     if nsx.supported(data):
         return nsx.characteristic(data, system)
     if not _supported(data):

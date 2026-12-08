@@ -13,7 +13,7 @@ from engineering import resolve_settings
 from field_guidance import guided_input
 from cable_catalog import (
     standard_rows,
-    ambient_value,
+    temperature_value,
     conductor_limit,
     apply_operating_impedance,
     rating_issue,
@@ -117,7 +117,7 @@ def normalized(row):
                 raise ValueError(f"Fyll ut {label.lower()}.")
             continue
         if field in ("temperature", "conductor_limit"):
-            answer[field] = ambient_value(value)
+            answer[field] = temperature_value(value, label)
             continue
         if field in NUMERIC:
             try:

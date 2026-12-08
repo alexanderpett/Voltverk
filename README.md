@@ -24,7 +24,7 @@ Velg **Fil → Åpne beregningseksempel…**. To korte eksempler viser hvordan d
 - **NSX630N.voltverk** har Schneider ComPacT NSX630N med MicroLogic 2.3. Marker Q3 og åpne **Kontroll → Strøm–tid og selektivitet…**. Trykk **Bare valgt**. Sett avlesningsstrømmen til 5 000 A med Ir på 630 A og Isd på 3 150 A. Korttidstrinnet har 20 ms ikke-utløsningstid og 80 ms maksimal brytetid. Ved 3 150 A befinner avlesningen seg i selve terskelområdet. [Se diagrammet](docs/nsx630n.png)
 - **Automatsikring-C16.voltverk** har en trepolet C16. I strøm–tid-vinduet viser kabelvernet begge overbelastningsvilkår for W1. I₂ er 23,2 A og den valgte IEC-grensen er 34,8 A. Velg **Prøvestrømmer I1–I5** for å se verndataene. Tabellen angir prøvestrøm, tidsvilkår og starttilstand for hver prøve. I₂ prøves med varmt vern etter I₁. [Se C16-eksemplet](docs/automatsikring-C16.png)
 
-I vernvelgeren kan du filtrere på **Kurvegrunnlag**. Hver katalograd viser om produktet har innstillingsmodell, produsentkurve, prøvepunkter, terskler eller merkedata. [Dekning per fabrikant og produktgruppe](docs/verndekning.md) · [Kilder og metode for kurveavlesning](docs/kurveavlesning.md)
+I vernvelgeren kan du filtrere på **Kurvegrunnlag**. Hver innebygde vernprofil har en produsentkurve, en innstillingsmodell eller dokumenterte prøvepunkter. Åpne profilen for å se hvilke strømmer og innstillinger tidsdataene dekker. Lokale profiler og verndata fra tidligere prosjekter er fortsatt tilgjengelige. [Dekning per fabrikant og produktgruppe](docs/verndekning.md) · [Kilder og metode for kurveavlesning](docs/kurveavlesning.md)
 
 ## Prøv vernkoordinering på tre effektbrytere
 

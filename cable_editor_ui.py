@@ -6,7 +6,7 @@ from tkinter import ttk
 
 from cable_catalog import GENERAL, WIRE_A1, WIRE_B1
 from cable_table import cable_manufacturer, cable_manufacturers
-from cable_overview import METRIC_HINTS, cable_overview
+from cable_overview import METRIC_HINTS, cable_overview, installed_conductor_limit
 from circuit_fields import cable_field_initial
 from field_guidance import guided_input
 from native_layout import ScrollableForm, ui_font
@@ -16,7 +16,7 @@ from native_layout import ScrollableForm, ui_font
 OPERATING = (
     ("iz_a", "Strømføringsevne, Iz", "A"),
     ("ib_a", "Laststrøm, Ib", "A"),
-    ("conductor_temp_c", "Aktuell ledertemperatur", "°C"),
+    ("conductor_limit_c", "Maks. ledertemperatur i drift", "°C"),
 )
 VOLTAGE_DROP = (
     ("total_drop_pct", "Til belastning", "%"),
@@ -238,10 +238,11 @@ class CablePage:
         return row is None or bool(row.winfo_manager())
 
     def show_results(self, project, edge, rows):
-        result = cable_overview(project, edge, rows) if rows is not None else {}
+        result = (cable_overview(project, edge, rows) if rows is not None
+                  else {"conductor_limit_c": installed_conductor_limit(edge["data"])})
         for key, value in self.outputs.items():
-            places = 3 if key == "loss_kw" else 1 if key in ("conductor_temp_c", "max_drop_length_m") else 2
-            value.set(number_text(result.get(key), places) if rows is not None else "—")
+            places = 3 if key == "loss_kw" else 1 if key in ("conductor_limit_c", "max_drop_length_m") else 2
+            value.set(number_text(result[key], places) if key in result else "—")
         reason = ""
         if rows is not None and result.get("iz_a") is None:
             rating = next((r for r in rows if (r["scope"], r["id"], r["key"]) ==
