@@ -5,7 +5,7 @@ from pathlib import Path
 
 from equipment_library import Library, curve_bases, supplied_profiles
 from fault_trip_evidence import assess_fault, documented_ac_breaking_capacity
-from protection_picker import Screening
+from protection_picker import Screening, characteristic_data
 from test_protection_picker import fixture
 from time_current import band_at, resolve_device
 
@@ -24,6 +24,7 @@ class SuppliedCatalogTests(unittest.TestCase):
                 self.assertEqual(documented_ac_breaking_capacity(single, dict(ctx, voltage_v=230), kind), 6000)
                 individual = dict(multipole, icn1_ka=3, icn1_voltage="230 V AC", icn1_ref="Single-pole test")
                 self.assertEqual(documented_ac_breaking_capacity(individual, dict(ctx, voltage_v=230), kind), 3000)
+                self.assertNotIn("_curve_warning", characteristic_data(individual, dict(ctx, voltage_v=230, fault_type=kind)))
                 self.assertIsNone(documented_ac_breaking_capacity(individual, ctx, kind))
                 three_phase = dict(ctx, system="AC3", fault_voltage_v=400 / 3**.5)
                 self.assertEqual(documented_ac_breaking_capacity(individual, three_phase, kind), 3000)
