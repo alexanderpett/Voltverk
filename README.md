@@ -1,6 +1,14 @@
+![Voltverk – elektriske fordelingsnett](docs/bilder/voltverk.jpg)
+
 # Voltverk
 
-Voltverk er et lokalt PC-program for å tegne, beregne og dokumentere elektriske fordelingsnett. Tegn først. Du kan koble sammen komponenter og åpne kursdata senere, selv om merkedata, kabelvalg eller kortslutningsgrunnlag mangler.
+Tegn enlinjeskjemaet, velg driftsbilde og se hvordan lasten fordeler seg. Voltverk er et lokalt PC-program for å beregne og dokumentere elektriske fordelingsnett. Du kan begynne med en skisse og fylle inn kabel-, kilde- og verndata etter hvert.
+
+**[Last ned for Windows x64](https://github.com/alexanderpett/Voltverk/releases/latest)** · [Brukerveiledning](Brukerveiledning.md) · [Beregningseksempel](examples/AB-fordeling.voltverk) · [Meld en feil](https://github.com/alexanderpett/Voltverk/issues/new/choose)
+
+[![To tavleseksjoner med hver sin mating, en åpen seksjonsbryter og to utgående kurser i Voltverk](docs/bilder/enlinjeskjema.png)](docs/bilder/enlinjeskjema.png)
+
+*Eksemplet «A/B-fordeling med seksjonsbryter» i Voltverk 2.5. Åpne det fra Fil → Åpne beregningseksempel og trykk F5 for å beregne normaldrift.*
 
 ## Kom i gang
 
