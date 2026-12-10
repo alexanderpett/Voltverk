@@ -29,6 +29,8 @@ Lastbryterens kontaktblad hadde forskjellig retning i biblioteket og i tegningen
 
 Artikkelkontrollen skiller mellom bryteevne, utløsetid og øvre total brytetid. De 514 radene er undersøkt både i et 400 V-eksempel med dokumentert tidsgrunnlag og i et 690 V-eksempel der vernet oppfyller kravet til bryteevne og total brytetid står åpen. [Rapport med artikkelvise resultater](../docs/lysbue-verndekning.md)
 
+En ekstra kontroll av Windows-pakken under Wine ga én feil ved endring av UPS-vinduets bredde. Sporing av fem feltgrupper viste én samlet overgang til endelig størrelse, tett på testens faste grense på 350 ms. Ved 1 180 piksler beholdt gruppene sine endelige bredder på 566 og 567 piksler resten av målingen på 2,3 sekunder. Testen kontrollerer nå at vinduet når ønsket bredde og at gruppene stabiliserer seg innen en frist. [Regresjon for størrelsesendring](../tests/test_circuit_fields.py)
+
 ## Uavhengige beregninger
 
 For den syntetiske 230 V IT-kursen sammenlignes beregnet spenningsfall, minste topolte feilstrøm, strøm i hver leder og status ved manglende underlag. Kjøringen dekker 600 kombinasjoner. Sløyfereferansen er fjernet i halvparten av dem. Metode E og total brytetid forblir uavklart når korrekt produktunderlag mangler.

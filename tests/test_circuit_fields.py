@@ -3,6 +3,7 @@ import tkinter as tk
 import unittest
 from copy import deepcopy
 from tkinter import ttk
+from time import monotonic
 
 from circuit_fields import (
     CircuitFields,
@@ -215,21 +216,58 @@ class NativeCircuitTabTests(unittest.TestCase):
     def test_ups_stops_reconfiguring_after_window_resize(self):
         self.book.pack(fill="both", expand=True)
         self.root.deiconify()
-        events = []
         page = self.form.pages["UPS"]
+        stable_since = None
+
+        def resized(_event):
+            nonlocal stable_since
+            stable_since = None
+
         for group in page.blocks:
-            group.bind("<Configure>", lambda _: events.append(1), add=True)
+            group.bind("<Configure>", resized, add=True)
+
+        def layout_reached(width):
+            if self.root.winfo_width() != width or self.book.winfo_width() != width:
+                return False
+            viewport = page.view.winfo_width()
+            columns = 2 if viewport >= page.minimum_pair_width else 1
+            if page.columns != columns or page.content.winfo_width() != viewport:
+                return False
+            # Grid uses symmetric horizontal padding. Check that the visible first
+            # row actually fills the new width, including after a delayed WM resize.
+            left, right = page.blocks[0], page.blocks[columns - 1]
+            right_margin = viewport - right.winfo_x() - right.winfo_width()
+            return left.winfo_ismapped() and abs(left.winfo_x() - right_margin) <= 1
+
         for width in (1180, 780, 1000):
+            stable_since = None
+            settled = False
+            deadline = monotonic() + 5
             self.root.geometry(f"{width}x650")
-            # Drive the event loop with timers: update_idletasks() itself can
-            # hang in the presence of a self-sustaining Windows grid event loop.
-            self.root.after(350, events.clear)
-            self.root.after(650, self.root.quit)
+
+            def poll():
+                nonlocal stable_since, settled
+                now = monotonic()
+                if now >= deadline:
+                    self.root.quit()
+                    return
+                if layout_reached(width):
+                    if stable_since is None:
+                        stable_since = now
+                    elif now - stable_since >= 0.4:
+                        settled = True
+                        self.root.quit()
+                        return
+                else:
+                    stable_since = None
+                self.root.after(25, poll)
+
+            # Timers keep running during geometry churn. An unbounded call to
+            # update_idletasks() could hang on exactly the regression under test.
+            self.root.after(0, poll)
             self.root.mainloop()
-            self.assertEqual(page.columns, 2 if page.view.winfo_width() >= page.minimum_pair_width else 1)
-            self.assertLess(
-                len(events), 3, f"Vedvarende geometriforhandling ved bredde {width}"
-            )
+            self.assertTrue(settled, f"UPS-layouten stabiliserte seg ikke ved {width} px "
+                            f"(visningsbredde {page.view.winfo_width()} px, {page.columns} kolonner).")
 
     def test_numeric_validation_moves_to_the_correct_tab(self):
         self.form.variables["ups_short_duration_s"].set("inf")
