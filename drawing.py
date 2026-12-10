@@ -10,7 +10,7 @@ from tkinter import font as tkfont
 from engineering import SWITCHES, state_of
 from report import conductor_path
 from diagram_symbols import SYMBOL_KINDS, draw_symbol_tk, equipment_symbol
-from equipment_types import DRAW_TOOLS as KINDS, source_caption, ups_input_offsets
+from equipment_types import component_caption, DRAW_TOOLS as KINDS, ups_input_offsets
 
 INK = "#213d4c"
 WIRE = "#42616d"
@@ -665,7 +665,7 @@ class Drawing(tk.Canvas):
         obj = ("node", n["id"])
         selected = obj in self.selected
         data = n.get("data", {})
-        label = source_caption(data) if kind == "source" else KINDS.get(kind, kind)
+        label = component_caption(kind, data)
         switch_state = state_of(self.project, n) if kind in SWITCHES else None
         if switch_state and (kind != "source" or switch_state != "closed"):
             label += " · " + {"open": "Åpen", "closed": "Lukket"}.get(switch_state, "Ukjent stilling")

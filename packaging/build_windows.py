@@ -38,12 +38,12 @@ BASE_RELEASE_HASHES = {
 # Only distributable code belongs in the Windows package. This excludes local
 # engineering fixtures, debug tools, customer data and temporary helper scripts.
 MODULES = frozenset("""
-ac_fault arc_flash arc_flash_calc arc_flash_coefficients arc_flash_transitions arc_flash_ui
-cable_catalog cable_editor_ui cable_overview cable_screening cable_table circuit_editor circuit_fields coupled_sources
+ac_fault arc_flash arc_flash_catalog arc_flash_calc arc_flash_coefficients arc_flash_transitions arc_flash_ui
+board_overview cable_catalog cable_editor_ui cable_method_e cable_overview cable_screening cable_table circuit_editor circuit_fields component_forms coupled_sources
 coordination_cable coordination_export coordination_plot coordination_tables coordination_ui
 dc_endpoint endpoint_cable endpoint_protection endpoint_report fault_trip_evidence
 diagram_symbols drawing editor_actions engine engineering equipment_library equipment_types field_guidance
-inspector main manufacturer_curves mcb_characteristic mcp_server native_layout nsx630_characteristic overload phase_loads
+inspector main manufacturer_clearing manufacturer_curves mcb_characteristic mcp_server native_layout nsx630_characteristic overload phase_loads
 project project_options project_history_ui project_sessions protection_picker
 protection_characteristics protection_curves protection_study protective_catalog remedies report report_print result_values special_checks
 shock_protection spare_feeder spreadsheet standard_basis standard_profile_ui table_import
@@ -77,7 +77,7 @@ except Exception:
     ctypes.windll.user32.MessageBoxW(None, traceback.format_exc(), 'Voltverk', 16)
     raise SystemExit(1)
 """
-INSTRUCTIONS = """Voltverk 2.6.0-rc.13 for Windows x64
+INSTRUCTIONS = """Voltverk 2.6.0-rc.14 for Windows x64
 
 Velg «Pakk ut alle» på ZIP-filen, åpne mappen Voltverk og dobbeltklikk
 Voltverk.exe. Hele mappen kan flyttes samlet. Programmet kjører lokalt.

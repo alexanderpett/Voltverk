@@ -24,6 +24,8 @@ def sweep():
     phases = ("L1-L2", "L2-L3", "L3-L1")
     for area, (r90, x60, _) in CATALOG.items():
         _, cable = trial_cable(project, area)
+        # Two loaded copper cores, method E, 35 °C, eight touching circuits on one ladder.
+        iz = {2.5: 36, 6: 63}[area] * .96 * .78 * .70
         for length, load_kw, pair, has_loop in itertools.product(lengths, loads, phases, (True, False)):
             model = deepcopy(project)
             model["nodes"][-1]["data"]["kw"] = load_kw
@@ -36,16 +38,18 @@ def sweep():
                 "segment_v": 2 * length / 1000 * r90 * amps,
                 "ik_min_a": 0.95 * 230 / abs(supply + 2 * length / 1000 * complex(r90, x60)) if has_loop else None,
                 "upper_s": None,
-                "ampacity": "pending",
+                "ampacity": "pass" if amps <= iz else "fail",
+                "iz_a": iz,
                 **{phase: amps if phase in pair.split("-") else 0.0 for phase in ("L1", "L2", "L3", "N")},
             }
             entry = dict(area_mm2=area, length_m=length, load_kw=load_kw, phase=pair, loop_reference=has_loop)
             try:
                 rows = evaluate(model)
                 end = pick(rows, "W1", "endpoint_protection")
+                ampacity = pick(rows, "W1", "ampacity")
                 actual = dict(segment_v=pick(rows, "W1", "drop").get("segment_drop_v"),
                               ik_min_a=end.get("ik_min_a"), upper_s=end.get("upper_s"),
-                              ampacity=pick(rows, "W1", "ampacity")["status"])
+                              ampacity=ampacity["status"], iz_a=ampacity.get("limit"))
                 actual.update(pick(rows, "L1", "load").get("phase_currents_a") or {})
                 failed = []
                 for key, value in expected.items():

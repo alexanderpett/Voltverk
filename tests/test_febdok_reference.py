@@ -156,8 +156,10 @@ class FebdokReference(unittest.TestCase):
                                  ("pending", "pending", None))
                 self.assertEqual(pick(rows, "W1", "ac_fault")["status"], "skipped")
                 self.assertFalse(any(r["key"] == "neutral_ampacity" and r["id"] == "W1" for r in rows))
-                self.assertEqual(pick(rows, "W1", "ampacity")["status"], "pending")
-                self.assertIsNone(pick(rows, "W1", "protection")["iz_a"])
+                expected_e = {2.5: 36, 6: 63}[area] * .96 * .78 * .70
+                self.assertEqual(pick(rows, "W1", "ampacity")["status"], "pass")
+                self.assertAlmostEqual(pick(rows, "W1", "ampacity")["limit"], expected_e)
+                self.assertAlmostEqual(pick(rows, "W1", "protection")["iz_a"], expected_e)
                 p["edges"][-1]["data"] = trial_cable(p, area, proxy_rating=True)[1]
                 proxy = evaluate(p)
                 iz = pick(proxy, "W1", "ampacity")["limit"]

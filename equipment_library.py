@@ -16,7 +16,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 from uuid import uuid4
 
-from equipment_types import NAMES as KINDS
+from equipment_types import NAMES as KINDS, stored_gear_kind
 
 from manufacturer_curves import (
     ABB_PRODUCTS, ABB_CURVES, ABB_CERTIFICATE, ABB_SAMPLES, abb_s202_profiles, graphical_mcb_profiles,
@@ -132,7 +132,7 @@ def supplied_profiles():
             "OT40F3",
             "Trepolt lastskillebryter, 40 A (ABB Nord-Amerika)",
             "https://empower.abb.com/ecatalog/ec/EN_CA/p/1SCA104902R1001",
-            {"rating": 40, "poles": 3},
+            {"rating": 40, "poles": 3, "device_class": "Lastskillebryter"},
         ),
     ]
     for kind, make, model, desc, source, values in devices:
@@ -219,7 +219,7 @@ def validate_profile(profile):
     json.dumps(data, allow_nan=False)
     return {
         "id": str(profile.get("id") or uuid4().hex),
-        "kind": profile["kind"],
+        "kind": stored_gear_kind(profile["kind"], data),
         "name": str(profile["name"]).strip(),
         "data": data,
     }

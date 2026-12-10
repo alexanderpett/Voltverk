@@ -8,7 +8,8 @@ from tkinter import ttk
 
 from engineering import evaluate, state_of
 from native_layout import place_dialog, wrap_at_width
-from equipment_types import LOAD_TYPES, NAMES, source_caption, ups_input_offsets
+from equipment_types import (component_caption, DRAW_TOOLS, draw_component, GEAR_GROUPS, GEAR_TOOLS,
+                             gear_type, LOAD_TYPES, NAMES, ups_input_offsets)
 from diagram_symbols import SYMBOL_KINDS, draw_symbol_tk, equipment_symbol
 from report import rule_lines
 from result_values import quantity
@@ -35,9 +36,15 @@ def title_of(obj):
 def type_of(obj):
     if "source" in obj:
         return "Intern forbindelse" if obj["data"].get("kind") == "wire" else "Kabel"
-    if obj["kind"] == "source":
-        return source_caption(obj["data"])
-    return NAMES.get(obj["kind"], obj["kind"])
+    return component_caption(obj["kind"], obj["data"])
+
+
+def gear_choices(variant):
+    if variant in GEAR_GROUPS["Vern"]:
+        return GEAR_GROUPS["Vern"]
+    if variant in ("switch", "switch_disconnector"):
+        return ("switch", "switch_disconnector")
+    return ()
 
 
 def _load_specific_keys(data):
@@ -83,11 +90,44 @@ class CircuitDraft:
         obj = self.items[key]
         if obj["data"] == values:
             return
-        if key[0] == "node" and obj["kind"] in ("breaker", "motor_protection"):
+        if key[0] == "node" and obj["kind"] in ("breaker", "motor_protection", "rcd"):
             from protection_picker import invalidate_replaced_time_bindings
 
             invalidate_replaced_time_bindings(self.project, obj, values)
         obj["data"] = values
+
+    def change_gear_type(self, key, variant):
+        obj = self.items[key]
+        data = obj["data"]
+        old = gear_type(obj.get("kind"), data)
+        choices = gear_choices(old)
+        if variant not in choices:
+            raise ValueError("Velg en type i samme apparatgruppe.")
+        if old == variant:
+            return
+        # Product evidence is specific to the former apparatus. Keep it for a
+        # deliberate return to that type, never as active data for another.
+        shared = {"tag", "description", "state", "course_no", "terminal_ref", "phase",
+                  "feedthrough_kw", "feedthrough_pf", "system", "voltage", "frequency",
+                  "earthing", "design_basis", "inherit_settings", "local_only_settings",
+                  *STANDARD_FIELDS}
+        saved = obj.setdefault("inactive_switchgear_data", {})
+        returning = saved.pop(variant, {})
+        saved[old] = {k: v for k, v in data.items() if k not in shared}
+        kind, preset = draw_component(variant)
+        values = {k: v for k, v in data.items() if k in shared}
+        values.update(preset)
+        values.update(returning)
+        # A restored product can reuse its curve, but the user must rebind an
+        # installation-specific timing study after changing apparatus.
+        values.pop("bound_device_id", None)
+        self.change_data(key, values)
+        if returning.get("bound_device_id") and values.get("bound_ref"):
+            values["bound_invalidated_by"] = "Apparattype endret"
+        obj["kind"] = kind
+        ident, _, caption = obj.get("name", "").partition(" · ")
+        if caption in {DRAW_TOOLS[old], NAMES[GEAR_TOOLS[old][0]]} and re.fullmatch(r"(?:Q|FI|F)[1-9][0-9]*", ident):
+            obj["name"] = f"{ident} · {DRAW_TOOLS[variant]}"
 
     def change_load_type(self, key, kind):
         """Reclassify one drawn load while preserving its identity and inactive product data."""
@@ -636,18 +676,18 @@ class CircuitEditor(tk.Toplevel):
         self.identity.columnconfigure(3, weight=2)
         self.name = tk.StringVar(self)
         self.tag = tk.StringVar(self)
-        ttk.Label(self.identity, text="Navn").grid(
+        ttk.Label(self.identity, text="Navn i tegningen").grid(
             row=0, column=0, sticky="w", padx=(0, 6)
         )
         from field_guidance import guided_input
 
-        guided_input(self.identity, self.name, "_name", label="Navn", width=1).grid(
+        guided_input(self.identity, self.name, "_name", label="Navn i tegningen", width=1).grid(
             row=0, column=1, sticky="ew"
         )
-        ttk.Label(self.identity, text="Tag").grid(
+        ttk.Label(self.identity, text="Identifikasjon").grid(
             row=0, column=2, sticky="w", padx=(16, 6)
         )
-        guided_input(self.identity, self.tag, "tag", label="Tag", width=1).grid(
+        guided_input(self.identity, self.tag, "tag", label="Identifikasjon", width=1).grid(
             row=0, column=3, sticky="ew"
         )
         self.load_kind_label = ttk.Label(self.identity, text="Lasttype")
@@ -656,6 +696,11 @@ class CircuitEditor(tk.Toplevel):
         self.load_kind_label.grid(row=1, column=0, sticky="w", padx=(0, 6), pady=(4, 0))
         self.load_kind.grid(row=1, column=1, sticky="ew", pady=(4, 0))
         self.load_kind.bind("<<ComboboxSelected>>", self._change_load_type)
+        self.gear_kind_label = ttk.Label(self.identity)
+        self.gear_kind = ttk.Combobox(self.identity, state="readonly", width=1)
+        self.gear_kind_label.grid(row=1, column=0, sticky="w", padx=(0, 6), pady=(4, 0))
+        self.gear_kind.grid(row=1, column=1, sticky="ew", pady=(4, 0))
+        self.gear_kind.bind("<<ComboboxSelected>>", self._change_gear_type)
         self.bottom = ttk.Frame(self, padding=(12, 7))
         self.bottom.pack(side="bottom", fill="x")
         self.note = ttk.Label(self.bottom, foreground="#445e69", wraplength=370)
@@ -688,6 +733,8 @@ class CircuitEditor(tk.Toplevel):
         self.note.configure(text=text, foreground="#9c3925" if error else "#425f69")
 
     def _tab(self):
+        if not self.cable:
+            return self.book.current_title()
         selected = self.book.select()
         title = self.book.tab(selected, "text") if selected else ""
         if self.cable and title == "Avansert":
@@ -749,6 +796,8 @@ class CircuitEditor(tk.Toplevel):
             self._select_tab(ENDPOINT_TAB)
 
     def _select_tab(self, title):
+        if not self.cable and self.book.open_title(title):
+            return
         for tab in self.book.tabs():
             if self.book.tab(tab, "text") == title:
                 self.book.select(tab)
@@ -778,6 +827,18 @@ class CircuitEditor(tk.Toplevel):
             else:
                 self.load_kind_label.grid_remove()
                 self.load_kind.grid_remove()
+            variant = gear_type(obj.get("kind"), obj["data"])
+            choices = gear_choices(variant)
+            if choices:
+                label = "Vernetype" if variant in GEAR_GROUPS["Vern"] else "Brytertype"
+                self.gear_kind_label.configure(text=label)
+                self.gear_kind.configure(values=[DRAW_TOOLS[k] for k in choices])
+                self.gear_kind.current(choices.index(variant))
+                self.gear_kind_label.grid()
+                self.gear_kind.grid()
+            else:
+                self.gear_kind_label.grid_remove()
+                self.gear_kind.grid_remove()
             self.strip.choose(self.key)
             ranks, links = self.session.local(self.key)
             self.choices = []
@@ -831,13 +892,12 @@ class CircuitEditor(tk.Toplevel):
                     coordination = action("Strøm–tid / selektivitet…", self.adjust_protection)
                 else:
                     action("Utstyrsbibliotek…", self.pick_equipment)
-            if not cable:
-                action("Flere felt…", self.advanced)
             self._arrange_actions(self.picker.winfo_width())
 
             for child in self.body.winfo_children():
                 child.destroy()
-            self.book = ttk.Notebook(self.body)
+            from component_forms import ComponentNotebook
+            self.book = ttk.Notebook(self.body) if cable else ComponentNotebook(self.body, self.advanced)
             self.book.pack(fill="both", expand=True)
             if self.results is None:
                 self._evaluate()
@@ -869,7 +929,7 @@ class CircuitEditor(tk.Toplevel):
                 ttk.Button(actions, text="Bekreft I²t-grunnlag…", command=self.confirm_energy).pack(
                     anchor="w", padx=8, pady=(4, 0))
             else:
-                self.norm_page = ScrollableForm(self.book, horizontal=False)
+                self.norm_page = ScrollableForm(self.book.page_parent(), horizontal=False)
                 self.book.add(self.norm_page, text="Normgrunnlag")
                 norm_parent = self.norm_page.content
             self.norms = ProfileEditor(norm_parent, self.session.project, self.key)
@@ -904,6 +964,8 @@ class CircuitEditor(tk.Toplevel):
             if tab:
                 self._select_tab(tab)
             self.book.bind("<<NotebookTabChanged>>", self.on_tab)
+            if not cable:
+                self.book.bind("<<ComponentTopicChanged>>", self.on_tab)
             if self.read_only:
                 from project_history_ui import disable_inputs
                 for frame in (self.identity, self.actions, self.body):
@@ -915,6 +977,8 @@ class CircuitEditor(tk.Toplevel):
                         for child in widget.winfo_children():
                             enable_navigation(child)
                     enable_navigation(self.body)
+                else:
+                    self.book.chooser.state(["!disabled", "readonly"])
                 if coordination is not None:
                     coordination.state(["!disabled"])
                 self._note("Lesetilgang · Viser de lagrede kursdataene som gjaldt ved åpning.")
@@ -987,6 +1051,20 @@ class CircuitEditor(tk.Toplevel):
         if idx >= 0:
             self.navigate(self.choices[idx])
 
+    def _change_gear_type(self, _event):
+        old = gear_type(self.obj.get("kind"), self.obj["data"])
+        choices = gear_choices(old)
+        index = self.gear_kind.current()
+        if self.building or self.read_only or index < 0 or index >= len(choices) or choices[index] == old:
+            return
+        if not self.commit_fields():
+            self.gear_kind.current(choices.index(old))
+            return
+        self.session.change_gear_type(self.key, choices[index])
+        self.results = None
+        self.render()
+        self.gear_kind.focus_set()
+
     def _change_load_type(self, _event):
         if self.building or self.obj.get("kind") not in LOAD_TYPES:
             return
@@ -1045,7 +1123,7 @@ class CircuitEditor(tk.Toplevel):
         if self.cable:
             page = self.fields.advanced_block("Kontroller")
         else:
-            page = ttk.Frame(self.book, padding=(9, 9))
+            page = ttk.Frame(self.book.page_parent(), padding=(9, 9))
             self.book.add(page, text="Kontroller")
         ttk.Label(
             page,
@@ -1189,7 +1267,7 @@ class CircuitEditor(tk.Toplevel):
 
         sub = tk.Toplevel(self)
         sub.transient(self)
-        sub.title("Flere felt · " + title_of(self.obj))
+        sub.title("Arv og kontrollvalg · " + title_of(self.obj))
         sub.geometry(
             f"{min(620, self.winfo_screenwidth() - 60)}x{min(700, self.winfo_screenheight() - 90)}"
         )

@@ -1,0 +1,154 @@
+{
+  "version": 2,
+  "name": "Lysbuestudie · syntetisk nett 690 V",
+  "nodes": [
+    {
+      "id": "S1",
+      "name": "Syntetisk kilde 690 V",
+      "kind": "source",
+      "x": 320,
+      "y": 70,
+      "data": {
+        "system": "AC3",
+        "voltage": 690,
+        "frequency": 50,
+        "source_type": "network",
+        "ac_fault_mode": "single_source",
+        "ac_fault_ref": "Syntetisk énkildeekvivalent. 38 kA ved oppstrøms vern i kontrolltilfellet.",
+        "ac_source_un": 690,
+        "ac_cmin": 1,
+        "ac_cmax": 1,
+        "ac_r_min": 0.01048346541423268,
+        "ac_r_max": 0.01048346541423268,
+        "ac_x_min": 0,
+        "ac_x_max": 0
+      }
+    },
+    {
+      "id": "Q1",
+      "name": "Avgang Q1",
+      "kind": "breaker",
+      "x": 320,
+      "y": 200,
+      "data": {
+        "manufacturer": "ABB",
+        "model": "Tmax XT4V 160 · Ekip Dip LSI 63 A 3P",
+        "order_code": "1SDA100261R1 + 1SDA100270R1",
+        "device_class": "Effektbryter",
+        "poles": 3,
+        "rating": 63,
+        "frame_iu_a": 160,
+        "operating_system": "AC3",
+        "product_standard": "IEC 60947-2",
+        "trip_unit": "Ekip Dip LSI",
+        "trip_class": "Elektronisk · LSI",
+        "protection_model": "abb_xt4v_160_3p_ekip_dip_lsi",
+        "breaking_designation": "V",
+        "adjustable_ir": true,
+        "thermal_setting_range_a": [
+          25.2,
+          63
+        ],
+        "equipment_ref": "ABB 1SDC210100D0206, s. 8/40, 8/45–46. https://library.e.abb.com/public/946efedf6071472681c39488ef6b2f12/1SDC210100D0206_Tmax%20XT_IEC_EN_08_2024.pdf#page=277",
+        "max_operating_ac_v": 690,
+        "max_operating_ac_ref": "https://library.e.abb.com/public/946efedf6071472681c39488ef6b2f12/1SDC210100D0206_Tmax%20XT_IEC_EN_08_2024.pdf#page=25",
+        "icu_standard": "IEC 60947-2",
+        "icu_frequencies_hz": [
+          50,
+          60
+        ],
+        "icu_ka": 50,
+        "icu_voltage": "690 V AC, 50/60 Hz",
+        "icu_ratings": [
+          {
+            "min_v": 220,
+            "max_v": 240,
+            "ka": 200
+          },
+          {
+            "min_v": 380,
+            "max_v": 415,
+            "ka": 150
+          },
+          {
+            "min_v": 440,
+            "max_v": 440,
+            "ka": 150
+          },
+          {
+            "min_v": 500,
+            "max_v": 500,
+            "ka": 85
+          },
+          {
+            "min_v": 525,
+            "max_v": 525,
+            "ka": 70
+          },
+          {
+            "min_v": 690,
+            "max_v": 690,
+            "ka": 50
+          }
+        ],
+        "icu_ref": "https://library.e.abb.com/public/946efedf6071472681c39488ef6b2f12/1SDC210100D0206_Tmax%20XT_IEC_EN_08_2024.pdf#page=25",
+        "curve_ref": "ABB 1SDC210100D0206, s. 3/25 og 3/27. https://library.e.abb.com/public/946efedf6071472681c39488ef6b2f12/1SDC210100D0206_Tmax%20XT_IEC_EN_08_2024.pdf#page=63",
+        "curve_conditions": "XT4V 160, 3P, Ekip Dip LSI, 50/60 Hz AC. Kald utløser med tilbakestilt termisk minne. ABBs toleranser gjelder ved full egenforsyning fra to eller tre faser. t1 gjelder ved 3 × I1. Kortslutningstersklene I2 og I3 er multipler av utløserens In. ABB oppgir I-trinnets utløsertid til høyst 40 ms. Total brytetid må dokumenteres separat.",
+        "description": "Bryterdel 1SDA100261R1 med frontklemmer og separat utløser 1SDA100270R1. In = 63 A. Icu og Ics ved 690 V AC er 50 kA for denne kombinasjonen. ABB s. 2/2–3, fotnote 2 og 3. https://library.e.abb.com/public/946efedf6071472681c39488ef6b2f12/1SDC210100D0206_Tmax%20XT_IEC_EN_08_2024.pdf#page=24",
+        "ir_a": 63,
+        "tr_s": 36,
+        "isd_a": 346.5,
+        "short_delay_s": 0.05,
+        "short_i2t": "off",
+        "ii_a": "off",
+        "state": "closed"
+      }
+    },
+    {
+      "id": "T1",
+      "name": "Tavlefelt 690 V",
+      "kind": "board",
+      "x": 320,
+      "y": 370,
+      "data": {
+        "arc_flash": {
+          "electrode": "VOA",
+          "gap_mm": 50,
+          "working_distance_mm": 405
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "E1",
+      "source": "S1",
+      "target": "Q1",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "E2",
+      "source": "Q1",
+      "target": "T1",
+      "data": {
+        "kind": "cable",
+        "length": 1000,
+        "ac_r_cold": 0.17242364465961574,
+        "ac_r_hot": 0.2636883761142201,
+        "x_ohm_km": 0,
+        "ac_cable_ref": "Syntetisk positivfølgeimpedans valgt for Ik3p min 1,453 og maks 2,178 kA ved feltet. Eksempelverdier."
+      }
+    }
+  ],
+  "settings": {
+    "defaults": {
+      "standard_profile": "base"
+    },
+    "arc_flash": {
+      "enabled": true,
+      "limit_cal_cm2": 8
+    }
+  }
+}

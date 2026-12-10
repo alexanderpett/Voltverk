@@ -6,11 +6,13 @@ import os
 import tempfile
 import tkinter as tk
 from copy import deepcopy
+from functools import lru_cache
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from engineering import resolve_settings
 from field_guidance import guided_input
+import cable_method_e
 from cable_catalog import (
     standard_rows,
     temperature_value,
@@ -46,7 +48,8 @@ FIELDS = {
     "installation": "Forlegningsmåte",
     "temperature": "Omgivelsestemperatur (°C)",
     "grouping": "Valgt gruppering",
-    "cable_e_circuits": "Antall grupperte kurser",
+    "cable_e_circuits": "Flest kurser per bro eller stige",
+    "cable_e_clearance": "Avstand til vegg og mellom broer",
     "cable_e_spacing": "Avstand mellom kablene",
     "cable_e_support": "Underlag / bæresystem",
     "cable_e_trays": "Antall kabelbroer",
@@ -65,6 +68,7 @@ FIELDS = {
     "ampacity": "Tabellverdi for strømføringsevne (A)",
     "factor": "Samlet korreksjonsfaktor",
     "reference": "Dokument, utgave og tabell / rad",
+    "ampacity_table_ref": "Tabellgrunnlag for Iz",
     "conditions": "Installasjon og gyldighetsbetingelser",
     "rho": "Resistivitet ved drift (Ω·mm²/m)",
     "x_ohm_km": "Reaktans per leder (Ω/km)",
@@ -279,7 +283,7 @@ def apply_profile(edge_data, row, electrical=None):
     result.update(kind="cable", cable_basis=row)
     # The old Iz document can describe a previous installation, even for the
     # same cable geometry. A separate ampacity_rule_ref still names the criterion.
-    result["ampacity_ref"] = row["reference"]
+    result["ampacity_ref"] = row.get("ampacity_table_ref") or row["reference"]
     for key in ("area", "iz"):
         result.pop(key, None)
     if "area" in row:
@@ -322,27 +326,47 @@ def apply_profile(edge_data, row, electrical=None):
 
 E_LAYOUT = ("cable_e_circuits", "cable_e_spacing", "cable_e_support", "cable_e_trays")
 ROUTE_KEYS = {"ambient_temp", "installation", "cable_grouping", "cable_factor", "cable_factor_ref",
-              "cable_extra_factor", *E_LAYOUT}
+              "cable_extra_factor", "cable_e_clearance", *E_LAYOUT}
 PRODUCT_SETTINGS = {"installation": "installation", "cable_grouping": "grouping",
                     "cable_factor": "factor", "cable_factor_ref": "manual_ref"}
 
 
+@lru_cache(maxsize=1)
+def _catalogue_products():
+    return {product_key(row): row for row in standard_rows()}
+
+
 def source_row(data):
-    """Recover uncorrected rating tables for projects saved before product snapshots."""
+    """Recover the catalogue source when an older project only saved the installed row."""
     if data.get("cable_product"):
         return data["cable_product"]
     basis = data.get("cable_basis") or {}
     if basis.get("method") in ("B4", "PVC70"):
-        for row in standard_rows():
-            if product_key(row) == product_key(basis):
-                return row
+        return _catalogue_products().get(product_key(basis), basis)
     return basis
+
+
+def rating_product(data, inherited=None):
+    product = data.get("cable_product")
+    if product:
+        return product
+    basis = data.get("cable_basis") or {}
+    if basis.get("method") == "B4" and (data.get("installation") or basis.get("installation") or inherited) == "E":
+        return _catalogue_products().get(product_key(basis))
+    return None
 
 
 def course_installation(data, *, legacy=True):
     values = {key: data[key] for key in ROUTE_KEYS if key in data}
     basis = data.get("cable_basis") or {}
     if legacy and not data.get("cable_product"):
+        if ("ambient_temp" not in values and basis.get("temperature") is not None
+                and "ambient_temp" in data.get("local_only_settings", ())):
+            values["ambient_temp"] = basis["temperature"]
+        if (values.get("installation") or basis.get("installation")) == "E":
+            for key in (*E_LAYOUT, "cable_e_clearance", "cable_extra_factor"):
+                if key not in values and basis.get(key) not in (None, ""):
+                    values[key] = basis[key]
         for key, old_key in PRODUCT_SETTINGS.items():
             if (key in ("cable_factor", "cable_factor_ref") and basis.get("installation") != CUSTOM):
                 continue
@@ -369,6 +393,11 @@ def rating_context(network, data=None):
         route = {k: data[k] for k in ROUTE_KEYS if data.get(k) not in (None, "")}
         if route:
             context["route"] = route
+        basis = data.get("cable_basis") or {}
+        if (data.get("installation") or network.get("installation") or basis.get("installation")) == "E":
+            context["method_e_table"] = cable_method_e.REFERENCE
+            if network.get("voltage") is not None:
+                context["voltage"] = network["voltage"]
     return context
 
 
@@ -446,16 +475,24 @@ def select_installed_cable(data, raw, electrical):
                  or phase in ("LN", "LL", *PHASES, *LINE_PAIRS)):
         issue = "PVC-tabellen gjelder tre belastede AC-ledere."
     unsupported = (wire and (setting not in (WIRE_A1, WIRE_B1) or grouping not in WIRE_GROUPS)
-                   or method == "B4" and factor is None and (setting not in (GENERAL, CUSTOM)
+                   or method == "B4" and factor is None and (setting not in (GENERAL, CUSTOM, "E")
                        or setting == GENERAL and (grouping not in GROUPS or
                        grouping == GROUPS[-1] and raw.get("cores") == 1)))
     if unsupported:
         issue = "Valgt forlegning eller gruppering mangler tabellgrunnlag for denne kabelen."
-    if setting == "E" and method == "B4":
-        issue = "Kabelens B.4-tabell dekker ikke metode E. Velg en kabelrad med strømverdi for denne forlegningen."
+    e_row = None
+    if setting == "E" and method == "B4" and not issue:
+        if factor is not None:
+            issue = "En samlet faktor for B.4 kan ikke overføres til metode E. Kontroller kursens forlegning."
+        else:
+            try:
+                e_row = cable_method_e.rated_row(raw, route, electrical, phase, ambient, hz)
+            except ValueError as exc:
+                issue = str(exc)
     if method not in ("B4", "PVC70") and (setting == "E" or raw.get("installation") == "E"):
+        geometry = (*E_LAYOUT, "cable_e_clearance") if raw.get("cable_e_clearance") else E_LAYOUT
         if raw.get("installation") != setting or any(
-            route.get(key) in (None, "") or route[key] != raw.get(key) for key in E_LAYOUT
+            route.get(key) in (None, "") or route[key] != raw.get(key) for key in geometry
         ):
             issue = "Kabelraden mangler strømverdi for den valgte metode E-forlegningen og grupperingen."
     if method in ("B4", "PVC70"):
@@ -470,8 +507,12 @@ def select_installed_cable(data, raw, electrical):
         if method == "B4":
             apply_operating_impedance(row, hz)
     else:
-        row = configure(raw, installation=CUSTOM if factor is not None and method == "B4" else setting,
-                        temperature=ambient, grouping=grouping, hz=hz or 0, manual_factor=factor, manual_ref=reason)
+        if e_row is None:
+            row = configure(raw, installation=CUSTOM if factor is not None and method == "B4" else setting,
+                            temperature=ambient, grouping=grouping, hz=hz or 0, manual_factor=factor, manual_ref=reason)
+        else:
+            row = apply_operating_impedance(e_row, hz)
+            row.update(grouping=grouping, **{k: route[k] for k in (*E_LAYOUT, "cable_e_clearance") if k in route})
         if factor is not None and row.get("ampacity") is not None:
             row.update(factor=factor, manual_ref=reason, installation=setting)
             if method != "B4":
@@ -512,7 +553,7 @@ def update_cable_route(project, edge, old, values, edited):
     for key, value in course_installation(old).items():
         if key not in edited:
             working.setdefault(key, value)
-    layout_changed = any(working.get(k) != old.get(k) for k in E_LAYOUT if k in edited)
+    layout_changed = any(working.get(k) != old.get(k) for k in (*E_LAYOUT, "cable_e_clearance") if k in edited)
     if (layout_changed or "installation" in edited) and "E" in (
         (old.get("cable_basis") or {}).get("installation"), working.get("installation")
     ):
@@ -565,9 +606,10 @@ def show_cable_data(master, project, edge):
 
     data = edge["data"]
     context = cable_network(project, edge)
-    if data.get("cable_product") and rating_context(context, data) != data.get("cable_context"):
+    product = rating_product(data, context.get("installation"))
+    if product and rating_context(context, data) != data.get("cable_context"):
         try:
-            data = select_installed_cable(data, data["cable_product"], context)
+            data = select_installed_cable(data, product, context)
         except (TypeError, ValueError) as exc:
             messagebox.showinfo("Kabeldata", f"Kan ikke hente data for valgt forlegning. {exc}", parent=master)
             return
@@ -585,6 +627,8 @@ def show_cable_data(master, project, edge):
     installed.extend((label, data[key]) for key, label in manual_fields.items() if data.get(key) not in ("", None))
     if (data.get("installation") or context.get("installation") or basis.get("installation")) == "E":
         installed.extend((f.label, data[f.key]) for f in E_ROUTE_FIELDS if data.get(f.key) not in ("", None))
+    if basis.get("ampacity_table_ref"):
+        installed.append(("Tabellgrunnlag for Iz", basis["ampacity_table_ref"]))
     if basis.get("conditions"):
         installed.append(("Tabellbetingelser", basis["conditions"]))
     sections.append(("Data for kabelstrekket", installed))
@@ -678,7 +722,8 @@ def _edit_row(parent, original):
         "factor": ("Dokumentert faktor", "Oppgi samlet korreksjonsfaktor. Velg 1 bare når tabellverdien gjelder prosjektets faktiske forhold."),
         "temperature": ("Tabellens omgivelse", "Oppgi omgivelsestemperaturen som produsentens strømverdi gjelder ved, i °C."),
         "installation": ("Forlegning i tabellen", "Velg referanseinstallasjonsmetode E når strømverdien gjelder flerlederkabel i luft."),
-        "cable_e_circuits": ("Antall kurser", "Angi antall grupperte, belastede kurser i tabellgrunnlaget."),
+        "cable_e_circuits": ("Kurser per bro", "Angi største antall belastede kurser på én bro eller stige."),
+        "cable_e_clearance": ("Geometri", "Ved tabell 52B-20 kreves minst 20 mm til vegg og 300 mm vertikalt mellom broer."),
         "cable_e_spacing": ("Kabelavstand i tabellen", "Velg avstanden som den dokumenterte strømføringsevnen gjelder for."),
         "cable_e_support": ("Føring i tabellen", "Velg typen bro eller stige i tabellgrunnlaget."),
         "cable_e_trays": ("Antall broer eller stiger", "Oppgi antall broer eller stiger som inngår i tabellgrunnlaget."),
@@ -737,6 +782,9 @@ def _edit_row(parent, original):
             row = {k: var.get() for k, var in entries.items()}
             if row["installation"].strip() in ("E", METHOD_E_LABEL):
                 row["installation"] = "E"
+                for key, field in e_specs.items():
+                    if field.choices and row[key]:
+                        row[key] = field.read(row[key])
             else:
                 for key in e_specs:
                     row.pop(key)
@@ -1265,7 +1313,7 @@ def larger_installations(edge_data, network):
     basis = edge_data.get("cable_basis") or {}
     # A documented override for the installed cross-section cannot qualify a different product.
     if (basis.get("method") not in ("B4", "PVC70") or
-        basis.get("installation") not in (GENERAL, WIRE_A1, WIRE_B1) or
+        basis.get("installation") not in (GENERAL, WIRE_A1, WIRE_B1, "E") or
         basis.get("manual_ref") or course_installation(edge_data).get("cable_factor") is not None):
         return []
     if rating_issue(edge_data)[0] or basis.get("usage") != "power" or not basis.get("area"):

@@ -24,6 +24,8 @@ Produsentkurver dekker de angitte strømområdene. En innstillingsmodell krever 
 
 ## Hva tidsdataene dekker
 
+For bruk i lysbuestudier er hvert artikkelnummer også vurdert for total brytetid ved strømmen gjennom vernet. [Artikkelvis dekning](lysbue-verndekning.md) · [Gjennomgåtte produsentkilder](total-brytetid-kilder.md)
+
 - **ABB S200** bruker avleste toleransebånd fra produsentens kaldstartkurver. Utvalget av strømpunkter og magnetiske terskler avhenger av karakteristikken. [ABB, MCB technical details](https://library.e.abb.com/public/c874b174d67c4892b7d28f5b94aa48b9/B_ELSB_Cat_2022_01_MCBs.pdf#page=7)
 - **ABB S202** har to beskyttede poler. Katalogen dekker 11 B-varianter (4, 6, 10, 13, 16, 20, 25, 32, 40, 50 og 63 A), og 17 varianter hver av C og D (0,5, 1, 1,6, 2, 3, 4, 6, 8, 10, 13, 16, 20, 25, 32, 40, 50 og 63 A). Hvert artikkelnummer er kontrollert mot ABBs bestillingsliste og produktsertifikatet. S202-B4 har diskrete prøvepunkter. ABBs avleste B-kurve dekker 6–63 A. Sertifikatet oppgir Icn = 6 kA ved 400 V AC og Icn1 = 6 kA for enkeltpolprøven. Icn1 brukes ved bekreftet L–N i et 230 V fase–nøytral-system. [ABB, bestillingsliste 2026, side 213](https://library.e.abb.com/public/c9c80efae9d545f19a5c64653076699d/ABB%20Bruttopreisliste%202026_PDF.pdf#page=213) · [AENOR, produktsertifikat, side 6–8](https://library.e.abb.com/public/e2e2eb42763647a6bdfb893b0a5472d8/Certificate%20AENOR_S200_B-C-D_UNE-EN%2060898_030-002431_G.pdf#page=6)
 - **ABB S200M** har 132 utførelser fordelt på S202M (2P), S203M (3P) og S204M (4P). Hvert poltall har ti B-utførelser fra 6 til 63 A og 17 utførelser for hver av C og D fra 0,5 til 63 A. ABB oppgir Icn = 10 kA ved 400 V AC. [Bestillingsnumre, PDF s. 221–222, 226 og 231](https://library.e.abb.com/public/c9c80efae9d545f19a5c64653076699d/ABB%20Bruttopreisliste%202026_PDF.pdf#page=221) · [Bryteevne, PDF s. 14](https://library.e.abb.com/public/e1feaf53e4b99c8ac1257e36003719a4/Modular%20DIN%20Comps%20MCB%20RCB%20Meters%20Surge%209AKK106354A1400.pdf#page=14) · [Toleransebånd, PDF s. 7](https://library.e.abb.com/public/c874b174d67c4892b7d28f5b94aa48b9/B_ELSB_Cat_2022_01_MCBs.pdf#page=7)
@@ -37,6 +39,8 @@ Produsentkurver dekker de angitte strømområdene. En innstillingsmodell krever 
 - **Siemens’ karakteristikker** har grafisk avleste termiske utløsebånd for B- og C-karakteristikk ved 30 °C. 1P- og 3P-utgavene dekker 6–63 A. Grafen viser også den avleste overgangen fra 60 minutter og et eget elektromagnetisk område ned til figurens nedre grense ved 10 ms. Metode og avlesningspunkter står i [Kurveavlesning](kurveavlesning.md). [Siemens SENTRON, side 67–68](https://cache.industry.siemens.com/dl/files/792/45302792/att_1130773/v1/MAN_L1V30914799-01_en_en-US.pdf#page=69)
 
 Før en kurve brukes i et anlegg, kontrollerer vernvelgeren blant annet strømtype, spenning og frekvens mot vernets registrerte anvendelsesvilkår. En produsentkurve viser det dokumenterte strømområdet og den oppgitte typen tid. Verifikasjon av total brytetid og parvis selektivitet krever grunnlag for den konkrete feilen og kombinasjonen av vern.
+
+Ved en lysbue vurderer Voltverk fullført bryting ved både beregnet og redusert lysbuestrøm. For et valgt arbeidssted kan du eksportere vurderingen for alle de 514 artiklene. [Resultater per artikkel og strømtilfelle](lysbue-verndekning.md) · [Produsentkilder for total brytetid](total-brytetid-kilder.md)
 
 ## Vern i eldre prosjekter
 

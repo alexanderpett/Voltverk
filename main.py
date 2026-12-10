@@ -16,7 +16,7 @@ from native_layout import show_tree_labels, ui_font, wrap_at_width
 from drawing import Drawing
 from result_values import requirement, quantity
 from engineering import evaluate, active_edges
-from equipment_types import DRAW_TOOLS, NAMES, PREFIX, remap_node_references
+from equipment_types import DRAW_TOOLS, GEAR_GROUPS, NAMES, PREFIX, draw_component, remap_node_references
 from editor_actions import EditorMixin, find_object
 from inspector import Inspector, CRITERIA
 from project import example_project, load_project, new_project
@@ -57,10 +57,10 @@ def icon(canvas, kind, color):
 
     from diagram_symbols import SYMBOL_KINDS, draw_symbol_tk, equipment_symbol
 
-    if kind in SYMBOL_KINDS or kind == "generator":
-        source_data = {"source_type": "generator"} if kind == "generator" else None
-        symbol = equipment_symbol("source" if kind == "generator" else kind, source_data, pin=18, state="closed" if kind in ("breaker", "motor_protection") else "open",
-                                  horizontal=kind == "bus_tie")
+    stored_kind, data = draw_component(kind)
+    if stored_kind in SYMBOL_KINDS:
+        state = "open" if stored_kind == "bus_tie" else "closed"
+        symbol = equipment_symbol(stored_kind, data, pin=18, state=state, horizontal=stored_kind == "bus_tie")
         draw_symbol_tk(canvas, symbol, 11, 12, .6, color, canvas.cget("background"))
     elif kind == "select":
         ln(5, 2, 7, 19, 11, 14, 15, 20, 18, 18, 14, 12, 20, 11, 5, 2)
@@ -273,7 +273,7 @@ class App(HistoryMixin, EditorMixin):
                 ("Brukerveiledning", self.guide),
                 ("Faggrunnlag", lambda: webbrowser.open((BASE / "Faggrunnlag.html").as_uri())),
                 ("Importmerknader", self.import_notes),
-                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.6.0-rc.13 · PC-utgave\nProsjektformat 2", parent=self.root)),
+                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.6.0-rc.14 · PC-utgave\nProsjektformat 2", parent=self.root)),
             ],
         )
         menu(
@@ -374,14 +374,9 @@ class App(HistoryMixin, EditorMixin):
         left = tk.Frame(shell, bg=WHITE, width=palette_width)
         shell.add(left, width=palette_width, minsize=145, stretch="never")
         light_label(left, "Symbolbibliotek", anchor="w").pack(fill="x", padx=12, pady=(15, 5))
-        groups = {
-            "Vanlige": ["source", "board", "breaker", "load", "junction", "junction_box"],
-            "Vern og kobling": ["breaker", "motor_protection", "switch", "contactor", "bus_tie"],
-            "Energiomforming": ["generator", "ups", "inverter", "transformer", "vfd"],
-            "Forbrukere": ["load", "motor", "socket", "lamp"],
-        }
-        pick = tk.StringVar(value="Vanlige")
-        palette = ttk.Combobox(left, textvariable=pick, values=list(groups), state="readonly", width=16)
+        groups = GEAR_GROUPS
+        pick = tk.StringVar(value=next(iter(groups)))
+        palette = ttk.Combobox(left, name="symbolgruppe", textvariable=pick, values=list(groups), state="readonly", width=16)
         palette.pack(fill="x", padx=9, pady=4)
         symbols = tk.Frame(left, bg=WHITE)
         symbols.pack(fill="x")
@@ -508,7 +503,7 @@ class App(HistoryMixin, EditorMixin):
         self.inspector = Inspector(shell, self.apply, self.note)
         self.inspector.set_tooltips(self.help_bubbles.get())
         self.inspector.on_cable_table = self.cable_table
-        self.inspector.on_cable_editor = self.open_circuit
+        self.inspector.on_circuit_editor = self.open_circuit
         self.inspector.on_coordination = self.current_chart
         self.inspector.on_equipment = self.equipment
         self.inspector.on_upstream = self.upstream
@@ -760,13 +755,12 @@ class App(HistoryMixin, EditorMixin):
     def add(self, kind, x, y):
         if kind not in DRAW_TOOLS or not self.inspector.flush():
             return
-        names = {n["name"] for n in self.project["nodes"]}
-        stored_kind = "source" if kind == "generator" else kind
+        identifiers = {n["name"].partition(" · ")[0] for n in self.project["nodes"]}
+        stored_kind, data = draw_component(kind)
         title = DRAW_TOOLS[kind]
         prefix = PREFIX[stored_kind]
-        data = {"source_type": "generator"} if kind == "generator" else {}
         i = 1
-        while f"{prefix}{i} · {title}" in names:
+        while f"{prefix}{i}" in identifiers:
             i += 1
         node = dict(
             id=identity(stored_kind), kind=stored_kind, name=f"{prefix}{i} · {title}", x=x, y=y, data=data
@@ -1418,7 +1412,7 @@ class App(HistoryMixin, EditorMixin):
             or "Prosjektet har ingen registrerte importmerknader.",
         )
 
-    def text_window(self, title, text):
+    def text_window(self, title, text, *, directory=None):
         win = tk.Toplevel(self.root)
         win.title(title)
         win.geometry("760x590")
@@ -1444,11 +1438,16 @@ class App(HistoryMixin, EditorMixin):
                         caption, url = part[1:-1].split("](", 1)
                         tag = "link" + str(box.index("end"))
                         box.tag_configure(tag, foreground="#216780", underline=True)
-                        target = (
-                            (BASE / "Faggrunnlag.html").as_uri() if url == "Faggrunnlag.html" else url
-                        )
-                        if target.startswith("https://") or url == "Faggrunnlag.html":
-                            box.tag_bind(tag, "<Button-1>", lambda e, u=target: webbrowser.open(u))
+                        if url.startswith("https://"):
+                            box.tag_bind(tag, "<Button-1>", lambda e, u=url: webbrowser.open(u))
+                        elif not url.startswith(("#", "//")) and ":" not in url:
+                            path = ((directory or BASE) / url.split("#", 1)[0]).resolve()
+                            if path.parent == BASE / "docs" and path.suffix == ".md" and path.is_file():
+                                box.tag_bind(tag, "<Button-1>", lambda e, p=path, name=caption:
+                                             self.text_window(name, p.read_text(encoding="utf-8"), directory=p.parent))
+                            elif path == BASE / "Faggrunnlag.html" or (
+                                    path.parent == BASE / "docs" and path.suffix in {".png", ".csv"} and path.is_file()):
+                                box.tag_bind(tag, "<Button-1>", lambda e, p=path: webbrowser.open(p.as_uri()))
                         box.insert("end", caption, tag)
                     else:
                         box.insert("end", part)
