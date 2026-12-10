@@ -239,7 +239,10 @@ class NativeCircuitTabTests(unittest.TestCase):
             right_margin = viewport - right.winfo_x() - right.winfo_width()
             return left.winfo_ismapped() and abs(left.winfo_x() - right_margin) <= 1
 
-        for width in (1180, 780, 1000):
+        # The window manager clamps requests wider than the available desktop.
+        wide = min(1180, self.root.winfo_screenwidth() - 64)
+        widths = (wide, min(780, round(wide * .72)), min(1000, round(wide * .94)))
+        for width in widths:
             stable_since = None
             settled = False
             deadline = monotonic() + 5
