@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from circuit_editor import CircuitEditor
 from engineering import resolve_settings
+from equipment_types import GEAR_GROUPS
 from main import App
 from manufacturer_curves import abb_s202_profiles
 from project import example_project, new_project, save_project
@@ -87,9 +88,10 @@ class DesktopInstallationWorkflows(unittest.TestCase):
         self.root.update()
 
     def place(self, kind, x, y):
-        if kind == "transformer":
-            palette = next(w for w in widgets(self.root, ttk.Combobox) if "Energiomforming" in w["values"])
-            palette.set("Energiomforming")
+        group = next(label for label, tools in GEAR_GROUPS.items() if kind in tools)
+        palette = next(w for w in widgets(self.root, ttk.Combobox) if w.winfo_name() == "symbolgruppe")
+        if palette.get() != group:
+            palette.set(group)
             palette.event_generate("<<ComboboxSelected>>")
             self.root.update()
         click(self.app.tool_buttons[kind][2], stamp=self.stamp)
@@ -183,10 +185,6 @@ class DesktopInstallationWorkflows(unittest.TestCase):
             "output_system": "AC1", "output_voltage": 230, "output_ref": "Test: sekundærdata T1",
             "output_earthing": "IT", "output_network_neutral": "none",
         }, "T1 · 690 / 230 V")
-        palette = next(w for w in widgets(self.root, ttk.Combobox) if "Vanlige" in w["values"])
-        palette.set("Vanlige")
-        palette.event_generate("<<ComboboxSelected>>")
-        self.root.update()
         secondary = self.place("board", 450, 135)
         self.edit(("node", secondary), {"capacity": 40, "existing_a": 0}, "230 V undertavle")
         secondary_breaker = self.place("breaker", 450, 235)

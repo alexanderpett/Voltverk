@@ -65,6 +65,24 @@ class ArcFlashDesktop(unittest.TestCase):
         self.assertEqual(str(modal.transient()), str(parent))
         return modal
 
+    def test_export_catalogue_for_selected_site_and_settings(self):
+        view = self.app.open_arc_study()
+        view.select_point("T2")
+        self.root.update()
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "coverage.csv"
+            with patch("arc_flash_ui.filedialog.asksaveasfilename", return_value=str(path)):
+                button(view.details, "Eksporter tidsgrunnlag for vern…").invoke()
+            import csv
+            with path.open(encoding="utf-8-sig", newline="") as file:
+                rows = list(csv.DictReader(file, delimiter=";"))
+            self.assertEqual(len(rows), 514)
+            row = next(r for r in rows if r["Innstillingsgrunnlag"] == "Montert i dette feltet")
+            self.assertEqual(row["Oppstrøms vern"], "Q2")
+            self.assertEqual(row["Arbeidssted"], "Tavlefelt B")
+            self.assertEqual([value for key, value in row.items() if "total brytetid maks [s]" in key],
+                             ["0,32"] * 4)
+
     def test_optional_module_and_limit_survive_native_save_and_undo(self):
         self.project["settings"].pop("arc_flash")
         self.app.update_all()
@@ -123,6 +141,10 @@ class ArcFlashDesktop(unittest.TestCase):
         self.root.update()
         self.assertEqual(win.uid, "T2")
         self.assertEqual(set(win.case_table.get_children()), {"min_full", "max_full", "min_reduced", "max_reduced"})
+        self.assertEqual(win.case_table.heading("sec", "text"), "Brytetid (ms)")
+        maximum = next(c for c in win.sites["T2"]["cases"] if c["id"] == "max_full")
+        displayed_ms = float(win.case_table.set("max_full", "sec").replace(",", "."))
+        self.assertAlmostEqual(displayed_ms, maximum["duration_s"] * 1000, places=2)
         win.book.select(1)
         win.all_button.invoke()
         rows = [win.all_table.item(i, "values") for i in win.all_table.get_children()]

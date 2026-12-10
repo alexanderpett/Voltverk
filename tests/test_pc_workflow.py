@@ -26,6 +26,33 @@ class DesktopCircuitWorkflow(unittest.TestCase):
         self.app = App(self.root)
         self.root.update()
 
+    def test_project_basis_keeps_ac_frequency_when_switching_to_dc(self):
+        from tkinter import ttk
+
+        def controls(parent):
+            for widget in parent.winfo_children():
+                yield widget
+                yield from controls(widget)
+
+        defaults = self.app.project["settings"]["defaults"]
+        defaults.update(system="AC3", frequency=60)
+        self.app.basis()
+        dialog = next(w for w in self.root.winfo_children() if isinstance(w, tk.Toplevel))
+        widgets = list(controls(dialog))
+        system = next(w for w in widgets if w.winfo_name() == "system")
+        frequency = next(w for w in widgets if w.winfo_name() == "frequency")
+        self.assertEqual(frequency.get(), "60")
+        frequency.set("ugyldig")
+        system.set("Likestrøm")
+        self.assertFalse(frequency.winfo_manager())
+        system.set("Trefase vekselstrøm")
+        self.assertEqual(frequency.winfo_manager(), "grid")
+        self.assertEqual(frequency.get(), "ugyldig")
+        system.set("Likestrøm")
+        next(w for w in widgets if isinstance(w, ttk.Button) and w.cget("text") == "Bruk").invoke()
+        self.assertEqual(self.app.project["settings"]["defaults"]["system"], "DC")
+        self.assertEqual(self.app.project["settings"]["defaults"]["frequency"], 60)
+
     def test_one_paste_per_keypress_and_no_diagonal_stack(self):
         app, root = self.app, self.root
         app.add("load", 100, 140)

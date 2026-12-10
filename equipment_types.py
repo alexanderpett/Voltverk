@@ -18,13 +18,75 @@ NAMES = {
     "lamp": "Belysningsarmatur",
     "junction_box": "Koblingsboks",
     "bus_tie": "Seksjonsbryter",
+    "rcd": "Jordfeilbryter",
 }
 PREFIX = dict(
-    zip(NAMES, ("G", "T", "Q", "L", "X", "Q", "K", "F", "U", "UPS", "U", "TR", "M", "X", "E", "JB", "QS"))
+    zip(NAMES, ("G", "T", "Q", "L", "X", "Q", "K", "F", "U", "UPS", "U", "TR", "M", "X", "E", "JB", "QS", "FI"))
 )
 
-# Generatorer bruker samme prosjektformat som andre spenningskilder.
-DRAW_TOOLS = {**NAMES, "generator": "Generator"}
+# Drawing shortcuts store actual project kinds, not fictitious product data.
+GEAR_TOOLS = {
+    "breaker": ("breaker", "Vern", ""),
+    "mcb": ("breaker", "Automatsikring", "Automatsikring"),
+    "mccb": ("breaker", "Effektbryter", "Effektbryter"),
+    "rcd": ("rcd", "Jordfeilbryter", "Jordfeilbryter"),
+    "rcbo": ("breaker", "Jordfeilautomat", "Jordfeilautomat"),
+    "fuse": ("breaker", "Smeltesikring", "Smeltesikring"),
+    "motor_protection": ("motor_protection", "Motorvern", ""),
+    "switch": ("switch", "Lastbryter", ""),
+    "switch_disconnector": ("switch", "Lastskillebryter", "Lastskillebryter"),
+}
+GEAR_GROUPS = {
+    "Forsyning og fordeling": ("source", "generator", "board", "junction", "junction_box"),
+    "Vern": ("breaker", "mcb", "mccb", "rcd", "rcbo", "fuse", "motor_protection"),
+    "Brytere og kontaktorer": ("switch", "switch_disconnector", "bus_tie", "contactor"),
+    "Omforming og UPS": ("transformer", "ups", "inverter", "vfd"),
+    "Belastninger": ("load", "motor", "socket", "lamp"),
+}
+DRAW_TOOLS = {**NAMES, "generator": "Generator", **{k: v[1] for k, v in GEAR_TOOLS.items()}}
+GEAR_ALIASES = {
+    "mcb": "mcb", "automatsikring": "mcb", "automatsikring dc": "mcb",
+    "mccb": "mccb", "acb": "mccb", "effektbryter": "mccb",
+    "rcbo": "rcbo", "jordfeilautomat": "rcbo", "rcd": "rcd", "rccb": "rcd", "jordfeilbryter": "rcd",
+    "sikring": "fuse", "smeltesikring": "fuse", "fuse": "fuse",
+    "motorvernbryter": "motor_protection", "lastskillebryter": "switch_disconnector",
+}
+
+
+def draw_component(tool):
+    """One source of initial kind and data for the palette and the placed apparatus."""
+    if tool == "generator":
+        return "source", {"source_type": "generator"}
+    if tool in GEAR_TOOLS:
+        kind, _, device = GEAR_TOOLS[tool]
+        return kind, {"device_class": device} if device else {}
+    return tool, {}
+
+
+def gear_type(kind, data):
+    if kind in ("motor_protection", "rcd"):
+        return kind
+    device = str(data.get("device_class") or "").casefold().strip()
+    variant = GEAR_ALIASES.get(device, kind)
+    if kind == "switch":
+        return variant if variant == "switch_disconnector" else "switch"
+    if kind == "breaker":
+        return variant if variant in GEAR_GROUPS["Vern"] else "breaker"
+    return None
+
+
+def stored_gear_kind(kind, data):
+    # Older version-2 projects could only store a standalone RCCB as a breaker.
+    if kind == "breaker" and gear_type(kind, data) == "rcd":
+        return "rcd"
+    return kind
+
+
+def component_caption(kind, data):
+    if kind == "source":
+        return source_caption(data)
+    return DRAW_TOOLS.get(gear_type(kind, data) or kind, kind)
+
 
 def source_kind(data):
     if data.get("system") == "DC" or data.get("source_type") == "dc":
@@ -49,10 +111,12 @@ LOAD_TYPES = ("load", "socket", "lamp")
 
 
 def object_data_sets(obj):
-    """Include inactive load data when maintaining references to drawing objects."""
+    """Include archived type-specific data when maintaining drawing references."""
     yield obj["data"]
     if obj.get("kind") in LOAD_TYPES:
         yield from obj.get("inactive_load_data", {}).values()
+    if obj.get("kind") in ("breaker", "rcd", "motor_protection", "switch"):
+        yield from obj.get("inactive_switchgear_data", {}).values()
 
 
 def remap_node_references(obj, identities, *, keep_external):

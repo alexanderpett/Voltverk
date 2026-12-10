@@ -191,9 +191,15 @@ tests = [
 [[cases]]
 id = "REF-BFOU-METODE-E"
 role = "stress"
-state = "pending"
+state = "automated"
 check = "Gjenskap korrigert Iz for BFOU M 2×2,5/6 og BFOU-E 2×6/6 på stige, med åtte kretser, 35 °C og oppgitt øvrig faktor 0,70."
-boundary = "Hent gjeldende metode E-tabell og gruppe- og temperaturkorreksjoner for produktene. Sammenlign separat med avlesningene 18,8 A og 32,9 A."
+boundary = "Tabellverdier for dokumenterte Cu/EPR-flerlederkabler i luft. Sammenlignes med de avrundede Febdok-verdiene og med et uavhengig produkt av temperatur- og gruppefaktorene."
+tests = [
+    "test_cable_method_e.MethodE.test_reference_current_and_factors_follow_the_installed_circuit",
+    "test_cable_method_e.MethodE.test_group_geometry_uses_specific_support_and_spacing",
+    "test_cable_method_e.MethodE.test_product_and_number_of_loaded_conductors_are_checked",
+    "test_cable_method_e.MethodE.test_opening_older_project_recalculates_at_current_route_without_mutating_file",
+]
 
 [[cases]]
 id = "REF-S200M-BRYTETID"
@@ -576,6 +582,8 @@ boundary = "Syntetisk symbolgeometri og valgte referanser. Visuell stikkprøve a
 tests = [
     "test_diagram_symbols.ConsumerSymbols.test_graphical_meaning_and_explicit_motor_supply",
     "test_diagram_symbols.ConsumerSymbols.test_classified_and_unclassified_protective_devices",
+    "test_diagram_symbols.ConsumerSymbols.test_switchgear_palette_matches_drawing_and_rotated_strip",
+    "test_diagram_symbols.ConsumerSymbols.test_switchgear_picker_preserves_identity_and_separates_functions",
     "test_diagram_symbols.ConsumerSymbols.test_scenario_contacts_in_export",
     "test_diagram_symbols.ConsumerSymbols.test_onward_cable_taps_supply_outside_the_consumer",
     "test_diagram_symbols.ConsumerSymbols.test_canvas_palette_and_circuit_strip",
@@ -1179,6 +1187,7 @@ state = "automated"
 check = "Aktiver og deaktiver visningen i det lagrede prosjektet, velg arbeidssted i tegningen og kontroller scenario, verdier, merking, angre og lesetilgang."
 boundary = "Syntetiske prosjektfiler og en reell Tk-økt. Farger følges av tekst med nivå og status."
 tests = [
+    "test_arc_flash_ui.ArcFlashDesktop.test_export_catalogue_for_selected_site_and_settings",
     "test_arc_flash_ui.ArcFlashDesktop.test_optional_module_and_limit_survive_native_save_and_undo",
     "test_arc_flash_ui.ArcFlashDesktop.test_diagram_points_cases_and_all_scenarios_follow_active_model",
     "test_arc_flash_ui.ArcFlashDesktop.test_limit_changes_refresh_diagram_and_visible_scenarios_without_changing_ppe",
@@ -1193,4 +1202,45 @@ tests = [
     "test_arc_flash_ui.ArcFlashDesktop.test_open_air_and_optional_manual_current_follow_the_selected_study",
     "test_arc_flash_ui.ArcFlashDesktop.test_reader_can_inspect_results_and_cannot_commit_geometry_or_settings",
     "test_arc_flash_ui.ArcFlashDesktop.test_energy_on_either_side_of_limit_remains_distinguishable",
+]
+
+[[cases]]
+id = "DRAW-FORDELING-OG-NETTDATA"
+role = "drawing"
+state = "automated"
+check = "Endre nett og matevei i kurs- og prosjektvinduene. Kontroller faseverdier, vern, lagring, avbryt og når avhengige felt blir synlige."
+boundary = "Syntetiske AC- og DC-nett, inkludert UPS med ulike inn- og utgangssystemer. Beregnede verdier gjelder aktivt driftsbilde."
+tests = [
+    "test_component_forms.ElectricalContextForms.test_change_shock_method_discards_inactive_invalid_draft_and_keeps_prior_study",
+    "test_component_forms.ElectricalContextForms.test_read_only_transformer_allows_navigation_and_excludes_new_dc_equivalents",
+    "test_board_overview.BoardWindowTests.test_double_click_and_inspector_open_the_selected_distribution",
+    "test_pc_workflow.DesktopCircuitWorkflow.test_project_basis_keeps_ac_frequency_when_switching_to_dc",
+    "test_component_forms.ElectricalContextForms.test_inspector_input_and_output_controls_track_nettype_before_apply",
+    "test_component_forms.ElectricalContextForms.test_clear_local_override_and_cancel",
+    "test_component_forms.ElectricalContextForms.test_ups_input_output_and_bypass_are_independent_and_accept_preserves_hidden_data",
+    "test_board_overview.BoardWindowTests.test_edit_recalculate_cancel_save_and_reopen",
+    "test_board_overview.BoardWindowTests.test_switching_system_updates_input_and_result_visibility_before_f5",
+    "test_board_overview.BoardOverviewTests.test_no_ac_phase_or_apparent_power_on_dc_board",
+    "test_board_overview.BoardOverviewTests.test_feed_matches_device_cable_and_fault_at_board_not_cable_start",
+    "test_board_overview.BoardOverviewTests.test_selected_board_tracks_branch_and_partial_phase_totals",
+]
+
+[[cases]]
+id = "STRESS-LYSBUE-VERNBIBLIOTEK"
+role = "stress"
+state = "automated"
+check = "Kontroller total brytetid per artikkel ved full og redusert lysbuestrøm etter endring av verninnstilling, nettspenning, driftsbilde og prospektiv strøm ved vernet."
+boundary = "514 produktprofiler og syntetiske arbeidssteder. Kontroll av produsentens avgrensede tidsgrunnlag for én strøm av gangen."
+tests = [
+    "test_manufacturer_clearing.ManufacturerClearingTests.test_overheated_switchboard_explains_missing_time",
+    "test_arc_flash_catalog.ArcCatalogueTests.test_temperature_belongs_to_the_breaker_board_in_the_study_and_catalogue",
+    "test_arc_flash_catalog.ArcCatalogueTests.test_missing_network_or_breaker_duty_never_uses_site_or_project_as_fallback",
+    "test_manufacturer_clearing.ManufacturerClearingTests.test_identified_current_path_and_voltage",
+    "test_manufacturer_clearing.ManufacturerClearingTests.test_reduced_current_installed_settings_and_prospective_duty",
+    "test_manufacturer_clearing.ManufacturerClearingTests.test_article_coverage_and_open_magnetic_threshold",
+    "test_arc_flash_catalog.ArcCatalogueTests.test_690_volt_xt4v_reference_has_no_device_total_at_either_current_variant",
+    "test_arc_flash_catalog.ArcCatalogueTests.test_fixed_mcb_full_reduced_and_interior_currents_are_reassessed",
+    "test_arc_flash_catalog.ArcCatalogueTests.test_csv_contains_traceable_scoped_results_for_each_article",
+    "test_arc_flash_catalog.ArcCatalogueTests.test_site_change_dials_and_source_changes_are_reassessed",
+    "test_arc_flash_catalog.ArcCatalogueTests.test_every_sku_uses_its_own_data_and_the_actual_site_currents",
 ]

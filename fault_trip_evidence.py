@@ -7,6 +7,7 @@ refers to one fault type and current; it does not certify the entire circuit.
 from dataclasses import dataclass, replace
 from math import isclose, isfinite, sqrt
 
+from manufacturer_clearing import clearing_domains, operating_temperature_conflict
 from vern_abb_catalog import abb_operating_limit
 from mcb_characteristic import test_points
 from protection_characteristics import setting_characteristic
@@ -259,6 +260,16 @@ def assess_fault(data, context, current_a, fault_type, required_s=None):
         return replace(result, reason="Entydig verntype, artikkelnummer, poltall og kompatibel strømart må være dokumentert.")
     if data.get("_curve_warning") or data.get("curve_invalidated_by") or context.get("sustained") is False:
         return replace(result, reason="Lagre dokumentasjon for de faktiske verndataene og vedvarende feilstrøm.")
+    if reason := operating_temperature_conflict(data, context):
+        return replace(result, reason=reason)
+    if current is not None:
+        for band in clearing_domains(data, context, fault_type):
+            if band.low_a <= current <= band.high_a:
+                return _finish(replace(result, stage=band.stage, pickup_a=band.pickup_a,
+                                       pickup_reference=band.reference), status="documented", kind="total_clearing",
+                               high=band.upper_s, reference=band.reference,
+                               reason="Produsentens øvre grense for fullført bryting ved vedvarende feilstrøm.",
+                               required_kind=required_kind)
     local = dict(data, frequency=hz, voltage_v=voltage)
     model = setting_characteristic(local, system)
     points = () if model is not None else test_points(local, system)

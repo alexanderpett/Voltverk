@@ -31,16 +31,20 @@ def edit_basis(app):
     book.add(form, text="Elektriske data og egne krav")
     f = form.content
     f.configure(padding=16)
-    f.columnconfigure(1, weight=1)
-    ttk.Label(f, text="Elektriske data og egne krav", font=("Segoe UI", 14, "bold")).grid(
-        row=0, column=0, columnspan=2, sticky="w", pady=6
-    )
-    fields = (
+    network = ttk.LabelFrame(f, text="Nettdata", padding=10)
+    network.pack(fill="x")
+    criteria = ttk.LabelFrame(f, text="Dimensjoneringskriterier", padding=10)
+    criteria.pack(fill="x", pady=(10, 0))
+    for block in (network, criteria):
+        block.columnconfigure(1, weight=1)
+    network_fields = (
         ("system", "Strømart og faseantall"),
         ("voltage", "Nominell spenning Un (V)"),
         ("frequency", "Frekvens (Hz)"),
         ("earthing", "Fordelingssystem"),
         ("ambient_temp", "Omgivelsestemperatur for kabler (°C)"),
+    )
+    criteria_fields = (
         ("i2_factor", "Overbelastning · grensefaktor for I₂/Iz"),
         ("i2_rule_ref", "Kravreferanse for I₂/Iz"),
         ("drop_limit", "Grense for spenningsfall (%)"),
@@ -55,20 +59,34 @@ def edit_basis(app):
     systems = {"": "Ikke angitt", "AC1": "Enfase vekselstrøm", "AC3": "Trefase vekselstrøm", "DC": "Likestrøm"}
     if data.get("system") and data["system"] not in systems:
         systems[data["system"]] = str(data["system"])
-    for i, (k, label) in enumerate(fields, 1):
-        val = data.get(k, "")
-        initial[k] = systems.get(val, "") if k == "system" else "; ".join(val) if isinstance(val, list) else str(val)
-        vs[k] = tk.StringVar(f, value=initial[k])
-        ttk.Label(f, text=label).grid(row=i, column=0, sticky="w", pady=3, padx=(0, 12))
-        if k == "system":
-            widget = ttk.Combobox(f, values=tuple(systems.values()), state="readonly", textvariable=vs[k])
-        else:
-            widget = guided_input(f, vs[k], k, label=label, project=app.project, data=data,
-                                  numeric=k in ("voltage", "frequency", "time_limit", "endpoint_time_limit", "i2_factor", "drop_limit", "ambient_temp"),
-                                  width=35)
-        widget.grid(row=i, column=1, sticky="ew")
-    choices = ttk.Frame(f)
-    choices.grid(row=len(fields) + 1, column=0, columnspan=2, sticky="w", pady=4)
+    widgets = {}
+    for group, fields in ((network, network_fields), (criteria, criteria_fields)):
+        for row, (k, label) in enumerate(fields):
+            val = data.get(k, "")
+            initial[k] = systems.get(val, "") if k == "system" else "; ".join(val) if isinstance(val, list) else str(val)
+            vs[k] = tk.StringVar(f, value=initial[k])
+            caption = ttk.Label(group, text=label)
+            caption.grid(row=row, column=0, sticky="w", pady=3, padx=(0, 12))
+            if k == "system":
+                widget = ttk.Combobox(group, name=k, values=tuple(systems.values()), state="readonly", textvariable=vs[k])
+            else:
+                widget = guided_input(group, vs[k], k, name=k, label=label, project=app.project, data=data,
+                                      numeric=k in ("voltage", "frequency", "time_limit", "endpoint_time_limit", "i2_factor", "drop_limit", "ambient_temp"),
+                                      width=35)
+            widget.grid(row=row, column=1, sticky="ew")
+            widgets[k] = (caption, widget)
+
+    def show_system_fields(*_):
+        for widget in widgets["frequency"]:
+            if vs["system"].get() == systems["DC"]:
+                widget.grid_remove()
+            else:
+                widget.grid()
+
+    vs["system"].trace_add("write", show_system_fields)
+    show_system_fields()
+    choices = ttk.Frame(criteria)
+    choices.grid(row=len(criteria_fields), column=0, columnspan=2, sticky="w", pady=4)
 
     ttk.Button(choices, text="Bruk 1,45 × Iz (IEC)", command=lambda: fill_iec_overload(vs)).pack(side="left")
 
@@ -96,7 +114,7 @@ def edit_basis(app):
         out = patched(data, profile_patch)
         try:
             for k, var in vs.items():
-                if var.get() == initial[k]:
+                if var.get() == initial[k] or (k == "frequency" and vs["system"].get() == systems["DC"]):
                     continue
                 raw = var.get().strip()
                 if k == "system":

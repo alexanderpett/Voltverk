@@ -31,12 +31,12 @@ IT_SECOND_BONDING = {
     "separate": "separate jordelektroder",
     "mixed": "felles beskyttelsesjord og separate jordelektroder",
 }
-NODE_KINDS = {"board", "load", "lamp", "motor", "socket", "junction_box", "switch",
+NODE_KINDS = {"board", "load", "lamp", "motor", "socket", "junction_box", "rcd", "switch",
               "contactor", "breaker", "motor_protection", "bus_tie", "ups", "transformer",
               "inverter", "vfd"}
 METAL_OBJECTS = {"board", "load", "lamp", "motor", "socket", "junction_box"}
 CONVERTERS = {"ups", "transformer", "inverter", "vfd"}
-PROTECTORS = {"breaker", "motor_protection"}
+PROTECTORS = {"breaker", "motor_protection", "rcd"}
 BOUNDARIES = {"board", "socket", "source", *CONVERTERS, *PROTECTORS}
 
 
@@ -382,7 +382,7 @@ def _ads(data, cfg, upstream, circuit, settings, case, signature, invalid_device
             return [("fail", "Valgt apparat er uttrykkelig angitt uten jordfeilfunksjon.")]
         if len(residual) != 1 or not device_type:
             return [("pending", "Angi dokumentert og entydig jordfeiltype og merkeutløsestrøm IΔn for det valgte vernet.")]
-    elif ref(device["data"], "device_class").casefold() in ("rccb", "jordfeilbryter"):
+    elif device["kind"] == "rcd" or ref(device["data"], "device_class").casefold() in ("rccb", "jordfeilbryter"):
         return [("fail", "Den valgte jordfeilbryteren har ingen dokumentert overstrømsfunksjon.")]
     if ref(data, "shock_ads_binding") != signature:
         return [("pending", "Bekreft at jordfeilstudien gjelder gjeldende matevei, nettdata og verninnstillinger.")]

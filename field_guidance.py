@@ -69,6 +69,8 @@ for rows in (
     _group("ext_length", "Lengde én vei i meter", "Skriv lengden av skjøteledningen som skal kontrolleres, målt én vei."),
     _group("ext_cores", "Antall ledere", "Bruk lederantallet på skjøteledningens merking.", ("2", "3", "4", "5")),
     _group("drive_rated_a", "Fra omformerens merkeskilt", "Bruk merkestrømmen som er oppgitt for omformerens utgang ved aktuelle driftsbetingelser."),
+    _group("board_temperature_c", "Temperatur inne i tavlen", "Angi forventet temperatur inne i fordelingen ved drift. Verdien gjelder fordelingen. Kabelens omgivelsestemperatur angis langs kabeltraseen."),
+    _group("board_operator", "Velg betjening", "Angi hvem fordelingen er beregnet for, i samsvar med prosjektets eller tavlebyggerens dokumentasjon."),
     _group("capacity", "Fra tavlens merkeskilt", "Bruk merkestrømmen som tavlebyggeren oppgir for fordelingen og den aktuelle utførelsen."),
     _group("existing_a", "Fra lastliste eller måling", "Oppgi eksisterende belastningsstrøm utenom tegnede laster. Skriv 0 når alle belastningene allerede er modellert."),
     _group("kw", "Fra lastliste · W eller kW", "Bruk aktiv elektrisk inngangseffekt ved aktuelt driftspunkt. Skriv f.eks. 18 W eller 0,018 kW. Tall uten enhet tolkes som kW."),
@@ -278,7 +280,10 @@ def inherited_context(effective, project, own_id):
 def reference_options(key, project, obj, current):
     """Store stable object IDs while presenting names and tags to the operator."""
     if key in ("ex_protection_id", "ext_fault_protection_id", "time_device_id", "bound_device_id", "shock_ads_device_id"):
-        nodes = [n for n in project.get("nodes", ()) if n["kind"] in ("breaker", "motor_protection")]
+        kinds = {"breaker", "motor_protection"}
+        if key == "shock_ads_device_id":
+            kinds.add("rcd")
+        nodes = [n for n in project.get("nodes", ()) if n["kind"] in kinds]
         if key == "bound_device_id":
             nodes = [n for n in nodes if n["id"] == obj["id"]]
         options = [(n["id"], f"{n['data'].get('tag') or n['name'] or n['id']} · {n['id']}") for n in nodes]

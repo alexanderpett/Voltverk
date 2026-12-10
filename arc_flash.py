@@ -76,6 +76,12 @@ def _network(project, rows):
             nodes, incoming, _basis(project, live, edges), motor_evidence)
 
 
+def _device_context(site):
+    return dict(system="AC3", voltage_v=site["voltage_v"], frequency_hz=site["frequency_hz"],
+                prospective_max_a=site.get("device_ik_max_a"),
+                board_temperature_c=site.get("device_board_temperature_c"))
+
+
 def _location(node, config, network):
     indexed, topology, nodes, incoming, basis, motor_evidence = network
     uid = node["id"]
@@ -128,6 +134,18 @@ def _location(node, config, network):
         site.update(source_id=section_source["id"], source_ref=ref(section_source["data"], "ac_fault_ref"))
     if device:
         site["device_id"] = device["id"]
+        site["device_model"] = " ".join(str(v) for v in (
+            device["data"].get("manufacturer"), device["data"].get("model")) if v)
+        # A direct internal link from a board identifies its outgoing device.
+        # A feeder cable, another apparatus or the remote work site does not.
+        connection = incoming.get(device["id"])
+        board = (nodes[connection["source"]] if connection and connection["data"].get("kind") == "wire"
+                 else None)
+        ambient = board["data"].get("board_temperature_c") if board and board["kind"] == "board" else None
+        if ambient in (None, ""):
+            ambient = device["data"].get("board_temperature_c")
+        if ambient not in (None, ""):
+            site["device_board_temperature_c"] = ambient
     # Three-phase results are scoped by engineering.evaluate to this terminal, phase routing and case.
     for row in indexed[uid, "ac_fault"]:
         if row["status"] == "skipped":
@@ -155,11 +173,16 @@ def _location(node, config, network):
         maximum = (site["ik_max_ka"] or site["ik_min_ka"]) * 1000
         # Breaking duty applies at the installed device, which may be closer to the source.
         terminal = indexed[device["id"], "ac_fault"]
+        terminal_max = None
         for row in terminal:
             if row["status"] != "skipped":
-                maximum = max(maximum, number(_mapping(row.get("fault_bounds_a")), "max") or 0)
-        context = {"system": "AC3", "voltage_v": site["voltage_v"], "frequency_hz": site["frequency_hz"]}
-        duty = documented_ac_breaking_capacity(dev, context, "3P")
+                upper = number(_mapping(row.get("fault_bounds_a")), "max")
+                if upper is not None:
+                    terminal_max = max(terminal_max or 0, upper)
+                    maximum = max(maximum, upper)
+        if terminal_max and not any(r["status"] == "skipped" for r in terminal):
+            site["device_ik_max_a"] = maximum
+        duty = documented_ac_breaking_capacity(dev, _device_context(site), "3P")
         site["reason"] = operating_voltage_conflict(dev, site["voltage_v"])
         if any(r["status"] == "skipped" for r in terminal):
             site["reason"] = "Trefasekontrollen ved det beskyttende vernet er utelatt."
@@ -222,7 +245,7 @@ def _calculate(site, device, config, signature_valid):
     geo = dict(voltage_v=site["voltage_v"], gap_mm=number(config, "gap_mm"), electrode=ref(config, "electrode"))
     enclosure = {k: number(config, k) for k in ("height_mm", "width_mm", "depth_mm")}
     mode = config.get("time_mode", "curve")
-    ctx = dict(system="AC3", voltage_v=site["voltage_v"], frequency_hz=site["frequency_hz"])
+    ctx = _device_context(site)
     trials = [(key, CASE_LABELS[key], bolted, (False, True)) for key, bolted in cases.items()]
     if mode == "curve" and cases["min"] and cases["max"] and cases["min"] < cases["max"]:
         from arc_flash_transitions import transition_cases
@@ -256,9 +279,12 @@ def _calculate(site, device, config, signature_valid):
             if issue:
                 continue
             if mode == "curve":
+                if ctx["prospective_max_a"] is None:
+                    case["reason"] = "Dokumentert Ik3p maks ved det oppstrøms vernet mangler."
+                    continue
                 evidence = assess_fault(device["data"], ctx, current * 1000, "3P")
                 if evidence.time_kind == "total_clearing" and evidence.upper_s and evidence.reference:
-                    case.update(duration_s=evidence.upper_s, time_ref=evidence.reference)
+                    case.update(duration_s=evidence.upper_s, time_ref=evidence.reference, time_stage=evidence.stage)
                 else:
                     case["reason"] = "Dokumentert total brytetid ved lysbuestrømmen mangler. " + evidence.reason
             elif mode == "manual" and signature_valid and ref(config, "time_ref"):

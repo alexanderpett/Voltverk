@@ -12,7 +12,7 @@ from html import escape
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from report import COVERAGE_NOTE, STATUS, drawing_routes, rule_lines, standard_name, symbol_leads
-from equipment_types import NAMES, source_caption
+from equipment_types import component_caption, NAMES
 from diagram_symbols import SYMBOL_KINDS, draw_symbol_pdf, equipment_symbol
 
 SECTIONS = {
@@ -557,7 +557,7 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
                     fillColor=ink,
                 )
             )
-            caption = [source_caption(all_nodes[n["id"]]["data"]) if k == "source" else NAMES[k]]
+            caption = [component_caption(k, all_nodes[n["id"]]["data"])]
             if n["id"] not in context_ids:
                 for key, unit in (
                     ("voltage", "V"),

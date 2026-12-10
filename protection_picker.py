@@ -21,6 +21,7 @@ from time_current import (
 PENDING_TIME = "Beregner…"
 PROTECTIVE = {"breaker", "motor_protection"}
 IDENTITY = (
+    "device_class",
     "manufacturer",
     "model",
     "order_code",
@@ -68,7 +69,7 @@ def changed_protection(before, after):
 
 def invalidate_replaced_time_bindings(project, node, new_data):
     """Detach project-specific time evidence from an altered device; preserve the actual report."""
-    if not node or node.get("kind") not in PROTECTIVE:
+    if not node or node.get("kind") not in (PROTECTIVE | {"rcd"}):
         return
     old = node["data"]
     bound_fields = ("bound_i_min", "bound_i_max", "bound_t_s", "bound_ref", "bound_conditions",

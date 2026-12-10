@@ -6,7 +6,7 @@ from html import escape
 import json
 from pathlib import Path
 
-from equipment_types import NAMES, source_caption, ups_input_offsets
+from equipment_types import component_caption, NAMES, ups_input_offsets
 from diagram_symbols import SYMBOL_KINDS, SWITCH_KINDS, equipment_symbol, symbol_svg
 from engineering import state_of
 
@@ -159,7 +159,7 @@ def schematic(project):
             "breaker": ("rating", "A"),
             "junction": ("", ""),
         }.get(k, ("rating", "A"))
-        label = source_caption(n["data"]) if k == "source" else NAMES[k]
+        label = component_caption(k, n["data"])
         value = n["data"].get(value_key)
         if value is not None:
             label += f" · {value} {unit}"

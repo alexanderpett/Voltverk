@@ -7,7 +7,7 @@ from ac_fault import analyze_ac, analyze_loops
 from engine import analyze, fmt, number, protection_current, ref
 from standard_basis import FIELDS as STANDARD_FIELDS, apply_effective, installation_bases, project_basis
 
-SWITCHES = {"source", "switch", "contactor", "breaker", "motor_protection", "bus_tie"}
+SWITCHES = {"source", "switch", "rcd", "contactor", "breaker", "motor_protection", "bus_tie"}
 CONVERTERS = {"vfd", "ups", "inverter", "transformer"}
 LOADS = {"load", "motor", "socket", "lamp"}
 INHERITED = (
@@ -479,8 +479,11 @@ def _prepared(project, nodes, edges, basis):
     # A cable can be chosen before either end has a defined supply or installation.
     # Re-rate its frozen product on the active feed without changing the project file.
     route_at = {}
-    if any(e["data"].get("cable_product") for e in edges):
-        from cable_table import rating_context, select_installed_cable, terminal_context
+    products = {}
+    if any(e["data"].get("cable_product") or e["data"].get("cable_basis") for e in edges):
+        from cable_table import rating_context, rating_product, select_installed_cable, terminal_context
+
+        products = {e["id"]: rating_product(e["data"], basis["edge", e["id"]].get("installation")) for e in edges}
 
         for i in order:
             for e in by_parent[i]:
@@ -488,11 +491,11 @@ def _prepared(project, nodes, edges, basis):
     for e in edges:
         active = {k: v for k, v in basis["edge", e["id"]].items() if k != "_sources"}
         data = e["data"]
-        if data.get("cable_product"):
+        if products.get(e["id"]):
             context = {**active, **route_at.get(e["target"], {})}
             if rating_context(context, data) != data.get("cable_context"):
                 try:
-                    data = select_installed_cable(data, data["cable_product"], context)
+                    data = select_installed_cable(data, products[e["id"]], context)
                 except (ValueError, TypeError):
                     # Imported or manually edited product evidence may be incomplete.
                     data = dict(data)

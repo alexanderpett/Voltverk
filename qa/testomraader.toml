@@ -2,17 +2,17 @@
 # Exact requirement-to-test links and their applicability belong in coverage.toml.
 [areas]
 "Tegning, kursdata og eksisterende avganger" = [
-    "test_circuit_editor", "test_circuit_fields", "test_diagram_symbols", "test_installation_workflows",
+    "test_board_overview", "test_component_forms", "test_circuit_editor", "test_circuit_fields", "test_diagram_symbols", "test_installation_workflows",
     "test_pc_workflow", "test_spare_feeder", "test_text_layout", "test_upstream_course",
 ]
 "Kabel, belastning og spenningsfall" = [
-    "test_cable_editor_ui", "test_cable_overview", "test_cable_screening", "test_cable_table", "test_endpoint_cable", "test_engine", "test_febdok_reference",
+    "test_cable_editor_ui", "test_cable_method_e", "test_cable_overview", "test_cable_screening", "test_cable_table", "test_endpoint_cable", "test_engine", "test_febdok_reference",
 ]
 "Forsyninger, driftsmodi og feilstrømmer" = [
     "test_ac_fault", "test_coupled_sources", "test_dc_endpoint", "test_endpoint_protection", "test_ups_operation",
 ]
 "Vernvalg, produktdata og utløsevilkår" = [
-    "test_abb_s200m", "test_abb_s202", "test_fault_trip_evidence", "test_manufacturer_curves", "test_mcb_characteristic",
+    "test_abb_s200m", "test_abb_s202", "test_fault_trip_evidence", "test_manufacturer_curves", "test_manufacturer_clearing", "test_mcb_characteristic",
     "test_nsx630", "test_protection_characteristics", "test_protection_picker", "test_protection_study",
     "test_schneider_ic60_2p", "test_schneider_ic60h", "test_siemens_5sl6_4p", "test_industrial_catalog",
     "test_supplied_catalog", "test_protection_sources",
@@ -29,6 +29,6 @@
 ]
 
 "Lysbueenergi, bekledning og prosjektgrense" = [
-    "test_arc_flash", "test_arc_flash_calc", "test_arc_flash_example", "test_arc_flash_transitions", "test_arc_flash_ui",
+    "test_arc_flash_catalog", "test_arc_flash", "test_arc_flash_calc", "test_arc_flash_example", "test_arc_flash_transitions", "test_arc_flash_ui",
     "test_arc_open_air_ui",
 ]

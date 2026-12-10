@@ -9,7 +9,7 @@ from pathlib import Path
 import tempfile
 
 
-from equipment_types import LOAD_TYPES, NAMES, object_data_sets
+from equipment_types import GEAR_TOOLS, LOAD_TYPES, NAMES, object_data_sets, stored_gear_kind
 
 NODE_KINDS = set(NAMES)
 SYSTEM_NAMES = {"AC 3~": "AC3", "AC 1~": "AC1", "DC": "DC"}
@@ -125,6 +125,12 @@ def validate_project(project):
             for kind, values in inactive.items()
         ):
             raise ValueError(f"Ugyldige lagrede lastdata for {node['id']}.")
+        stored = node.get("inactive_switchgear_data", {})
+        if not isinstance(stored, dict) or any(
+            node["kind"] not in ("breaker", "rcd", "motor_protection", "switch")
+            or key not in GEAR_TOOLS or not isinstance(values, dict) for key, values in stored.items()
+        ):
+            raise ValueError(f"Ugyldige lagrede apparatdata for {node['id']}.")
         if not all(_coord(node.get(axis)) for axis in ("x", "y")):
             raise ValueError(f"Ugyldig plassering for {node['id']}.")
         node_ids.add(node["id"])
@@ -180,7 +186,10 @@ def decode_project(text):
         raise ValueError(f"Ugyldig JSON på linje {exc.lineno}, kolonne {exc.colno}.") from exc
     if isinstance(project, dict) and project.get("version") == 1:
         return import_legacy(project)
-    return validate_project(project)
+    validate_project(project)
+    for node in project["nodes"]:
+        node["kind"] = stored_gear_kind(node["kind"], node["data"])
+    return project
 
 
 def load_project(path):

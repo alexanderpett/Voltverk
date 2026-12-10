@@ -8,9 +8,12 @@ from dataclasses import dataclass, replace
 from math import isfinite
 from tkinter import ttk
 
+from board_overview import board_summary, board_supply
+from component_forms import CONTEXT_CHOICES, inactive_fields, inherited_network
 from native_layout import ScrollableForm, field_label_width, ui_font
 from cable_catalog import GENERAL, CUSTOM, WIRE_A1, WIRE_B1, GROUPS, WIRE_GROUPS, rating_issue
-from cable_table import cable_network, course_installation, rating_context, select_installed_cable
+from cable_table import cable_network, course_installation, rating_context, rating_product, select_installed_cable
+from equipment_types import gear_type
 from field_guidance import fill_iec_overload, guided_input, inherited_context, reference_options
 from engineering import resolve_settings
 from shock_protection import IT_SECOND_BONDING, METHODS as SHOCK_METHODS, NODE_KINDS as SHOCK_NODE_KINDS, TITLE as SHOCK_TAB
@@ -19,6 +22,8 @@ from inspector import (
     AC_CABLE,
     AC_SOURCE,
     BASELINE,
+    BOARD_OPERATOR,
+    BOARD_TEMP,
     BASIS,
     BOUND,
     CRITERIA,
@@ -48,7 +53,7 @@ from inspector import (
     PHASE,
     PHASE_WITHSTAND,
     PROTECTION,
-    RATING,
+    RATING, RCD_DATA,
     SOCKET_RATING,
     STATE,
     SYSTEM,
@@ -119,12 +124,15 @@ class _DefaultOnFlag(Field):
 
 METHOD_E_LABEL = "E · Flerleder i luft (inkl. stige)"
 E_ROUTE_FIELDS = (
-    PositiveCount("cable_e_circuits", "Antall grupperte kurser", minimum=1),
+    PositiveCount("cable_e_circuits", "Flest kurser per bro eller stige", minimum=1),
     choice("cable_e_spacing", "Avstand mellom kabler", (
-        ("Uten avstand", "Uten avstand"), ("Med avstand", "Med avstand"))),
+        ("Uten avstand", "Uten avstand"), ("Med avstand", "Med avstand (mål uavklart)"),
+        ("Minst én kabeldiameter", "Minst én kabeldiameter"))),
     choice("cable_e_support", "Føring", tuple((v, v) for v in
-           ("Stiger, knekter mm.", "Perforert kabelbro", "Uperforert kabelbro"))),
+           ("Stiger, knekter mm.", "Perforert kabelbro", "Uperforert kabelbro", "Annen føring / flere lag"))),
     PositiveCount("cable_e_trays", "Antall broer / stiger", minimum=1),
+    choice("cable_e_clearance", "Avstand til vegg og mellom broer", (
+        ("Tabellavstand bekreftet", "≥ 20 mm til vegg, ≥ 300 mm mellom broer"),)),
 )
 CABLE_PRIMARY_KEYS = {
     "length", "installation", "ambient_temp", "cable_grouping", "cable_extra_factor",
@@ -151,9 +159,7 @@ EARTHING = F("earthing", "Fordelingssystem")
 DESIGN = F("design_basis", "Grunnlag for dimensjonering")
 REFS = (F("course_no", "Kursnummer"), F("terminal_ref", "Klemme / rekkeklemme"))
 POWER = positive("rated_kva", "Merkeytelse Sn (kVA)")
-INPUTS = (SYSTEM, VOLTAGE, FREQ, *CONVERTER[:4])
-OUTPUTS = (
-    *CONVERTER[4:],
+OUTPUT_NETWORK = (
     F("output_earthing", "Fordelingssystem på utgangen"),
     positive("output_ln_voltage", "Spenning fase–nøytral (V)"),
     choice(
@@ -173,13 +179,6 @@ MATERIAL = (
     F("enclosure_material", "Kapslingsmateriale"),
     F("busbar_material", "Samleskinnemateriale"),
     F("terminals", "Klemmetype / utførelse"),
-)
-DISTRIBUTION = (
-    F("board_type", "Tavletype / funksjon"),
-    EARTHING,
-    CAPACITY,
-    BASELINE,
-    F("baseline_ref", "Grunnlag for eksisterende strøm"),
 )
 UPS_NAMEPLATE = (
     POWER,
@@ -255,6 +254,7 @@ def feed_choices(project, own_id, current):
         "switch",
         "bus_tie",
         "motor_protection",
+        "rcd",
         "junction",
         "junction_box",
         "contactor",
@@ -341,8 +341,8 @@ def _shock_groups(scope):
             choice("shock_ads_mode", "Jordfeilutkobling med", (("overcurrent", "Overstrømsvern"), ("rcd", "Jordfeilvern"))),
             F("shock_ads_device_id", "Vern som kobler ut"), F("shock_ads_source_id", "Kilde / omformerutgang"),
             F("shock_ads_case", "Driftsbilde"),
-            positive("shock_ads_time_s", "Øvre total utkoblingstid · andre jordfeil i IT (s)"),
-            positive("shock_ads_limit_s", "Største tillatte utkoblingstid · andre jordfeil i IT (s)"),
+            positive("shock_ads_time_s", "Øvre total utkoblingstid ved jordfeil (s)"),
+            positive("shock_ads_limit_s", "Største tillatte utkoblingstid ved jordfeil (s)"),
             F("shock_ads_ref", "Dokumentert jordfeilstudie for kursen"),
             F("shock_ads_rule_ref", "Krav og avsnitt for jordfeilutkobling"),
             positive("shock_ads_tt_ra_ohm", "TT med jordfeilvern · Rₐ (Ω)"),
@@ -380,6 +380,9 @@ def groups_for(project, scope, obj):
     if scope == "edge" or obj["kind"] in SHOCK_NODE_KINDS:
         index = next((i for i, (title, _) in enumerate(tabs) if title == "Dokumentasjon"), len(tabs))
         tabs.insert(index, (SHOCK_TAB, _shock_groups(scope)))
+    if scope == "node" and obj["kind"] not in ("board", "source", "ups", "transformer", "vfd", "inverter"):
+        tabs.insert(1, ("Forsyning", [("Spenning og strømforsyning", (SYSTEM, VOLTAGE, FREQ, EARTHING),
+                                      "Tomme felt følger prosjektet og mateveien.")]))
     return tabs
 
 
@@ -400,34 +403,20 @@ def _groups_for(project, scope, obj):
     course = ("Kurs og tilkobling", REFS, "")
     if kind == "board":
         return [
-            (
-                "Fordeling",
-                [
-                    (
-                        "Tavledata",
-                        DISTRIBUTION,
-                        "Eksisterende strøm gjelder last utenom tegnede kurser. Skriv 0 når all last er tegnet.",
-                    ),
-                    (
-                        "Spenning og tilkobling",
-                        (SYSTEM, VOLTAGE, FREQ, PHASE, *REFS),
-                        "",
-                    ),
-                    (
-                        "Dimensjonering",
-                        (
-                            DESIGN,
-                            fraction(
-                                "design_demand_factor",
-                                "Oppgitt samtidighetsfaktor (0–1)",
-                            ),
-                        ),
-                        "Samtidighetsfaktoren registreres som prosjekteringsdata. Beregnet strøm følger de modellerte lastene.",
-                    ),
-                    ("Utførelse og materiell", MATERIAL, ""),
-                ],
-            ),
-            documentation,
+            ("Fordeling", [
+                ("Data for fordelingen", (META[0], CAPACITY, BOARD_TEMP, BOARD_OPERATOR, BASELINE),
+                 "Oppgi 0 A for eksisterende last når alle lastene er tegnet."),
+                ("Nettdata", (SYSTEM, VOLTAGE, EARTHING, FREQ, replace(PHASE, label="Fasekobling")), ""),
+            ]),
+            ("Fordelingsdata", [
+                course,
+                ("Utførelse", (F("board_type", "Fordelingens funksjon"), *MATERIAL), ""),
+                ("Dimensjoneringsgrunnlag", (
+                    DESIGN, F("baseline_ref", "Grunnlag for eksisterende belastning"),
+                    fraction("design_demand_factor", "Oppgitt samtidighetsfaktor (0–1)"),
+                ), "Strømberegningen bruker de modellerte lastene. Her kan du dokumentere lastlistens samtidighetsfaktor."),
+            ]),
+            ("Dokumentasjon", [("Utstyr og kildedata", APPARATUS[1:], ""), *documentation[1][1:]]),
         ]
     if kind in ("ups", "transformer", "vfd", "inverter"):
         title = {
@@ -436,36 +425,42 @@ def _groups_for(project, scope, obj):
             "vfd": "Frekvensomformer",
             "inverter": "Vekselretter",
         }[kind]
-        tabs = [
-            (
-                title,
-                [
-                    (
-                        "Inngang / primærside",
-                        INPUTS,
-                        "Lokale nettverdier går foran arvede verdier. Inngangseffekten sammenholdes med utgangslast og tap.",
-                    ),
-                    (
-                        "Utgang / sekundærside",
-                        OUTPUTS,
-                        "Etterfølgende kurser bruker utgangens strømart, faseantall, spenning og dokumentreferanse.",
-                    ),
-                    (
-                        "Merkedata",
-                        UPS_NAMEPLATE
-                        if kind == "ups"
-                        else TRANSFORMER
-                        if kind == "transformer"
-                        else (
-                            POWER,
-                            positive("drive_rated_a", "Nominell utgangsstrøm (A)"),
-                        ),
-                        "Merkedata dokumenterer apparatet. Oppgi eget kortslutningsgrunnlag for utgangen.",
-                    ),
-                    course,
-                ],
-            )
+        transformer = kind == "transformer"
+        primary_voltage = replace(VOLTAGE, label="Primærspenning U1 (V)" if transformer else "Inngangsspenning (V)")
+        secondary_voltage = replace(CONVERTER[5], label="Sekundærspenning U2 (V)" if transformer else "Utgangsspenning (V)")
+        input_system = SYSTEM
+        output_system = CONVERTER[4]
+        if transformer:
+            # Incompatible existing choices remain readable until the designer corrects them.
+            input_system = replace(SYSTEM, choices=tuple(opt for opt in SYSTEM.choices
+                if opt[0] != "DC" or data.get("system") == "DC"))
+            output_system = replace(output_system, choices=tuple(opt for opt in SYSTEM.choices
+                if opt[0] != "DC" or data.get("output_system") == "DC"))
+            rating = TRANSFORMER[:2]
+        elif kind == "ups":
+            rating = UPS_NAMEPLATE[:2]
+        else:
+            rating = (POWER, positive("drive_rated_a", "Nominell utgangsstrøm (A)"))
+        main_groups = [
+            ("Merkedata", rating, ""),
+            ("Primærside" if transformer else "Inngang", (input_system, primary_voltage, FREQ), ""),
+            ("Sekundærside" if transformer else "Utgang", (output_system, secondary_voltage, CONVERTER[6], OUTPUT_NETWORK[0]), ""),
         ]
+        if transformer:
+            main_groups.append(("Kortslutningsspenning", TRANSFORMER[2:5], ""))
+        details = [
+            ("Belastning på inngangen", CONVERTER[:4], ""),
+            ("Utgangens lederføring", (OUTPUT_NETWORK[2], OUTPUT_NETWORK[1], OUTPUT_NETWORK[3], CONVERTER[7]), ""),
+            ("Kortslutningsdata på utgangen · AC", AC_SOURCE, ""),
+            course,
+        ]
+        if not transformer or data.get("output_system") == "DC":
+            details.append(("Kortslutningsdata på utgangen · DC", DC_SOURCE, ""))
+        if transformer:
+            details.append(("Transformatorens dokumentasjon", TRANSFORMER[-1:], ""))
+        if kind == "ups":
+            details.append(("Batteri og autonomitid", UPS_NAMEPLATE[2:], ""))
+        tabs = [(title, main_groups), ("Nett- og beregningsgrunnlag", details)]
         if kind == "ups":
             links = [
                 choice(key, label, feed_choices(project, obj["id"], data.get(key)))
@@ -611,6 +606,8 @@ def _groups_for(project, scope, obj):
                 ],
             ),
         ]
+    if kind == "rcd":
+        return [("Jordfeilbryter", [("Merkedata", (RATING, *RCD_DATA, STATE), ""), course, basis]), documentation]
     if kind in ("breaker", "motor_protection"):
         return [
             (
@@ -618,7 +615,7 @@ def _groups_for(project, scope, obj):
                 [
                     (
                         "Verninnstilling",
-                        (RATING, *TRIP_SETTING, STATE),
+                        (RATING, *TRIP_SETTING, *(RCD_DATA if gear_type(kind, data) == "rcbo" else ()), STATE),
                         "",
                     ),
                     ("Bryteevne", AC_BREAKER, ""),
@@ -648,33 +645,21 @@ def _groups_for(project, scope, obj):
     if kind in ("load", "lamp", "motor", "socket"):
         groups = [
             (
-                "Lastgrunnlag",
+                "Data for belastningen",
                 (LOAD, PF, PHASE, SOCKET_RATING) if kind == "socket" else (LOAD, PF, PHASE),
-                "Oppgi aktiv elektrisk inngangseffekt.",
+                "",
             ),
             course,
-            basis,
         ]
         if kind == "motor":
-            groups.insert(
-                1,
-                (
-                    "Motorstart",
-                    (
-                        *MOTOR_START,
-                        F(
-                            "mesh_motor_ref",
-                            "Motorbidrag i samkjøring · vurderingsreferanse",
-                        ),
-                    ),
-                    "Ved samkjøring må grunnlaget for utelatt motorbidrag dekke begge feiltilfellene.",
-                ),
-            )
-            extra = [("Ex-motor", [("Termisk beskyttelse", MOTOR, "")])]
+            motor_group = ("Motorstart", (*MOTOR_START, F("mesh_motor_ref", "Motorbidrag i samkjøring · vurderingsreferanse")),
+                          "Ved samkjøring må grunnlaget for utelatt motorbidrag dekke begge feiltilfellene.")
+            extra = [("Motorstart", [motor_group]), ("Ex-motor", [("Termisk beskyttelse", MOTOR, "")])]
         elif kind == "socket":
             extra = [("Skjøteledning", [("Dimensjonering", EXTENSION, "")])]
         else:
             extra = []
+        documentation[1].insert(0, basis)
         return [("Last", groups), *extra, documentation]
     if kind == "source":
         from upstream import parallel_source
@@ -826,48 +811,6 @@ def installed_cable_summary(data, effective):
     return rows
 
 
-def board_summary(rows, effective):
-    """Only display known, correctly scoped electrical quantities for this board."""
-    row = next(
-        (r for r in rows if r["key"] == "capacity" and r.get("status") != "skipped"), {}
-    )
-    result = []
-    currents = row.get("phase_currents_a") or {}
-    partial = row.get("modeled_phase_currents_a") or {}
-    if currents or partial:
-        known = currents or partial
-        caption = "Sammenlagret strøm" if currents else "Tegnet last alene"
-        result.append(
-            (
-                caption,
-                "   ".join(
-                    f"{phase}  {_number(known.get(phase), 'A')}"
-                    for phase in ("L1", "L2", "L3", "N")
-                    if phase in known
-                ),
-            )
-        )
-    elif isinstance(row.get("current_a"), (int, float)):
-        label = (
-            "L1 = L2 = L3 (balansert modell)"
-            if effective.get("system") == "AC3"
-            else "Sammenlagret strøm"
-        )
-        result.append((label, _number(row.get("current_a"), "A")))
-    else:
-        result.append(("Sammenlagret strøm", "Uavklart"))
-    result.extend(
-        (
-            ("Aktiv effekt P", _number(row.get("active_kw"), "kW")),
-            ("Tilsynelatende effekt S", _number(row.get("apparent_kva"), "kVA")),
-            ("Strømreserve", _number(row.get("margin_a"), "A")),
-        )
-    )
-    if row.get("power_basis") and row.get("apparent_kva") is not None:
-        result.append(("Grunnlag for S", row["power_basis"]))
-    return result
-
-
 class _Page(ttk.Frame):
     """A two-column dialog page which stacks its groups on smaller screens."""
 
@@ -905,10 +848,14 @@ class _Page(ttk.Frame):
             self.content.columnconfigure(
                 1, weight=1 if count == 2 else 0, uniform="panels" if count == 2 else ""
             )
-            for idx, frame in enumerate(self.blocks):
-                frame.grid(
-                    row=idx // count, column=idx % count, sticky="new", padx=4, pady=3
-                )
+            self.reflow()
+
+    def reflow(self):
+        count = self.columns or 1
+        visible = [b for b in self.blocks if not getattr(b, "context_hidden", False)
+                   and not getattr(b, "method_hidden", False)]
+        for idx, block in enumerate(visible):
+            block.grid(row=idx // count, column=idx % count, sticky="new", padx=4, pady=3)
 
     def block(self, title):
         frame = ttk.LabelFrame(self.content, text=title, padding=(9, 6))
@@ -970,20 +917,28 @@ class CircuitFields:
         self.cable_topics = {}
         self.active_section = ""
         self.scope_choices = {}
+        self.field_rows = {}
+        self.context_blocks = {}
+        self.inactive = set()
+        self.network_caption = None
+        self.inherit_enabled = self.data.get("inherit_settings", True)
+        self.inherited_network = inherited_network(project, selection, self.obj, self.effective)
         shock_blocks = {}
         tabs = groups_for(project, scope, self.obj)
         if self.is_upstream:
             from upstream import FaultInputs, source_kind
             if self.kind == "board":
-                # Keep the standard board tab for downstream boards. A root board also
-                # exposes the source profile and all network data in this same notebook.
+                # A root board is also a supply. Its ordinary network fields stay on the board page.
                 source_groups = source_network_groups(self.data, self.effective, include_type=False)
-                duplicated = {field.key for _, fields, _ in source_groups for field in fields}
+                source_fields = {f.key: f for _, fields, _ in source_groups for f in fields}
                 board_title, board_groups = tabs[0]
                 tabs[0] = board_title, [
-                    (name, tuple(f for f in fields if f.key not in duplicated), hint)
+                    (name, tuple(source_fields.get(f.key, f) for f in fields), hint)
                     for name, fields, hint in board_groups
                 ]
+                primary = {f.key for _, fields, _ in board_groups for f in fields}
+                source_groups = [(name, tuple(f for f in fields if f.key not in primary), hint)
+                                 for name, fields, hint in source_groups]
                 tabs.insert(1, ("Nettsystem", source_groups))
             slot = 1 if self.kind == "source" else 2
             if source_kind({**self.effective, **self.data}) == "dc":
@@ -994,7 +949,7 @@ class CircuitFields:
             self._cable_pages(cable_layout, tabs, shock_blocks)
             tabs = ()
         for title, groups in tabs:
-            page = _Page(parent)
+            page = _Page(parent.page_parent() if hasattr(parent, "page_parent") else parent)
             page.help_text = tk.StringVar(page, "Velg et felt for veiledning. F1 viser felthjelpen.")
             help_line = ttk.Label(page, textvariable=page.help_text, foreground="#48626d",
                                   anchor="w", justify="left", padding=(8, 4), wraplength=620)
@@ -1006,18 +961,26 @@ class CircuitFields:
             if len(self.pages) == 1:
                 if self.kind == "edge" and self.data.get("kind", "cable") == "cable":
                     self._add_installed_cable(page)
-                if self.kind != "source":
-                    self._add_context(page)
-                if self.kind in ("board", "ups", "transformer", "vfd", "inverter"):
-                    self.result_group = page.block(
-                        "Beregnede verdier i valgt driftsbilde"
-                    )
-                    self.refresh_results(results or [])
             for group_title, fields, hint in groups:
                 block = page.block(group_title)
                 if title == SHOCK_TAB and group_title in {info[0] for info in SHOCK_METHODS.values()}:
                     shock_blocks[group_title] = block
                 self._fill_group(page, block, fields, hint, title, group_title)
+                if title == "Fordeling":
+                    if group_title == "Data for fordelingen":
+                        self.result_group = page.block("Belastning i valgt driftsbilde")
+                    elif group_title == "Nettdata":
+                        standard = self.effective.get("standard")
+                        if isinstance(standard, (tuple, list)):
+                            standard = ", ".join(standard)
+                        self._display_line(block, len(fields), "Gjeldende normgrunnlag", standard or "Uavklart")
+                        self.supply_group = page.block("Innmating og feilstrøm")
+                        self.refresh_results(results or [])
+            if len(self.pages) == 1 and self.kind not in ("source", "board"):
+                if self.kind in ("ups", "transformer", "vfd", "inverter", "load", "lamp", "motor", "socket"):
+                    self.result_group = page.block("Beregnede verdier i valgt driftsbilde")
+                    self.refresh_results(results or [])
+                self._add_context(page)
             if self.is_upstream and title == "Kortslutningsdata" and not groups:
                 self.fault_inputs = FaultInputs(page, self.data, self.effective)
             if self.is_upstream and title == ("Mating" if self.kind == "source" else "Nettsystem"):
@@ -1027,10 +990,14 @@ class CircuitFields:
             method_var = self.variables["shock_method"]
             def show_shock_evidence(*_):
                 for title, block in shock_blocks.items():
-                    if title == method_var.get():
-                        block.grid()
-                    else:
+                    block.method_hidden = title != method_var.get()
+                    if block.method_hidden:
                         block.grid_remove()
+                    elif not getattr(block, "context_hidden", False):
+                        block.grid()
+                page = self.page_of["shock_method"]
+                if hasattr(page, "reflow"):
+                    page.reflow()
             method_var.trace_add("write", show_shock_evidence)
             show_shock_evidence()
         if "cable_factor_ref" in self.widgets:
@@ -1046,6 +1013,17 @@ class CircuitFields:
             for key in ("cable_factor", "installation"):
                 self.variables[key].trace_add("write", show_factor_reference)
             show_factor_reference()
+        for key in CONTEXT_CHOICES:
+            if key in self.variables:
+                self.variables[key].trace_add("write", self._refresh_context)
+        self._refresh_context()
+        if self.kind in ("board", "load", "lamp", "motor", "socket"):
+            self.variables["system"].trace_add("write", lambda *_: self.refresh_results([]))
+        if self.network_caption is not None:
+            for key in ("system", "voltage", "frequency", "earthing"):
+                if key in self.variables:
+                    self.variables[key].trace_add("write", self._refresh_network_caption)
+            self._refresh_network_caption()
         rated_fields = [key for key in self._nameplate_keys if key in self.widgets]
         if len(rated_fields) >= 3:
             def refresh_proposals(*_):
@@ -1054,7 +1032,39 @@ class CircuitFields:
             for key in rated_fields:
                 self.variables[key].trace_add("write", refresh_proposals)
 
+    def _refresh_context(self, *_):
+        if "inherit_settings" in self.variables:
+            inherit = self.variables["inherit_settings"].get() == "on"
+            if inherit != self.inherit_enabled:
+                self.inherit_enabled = inherit
+                self.inherited_network = inherited_network(self.project, self.selection, self.obj, self.effective, inherit=inherit)
+                if self.network_caption is not None:
+                    self._refresh_network_caption()
+        inactive = inactive_fields(self.fields, lambda k: self.variables[k].get(),
+                                   self.kind, self.inherited_network, self.data)
+        changed = self.inactive ^ inactive
+        self.inactive = inactive
+        for key in changed:
+            for widget in self.field_rows.get(key, ()):
+                widget.grid_remove() if key in inactive else widget.grid()
+        touched = set()
+        for block, (page, keys) in self.context_blocks.items():
+            hide = keys <= inactive
+            if hide == getattr(block, "context_hidden", False):
+                continue
+            block.context_hidden = hide
+            if hide:
+                block.grid_remove()
+            elif not getattr(block, "method_hidden", False):
+                block.grid()
+            touched.add(page)
+        for page in touched:
+            if hasattr(page, "reflow"):
+                page.reflow()
+
     def _fill_group(self, page, block, fields, hint, title, group_title):
+        if fields:
+            self.context_blocks[block] = page, {field.key for field in fields}
         for row, field in enumerate(fields):
             self._add_field(page, block, row, field)
         if hint:
@@ -1171,6 +1181,7 @@ class CircuitFields:
         for key in keys:
             title = CRITERIA[key]
             block = self._advanced_group(parent, title)
+            self.context_blocks[block] = page, {"skip_" + key}
             self._flag(block, 0, "skip_" + key, "Utfør kontroll", asserted=True, topic=topic)
             for row, field in enumerate((F(key + "_standard", "Standard for kontrollen"),
                                          F(key + "_ref", "Kravgrunnlag · utgave og punkt")), 1):
@@ -1186,6 +1197,7 @@ class CircuitFields:
         widget = ttk.Checkbutton(group, text=label, variable=var, onvalue="on", offvalue="off")
         widget.grid(row=row, column=0, columnspan=2, sticky="w")
         self.fields[key], self.variables[key], self.widgets[key] = field, var, widget
+        self.field_rows[key] = (widget,)
         self.original[key] = display
         self.page_of[key] = self.pages["Avansert"]
         self.cable_topics[key] = topic
@@ -1216,13 +1228,13 @@ class CircuitFields:
     def _add_installed_cable(self, page):
         group = page.block("Valgt kabel og installasjon")
         display = self.data
-        if self.data.get("cable_product"):
-            network = cable_network(self.project, self.obj)
-            if rating_context(network, self.data) != self.data.get("cable_context"):
-                try:
-                    display = select_installed_cable(self.data, self.data["cable_product"], network)
-                except (TypeError, ValueError):
-                    display = dict(self.data, iz=None)
+        network = cable_network(self.project, self.obj)
+        product = rating_product(self.data, network.get("installation"))
+        if product and rating_context(network, self.data) != self.data.get("cable_context"):
+            try:
+                display = select_installed_cable(self.data, product, network)
+            except (TypeError, ValueError):
+                display = dict(self.data, iz=None)
         rows = installed_cable_summary(display, self.effective)
         for row, (title, value) in enumerate(rows):
             if title == "Nøytralleder" and display.get("neutral_same") in (True, "yes", "true"):
@@ -1258,50 +1270,55 @@ class CircuitFields:
                     ", ".join(names) or "Ingen innkommende forbindelse",
                 )
             ]
-        vals = self.effective
-        system = (
-            dict(SYSTEM.choices).get(str(vals.get("system", "")))
-            if vals.get("system")
-            else ""
-        )
-        electrical = [
-            v
-            for v in (
-                system,
-                _number(vals["voltage"], "V") if vals.get("voltage") else "",
-                _number(vals["frequency"], "Hz")
-                if vals.get("frequency") and vals.get("system") != "DC"
-                else "",
-                vals.get("earthing"),
-            )
-            if v
-        ]
-        captions.append(
-            (
-                "Gjeldende inngangsnett"
-                if self.kind in ("ups", "vfd", "transformer", "inverter")
-                else "Gjeldende nett",
-                " · ".join(map(str, electrical)) or "Uavklart",
-            )
-        )
         for i, (title, value) in enumerate(captions):
             self._display_line(group, i, title, value)
+        title = "Gjeldende inngangsnett" if self.kind in ("ups", "vfd", "transformer", "inverter") else "Gjeldende nett"
+        self.network_caption = tk.StringVar(group)
+        cell = self._display_line(group, len(captions), title, "")
+        cell.configure(textvariable=self.network_caption)
+
+    def selected_system(self):
+        return self._network_value("system")
+
+    def _network_value(self, key):
+        if key not in self.variables:
+            return self.effective.get(key)
+        try:
+            value = self.fields[key].read(self.variables[key].get())
+        except ValueError:
+            return None
+        if value is not None:
+            return value
+        if key != "system":
+            upstream, local = self.inherited_network.get("system"), self.selected_system()
+            if upstream and local and (upstream == "DC") != (local == "DC"):
+                return None
+        return self.inherited_network.get(key)
+
+    def _refresh_network_caption(self, *_):
+        system = self.selected_system()
+        voltage = self._network_value("voltage")
+        hz = self._network_value("frequency")
+        parts = [v for v in (dict(SYSTEM.choices).get(system), _number(voltage, "V") if voltage else "",
+                             _number(hz, "Hz") if hz and system != "DC" else "", self._network_value("earthing")) if v]
+        self.network_caption.set(" · ".join(parts) or "Uavklart")
 
     @staticmethod
-    def _display_line(group, row, title, value):
+    def _display_line(group, row, title, value, *, result=False):
         ttk.Label(group, text=title, wraplength=field_label_width(group, title), justify="left").grid(
             row=row, column=0, sticky="nw", pady=2, padx=(0, 12)
         )
-        val = ttk.Label(group, text=value, wraplength=265, justify="left")
-        val.grid(row=row, column=1, sticky="nw", pady=2)
+        options = {"background": "#e5eff4", "foreground": "#173b4c", "padding": (6, 1)} if result else {}
+        val = ttk.Label(group, text=value, wraplength=265, justify="left", **options)
+        val.grid(row=row, column=1, sticky="ew" if result else "nw", pady=2)
+        return val
 
     def _add_field(self, page, group, row, field):
         key = field.key
         if key in self.fields:
             raise ValueError(f"Dobbelt felt {key}")
-        ttk.Label(group, text=field.label, wraplength=field_label_width(group, field.label), justify="left").grid(
-            row=row, column=0, sticky="w", pady=3, padx=(0, 8)
-        )
+        label = ttk.Label(group, text=field.label, wraplength=field_label_width(group, field.label), justify="left")
+        label.grid(row=row, column=0, sticky="w", pady=3, padx=(0, 8))
         current = cable_field_initial(key, self.data) if self.cable_layout else self.data.get(key)
         if key == "source_type" and not current:
             from upstream import source_kind
@@ -1325,6 +1342,7 @@ class CircuitFields:
             effective=self.input_context, kind=self.kind, on_help=page.help_text.set,
         )
         entry.grid(row=row, column=1, sticky="ew", pady=3)
+        self.field_rows[key] = label, entry
         self.fields[key] = field
         self.variables[key] = var
         self.widgets[key] = entry
@@ -1345,7 +1363,7 @@ class CircuitFields:
         return values
 
     def focus_field(self, key):
-        if key not in self.widgets:
+        if key not in self.widgets or key in self.inactive:
             return False
         widget = self.widgets[key]
         page = self.page_of[key]
@@ -1370,7 +1388,17 @@ class CircuitFields:
         ):
             rows = []
         if self.kind == "board":
-            summary = board_summary(rows, self.effective)
+            summary = board_summary(rows, {"system": self.selected_system()})
+            supply = board_supply(self.project, self.obj["id"], results)
+            for child in self.supply_group.winfo_children():
+                child.destroy()
+            for row, (title, value) in enumerate(supply):
+                self._display_line(self.supply_group, row, title, value, result=True)
+        elif self.kind in ("load", "lamp", "motor", "socket"):
+            load = next((r for r in rows if r["key"] == "load" and r.get("status") != "skipped"), {})
+            summary = [("Belastningsstrøm Ib", _number(load.get("current_a"), "A"))]
+            if self.selected_system() in ("AC1", "AC3"):
+                summary.append(("Tilsynelatende effekt S", _number(load.get("apparent_kva"), "kVA")))
         else:
             p = next(
                 (
@@ -1399,7 +1427,7 @@ class CircuitFields:
         for child in self.result_group.winfo_children():
             child.destroy()
         for row, (title, value) in enumerate(summary):
-            self._display_line(self.result_group, row, title, value)
+            self._display_line(self.result_group, row, title, value, result=self.kind == "board")
 
     def _confirm_shock_study(self):
         self.confirm_shock = True
@@ -1419,6 +1447,8 @@ class CircuitFields:
     def values(self, *, focus_error=True):
         patch = {}
         for key, var in self.variables.items():
+            if key in self.inactive:
+                continue
             if self.cable_layout and not self.cable_layout.route_active(key):
                 continue
             raw = var.get()

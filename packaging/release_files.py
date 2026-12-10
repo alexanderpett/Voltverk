@@ -6,8 +6,11 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_ICONS = ("assets/voltverk-16.png", "assets/voltverk-32.png", "assets/voltverk.ico", "assets/voltverk.svg")
 GUIDE_FILES = (
+    "docs/symbolbibliotek.png",
     "docs/verndekning.md", "docs/kurveavlesning.md", "docs/kravdekning.md",
     "docs/lysbuegrunnlag.md", "docs/lysbuevisning.png", "docs/lysbue-konstruksjonsdata.png",
+    "docs/fordeling.png", "docs/kabel-iz.md", "docs/lysbue-verndekning.md", "docs/lysbue-verndekning.csv",
+    "docs/lysbue-verndekning-690V.csv", "docs/total-brytetid-kilder.md",
     "docs/febdok-referanse.md", "docs/kabelmeny.png", "qa/README.md", "qa/coverage.toml", "qa/run.py",
     ".codex/agents/voltverk_drawing.toml", ".codex/agents/voltverk_stress.toml",
     ".codex/agents/voltverk_standards.toml", ".codex/agents/voltverk_mapper.toml",
@@ -20,12 +23,13 @@ PUBLIC_PROJECTS = (
     "examples/AB-fordeling.voltverk", "examples/Selektivitet.voltverk",
     "examples/Automatsikring-C16.voltverk", "examples/NSX630N.voltverk",
     "examples/Offshore-og-boligkvarter.voltverk",
-    "examples/Febdok-referanse-230V-IT.voltverk", "examples/Lysbuestudie-8-cal.voltverk",
+    "examples/Lysbuestudie-690V.voltverk", "examples/Febdok-referanse-230V-IT.voltverk", "examples/Lysbuestudie-8-cal.voltverk",
 )
 PUBLIC_TESTS = (
     "tests/test_arc_flash_transitions.py", "tests/test_arc_flash_calc.py", "tests/test_arc_flash.py",
     "tests/test_arc_flash_ui.py", "tests/test_arc_open_air_ui.py", "tests/test_arc_flash_example.py",
-    "tests/test_engine.py",
+    "tests/test_engine.py", "tests/test_arc_flash_catalog.py", "tests/test_manufacturer_clearing.py",
+    "tests/test_board_overview.py", "tests/test_component_forms.py",
     "tests/test_abb_s202.py", "tests/test_abb_s200m.py",
     "tests/test_schneider_ic60_2p.py",
     "tests/test_industrial_catalog.py",
@@ -40,7 +44,7 @@ PUBLIC_TESTS = (
     "tests/test_ac_fault.py",
     "tests/test_special_checks.py",
     "tests/test_cable_screening.py",
-    "tests/test_cable_table.py",
+    "tests/test_cable_table.py", "tests/test_cable_method_e.py",
     "tests/test_cable_editor_ui.py", "tests/test_cable_overview.py",
     "tests/test_circuit_editor.py",
     "tests/test_circuit_fields.py",

@@ -5,6 +5,7 @@ from math import cos, expm1, log, log10, pi
 from arc_flash_calc import _interpolate, arc_result, arcing_currents
 from arc_flash_coefficients import FITS
 from fault_trip_evidence import _capacity, assess_fault
+from manufacturer_clearing import clearing_domains
 from protection_characteristics import setting_characteristic
 
 
@@ -146,17 +147,17 @@ def transition_cases(device_data, context, geometry, min_ka, max_ka, *, exposure
         return []
     local = dict(device_data, frequency=context["frequency_hz"], voltage_v=context["voltage_v"])
     model = setting_characteristic(local, context["system"])
-    if not model or model.get("status") != "available":
-        return []  # No electronic total-clearing plateaus in this model.
-    cuts = set()
-    for band in model["bands"]:
-        if band["kind"] == "trip_to_clearing" and band["points"]:
-            cuts.update((band["points"][0][0], band["points"][-1][0]))
-    for limit in model.get("limits", ()):
-        cuts.update((limit["low_a"], limit["high_a"]))
-    duty = _capacity(local, context["voltage_v"], context["system"], context["frequency_hz"], False, "3P")
-    if duty:
-        cuts.add(duty)
+    cuts = {a for domain in clearing_domains(local, context)
+            for a in (domain.low_a, domain.high_a)}
+    if model and model.get("status") == "available":
+        for band in model["bands"]:
+            if band["kind"] == "trip_to_clearing" and band["points"]:
+                cuts.update((band["points"][0][0], band["points"][-1][0]))
+        for limit in model.get("limits", ()):
+            cuts.update((limit["low_a"], limit["high_a"]))
+        duty = _capacity(local, context["voltage_v"], context["system"], context["frequency_hz"], False, "3P")
+        if cuts and duty:
+            cuts.add(duty)
     if not cuts:
         return []
 

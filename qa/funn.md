@@ -21,6 +21,14 @@ Basis for de bekreftede feilene var `5dfd097` (2.6.0-rc.7). Alle eksemplene bruk
 | V-15 | En oppgitt gjennomsluppet energi kunne gi positiv termisk kontroll for 3 000 A i faselederen ved dokumentert Icn 2 kA. På DC kunne tilleggsopplysninger etter angitt polspenning gjøre at spenningsgrensen falt bort. | `309ae3c`. Fase og PE kontrolleres mot hvert sitt feilstrømsområde ved aktuell polkobling. Ved ulike utfall etter Icn og Icu viser programmet begge verdiene og krever avklaring. I en uavhengig DC-prøve ble 3 199 og 3 200 A beholdt ved Icu 3,2 kA. Ved 3 201 A ble energikontrollen uavklart. Se STRESS-ENERGI-MATEVEI. |
 | V-16 | På en 690/400 V-transformator sto PE-kontrollen åpen selv om TN-S var uttrykkelig angitt på sekundærsiden, med egen sløyfestudie og vern på den siden. | `309ae3c`. Modellen bruker dokumentasjonen fra sekundærsiden. I prøven med 2,5 mm² PE og k = 176 er tålegrensen 193 600 A²s. Ved 1,5 mm² er den 69 696 A²s. Bekreftet energi 100 000 A²s ga henholdsvis innenfor og avvik. Se STRESS-ENERGI-MATEVEI. |
 
+## Tavler, kabel og vern i 2.6.0-rc.14
+
+I utgangspunktet for denne gjennomgangen, `21628de`, ga metode E uavklart Iz i 230 V-eksemplet selv med identifisert kabel, gruppering og temperatur. Kjøringen med 600 IT-kurser kontrollerer nå også tallet for Iz mot en uavhengig multiplikasjon av tabellstrøm og korreksjonsfaktorer. [Kabelgrunnlag og sammenligning med Febdok](../docs/kabel-iz.md)
+
+Lastbryterens kontaktblad hadde forskjellig retning i biblioteket og i tegningen. Regresjonen kontrollerer hengsel, kontaktende og bryterstilling i paletten, i skjemaet og etter rotasjon til kursstripen. GUI-testene plasserer nå vern og last fra sine respektive grupper. [Symboltester](../tests/test_diagram_symbols.py)
+
+Artikkelkontrollen skiller mellom bryteevne, utløsetid og øvre total brytetid. De 514 radene er undersøkt både i et 400 V-eksempel med dokumentert tidsgrunnlag og i et 690 V-eksempel der vernet oppfyller kravet til bryteevne og total brytetid står åpen. [Rapport med artikkelvise resultater](../docs/lysbue-verndekning.md)
+
 ## Uavhengige beregninger
 
 For den syntetiske 230 V IT-kursen sammenlignes beregnet spenningsfall, minste topolte feilstrøm, strøm i hver leder og status ved manglende underlag. Kjøringen dekker 600 kombinasjoner. Sløyfereferansen er fjernet i halvparten av dem. Metode E og total brytetid forblir uavklart når korrekt produktunderlag mangler.
@@ -33,4 +41,4 @@ I en separat gjennomgang i PC-programmet fulgte en agent en 230 V IT-kurs gjenno
 
 ## Forhold som fortsatt trenger underlag
 
-De tre Febdok-sammenligningene og de fire installasjonsverifikasjonene som står åpne i matrisen krever ytterligere produkt- eller anleggsdokumentasjon. [Forutsetninger og sammenligninger](../docs/febdok-referanse.md)
+Total brytetid for ABB S200M og spenningsfall og feilstrøm gjennom 690/230 V-matingen står fortsatt åpne. De fire installasjonsverifikasjonene i matrisen trenger også ytterligere anleggsdokumentasjon. [Forutsetninger og sammenligninger](../docs/febdok-referanse.md)

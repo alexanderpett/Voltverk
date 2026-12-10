@@ -4,7 +4,7 @@ import math
 import re
 import webbrowser
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from arc_flash import PROTECTORS
 from drawing import Drawing, MIN_ZOOM
@@ -529,7 +529,9 @@ class ArcWindow:
         fields = [
             ("Metode", site.get("method")),
             ("Feilsted", SIDES.get(site.get("side"))),
-            ("Forsyning / vern", " / ".join(str(v) for v in (site.get("source_id"), site.get("device_id")) if v)),
+            ("Forsyning", site.get("source_id")),
+            ("Oppstrøms vern", " · ".join(str(v) for v in
+                                         (site.get("device_id"), site.get("device_model")) if v)),
             ("Nett", f"{number_text(site.get('voltage_v'))} V · {number_text(site.get('frequency_hz'))} Hz"),
             ("Ik₃ min / maks", f"{number_text(site.get('ik_min_ka'), 3)} / {number_text(site.get('ik_max_ka'), 3)} kA"),
             ("Arbeidsavstand", f"{number_text(site.get('working_distance_mm'))} mm"),
@@ -544,15 +546,16 @@ class ArcWindow:
             heading.pack(fill="x", pady=(7, 2))
             ttk.Label(heading, text="Lysbuestrøm og utkobling", font=("TkDefaultFont", 10, "bold")).pack(side="left")
             cframe, table = make_table(target, [
-                ("c", "Tilfelle", 126), ("ik", "Ik₃, kA", 64), ("ia", "Iarc, kA", 70),
-                ("sec", "Tid, s", 60), ("energy", "cal/cm²", 72)], min(len(cases), 6))
+                ("c", "Tilfelle", 126), ("ik", "Ik₃ (kA)", 68), ("ia", "Lysbuestrøm (kA)", 108),
+                ("sec", "Brytetid (ms)", 85), ("energy", "Energi (cal/cm²)", 105)], min(len(cases), 6))
             cframe.pack(fill="x")
             details = tk.StringVar(self.window)
             self.case_table = table
             for c in cases:
                 table.insert("", "end", iid=c["id"], values=(CASES.get(c["id"], c.get("label", c["id"])),
                     number_text(c.get("bolted_ka"), 3), number_text(c.get("arcing_ka"), 3),
-                    number_text(c.get("duration_s"), 4), energy_text(c.get("energy_cal_cm2"), limit)))
+                    number_text(c["duration_s"] * 1000, 2) if c.get("duration_s") is not None else "—",
+                    energy_text(c.get("energy_cal_cm2"), limit)))
 
             wrapping_text(target, textvariable=details, foreground=MUTED)
             link = ttk.Button(target, text="Åpne tidsgrunnlag")
@@ -570,6 +573,8 @@ class ArcWindow:
                     link.pack_forget()
                 distance = case.get("boundary_mm")
                 tokens = [str(case["label"])] if case.get("label") and case.get("id") not in CASES else []
+                if case.get("time_stage"):
+                    tokens.append("Verntrinn " + case["time_stage"])
                 if distance is not None:
                     tokens.append(f"Lysbuegrense {number_text(distance)} mm")
                 tokens.extend(str(v) for v in (reference, case.get("reason")) if v)
@@ -577,8 +582,24 @@ class ArcWindow:
             table.bind("<<TreeviewSelect>>", describe)
             table.selection_set(site.get("worst_case") or cases[0]["id"])
             describe()
+        if site.get("device_ik_max_a") and site.get("ik_min_ka") and site.get("ik_max_ka"):
+            ttk.Button(target, text="Eksporter tidsgrunnlag for vern…",
+                       command=self.export_catalogue_times).pack(anchor="w", pady=4)
         if site.get("source_ref"):
             wrapping_text(target, text="Kortslutningsgrunnlag · " + str(site["source_ref"]), foreground=MUTED)
+
+    def export_catalogue_times(self):
+        from arc_flash_catalog import audit_site, write_csv
+
+        try:
+            audit = audit_site(self.project, self.uid)
+            path = filedialog.asksaveasfilename(parent=self.window, title="Eksporter tidsgrunnlag for vern",
+                                                defaultextension=".csv", initialfile="Lysbue-verndekning.csv",
+                                                filetypes=[("CSV-fil", "*.csv")])
+            if path:
+                write_csv(path, audit)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Tidsgrunnlag for vern", str(exc), parent=self.window)
 
     def edit_site(self):
         node = study_point(self.project, self.uid)

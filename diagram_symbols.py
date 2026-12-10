@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from math import cos, pi, sin
 from typing import NamedTuple
 
-from equipment_types import source_kind
+from equipment_types import gear_type, source_kind
 from phase_loads import LINE_PAIRS, PHASES
 
 
@@ -16,6 +16,7 @@ class Label(NamedTuple):
     y: float
     size: float
     text: str
+    x: float = 0
 
 
 @dataclass(frozen=True)
@@ -27,7 +28,7 @@ class Symbol:
 
 
 REFERENCES = {"socket": "S00457", "lamp": "S00484", "motor": "S00819"}
-SWITCH_KINDS = {"switch", "bus_tie", "contactor", "breaker", "motor_protection"}
+SWITCH_KINDS = {"rcd", "switch", "bus_tie", "contactor", "breaker", "motor_protection"}
 SYMBOL_KINDS = set(REFERENCES) | SWITCH_KINDS | {"source"}
 BREAKER_CLASSES = {
     "automatsikring",
@@ -126,7 +127,12 @@ def equipment_symbol(
     if kind in REFERENCES:
         symbol = consumer_symbol(kind, data, onward=onward, pin=pin)
     elif kind in SWITCH_KINDS:
-        if kind in ("breaker", "motor_protection"):
+        variant = gear_type(kind, data)
+        if variant == "rcd":
+            ref = "rccb"
+        elif variant == "switch_disconnector":
+            ref = "switch-disconnector"
+        elif kind in ("breaker", "motor_protection"):
             ref = _protection_reference(data)
         else:
             ref = "S00284" if kind == "contactor" else "S00227"
@@ -135,9 +141,8 @@ def equipment_symbol(
             ref = "S00059"
         labels = ()
         if ref == "S00059":
-            description = (
-                "Vern" if kind in ("breaker", "motor_protection") else "Bryter"
-            )
+            description = {"motor_protection": "Motorvern", "breaker": "Vern",
+                           "rcd": "JFB"}.get(kind, "Bryter")
             status = {"closed": "", "open": "Åpen"}.get(state, "?")
             labels = (
                 (Label(-4, 8, description), Label(5, 7, status))
@@ -156,19 +161,30 @@ def equipment_symbol(
             else:
                 strokes.extend([((0, -pin), (0, -3)), ((0, 3), (0, pin))])
         else:
-            # The offset lower terminal keeps a closed contact legible in the one-line view.
-            tip = (-1, -12) if state == "closed" else (-7, -8)
-            strokes = [((0, -pin), (0, -8)), (tip, (4, 8), (4, 13), (0, 17), (0, pin))]
+            # The moving contact pivots at the outgoing (lower) terminal in both
+            # states. Separate straight terminals keep the blade clear of the leads.
+            seat, hinge = (-4, -8), (0, 8)
+            tip = seat if state == "closed" else (-11, -5)
+            strokes = [((0, -pin), (0, -8), seat), (tip, hinge, (0, pin))]
             if ref == "S00287":
-                strokes.extend([((-3, -11), (3, -5)), ((3, -11), (-3, -5))])
-            if ref == "S00284":
-                strokes.append(
-                    tuple(
-                        (-4 * sin(pi * i / 12), -12 + 4 * cos(pi * i / 12))
-                        for i in range(13)
-                    )
-                )
-        symbol = Symbol(ref, tuple(strokes), (), labels)
+                strokes.extend([((-7, -11), (-1, -5)), ((-1, -11), (-7, -5))])
+            elif ref == "S00284":
+                strokes.append(tuple((-4 - 4 * sin(pi * i / 12), -12 + 4 * cos(pi * i / 12))
+                                     for i in range(13)))
+            elif variant == "switch_disconnector":
+                strokes.append(((-8, -8), (0, -8)))
+            # A type designation also distinguishes devices sharing the same
+            # basic IEC contact. It does not declare an installed trip setting.
+            breaker_class = str(data.get("device_class") or "").upper()
+            cb_label = breaker_class if breaker_class in ("MCCB", "ACB") else "CB"
+            mark = {"mcb": "MCB", "mccb": cb_label, "rcbo": "IΔ", "rcd": "IΔ",
+                    "motor_protection": "M"}.get(variant)
+            if mark:
+                labels = (Label(2, 7, mark, -14),)
+        contacts = ((0, 8, 1.9, False),) if ref not in ("S00362", "S00059") else ()
+        if ref == "S00227":
+            contacts += ((-4, -8, 1.9, False),)
+        symbol = Symbol(ref, tuple(strokes), contacts, labels)
     else:
         raise ValueError(f"Ukjent symboltype: {kind}")
     if not horizontal:
@@ -176,7 +192,9 @@ def equipment_symbol(
     # Standard marks stay upright when the current path goes from left to right.
     paths = tuple(tuple((v, -u) for u, v in path) for path in symbol.strokes)
     circles = tuple((v, -u, r, solid) for u, v, r, solid in symbol.circles)
-    return Symbol(symbol.reference, paths, circles, symbol.labels)
+    labels = tuple(Label(-label.x, label.size, label.text, label.y) if label.x else label
+                   for label in symbol.labels)
+    return Symbol(symbol.reference, paths, circles, labels)
 
 
 def draw_symbol_tk(canvas, symbol, x, y, scale, ink, paper, *, tags=()):
@@ -218,7 +236,7 @@ def draw_symbol_tk(canvas, symbol, x, y, scale, ink, paper, *, tags=()):
     for label in symbol.labels:
         items.append(
             canvas.create_text(
-                x,
+                x + label.x * scale,
                 y + label.y * scale,
                 text=label.text,
                 fill=ink,
@@ -243,7 +261,7 @@ def symbol_svg(symbol):
     for label in symbol.labels:
         baseline = label.y + label.size * 0.34
         parts.append(
-            f'<text x="0" y="{baseline:g}" text-anchor="middle" font-size="{label.size:g}" '
+            f'<text x="{label.x:g}" y="{baseline:g}" text-anchor="middle" font-size="{label.size:g}" '
             f'font-weight="bold" fill="#243e49" stroke="none">{label.text}</text>'
         )
     return "".join(parts) + "</g>"
@@ -272,7 +290,7 @@ def draw_symbol_pdf(drawing, symbol, x, y, scale, ink, paper):
     for label in symbol.labels:
         drawing.add(
             String(
-                x,
+                x + label.x * scale,
                 y - (label.y + label.size * 0.34) * scale,
                 label.text,
                 textAnchor="middle",

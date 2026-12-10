@@ -1,13 +1,13 @@
 # Sammenligning med Febdok for 690/230 V IT ved 60 Hz
 
-Voltverk gjengir de avrundede effektverdiene på 690 V, laststrømmen på 230 V og den reaktive komponenten av transformatorens kortslutningsspenning. Beregnet spenningsfall i kabelen er 0,21 og 0,04 prosentpoeng høyere enn Febdok-avlesningene. Med den modellerte minimumssløyfen er kortslutningsstrømmen ved kursenden 4,5 % og 5,4 % høyere. Strømføringsevnen for de to kabelvariantene med metode E og vernets brytetid står uavklart.
+Voltverk gjengir de avrundede effektverdiene på 690 V, laststrømmen på 230 V og den reaktive komponenten av transformatorens kortslutningsspenning. Beregnet spenningsfall i kabelen er 0,21 og 0,04 prosentpoeng høyere enn Febdok-avlesningene. Med den modellerte minimumssløyfen er kortslutningsstrømmen ved kursenden 4,5 % og 5,4 % høyere. Metode E gir 18,87 og 33,02 A, mot 18,8 og 32,9 A i Febdok. Vernets totale brytetid ved aktuell feilstrøm krever egne produktdata.
 
 ## Slik gjentas beregningen
 
 Referanseprosjektet har NEK 400:2022 som eksplisitt normgrunnlag, slik det står i Febdok-bildene. Nye prosjekter i Voltverk foreslår NEK 400:2026 og IEC 60364.
 
 1. Åpne [referanseprosjektet](../examples/Febdok-referanse-230V-IT.voltverk). Det viser en generisk enlinje med 690 V IT, en transformator og en 150 m kurs til en 2 kW last. Prosjektet starter med BFOU 2×2,5/6. Velg **Kontroll → Beregn og kontroller** hvis resultatene ikke allerede er oppdatert.
-2. Åpne **Kursdata** på W1. Bekreft L1–L2, 150 m, 35 °C og 60 Hz. Metode E og åtte kretser er registrert i eksemplet. Termisk dimensjonering av BFOU M og BFOU-E trenger den tilhørende metode E-tabellen og korreksjonsfaktorene. Det offentlige Draka-katalogvalget gir geometri, R90 for spenningsfall og X ved 60 Hz.
+2. Åpne **Kursdata** på W1. Bekreft L1–L2, 150 m, 35 °C og 60 Hz. Metode E og åtte kretser er registrert i eksemplet. Voltverk beregner Iz fra to belastede Cu-ledere med EPR-isolasjon, gruppering og omgivelsestemperatur. Det offentlige Draka-katalogvalget gir geometri, R90 for spenningsfall og X ved 60 Hz.
 3. Åpne **Velg kabel** og prøv BFOU 2×6/6. Spenningsfallet oppdateres fra produktdataene. For den syntetiske feilberegningen velger du metallisk LL-sløyfe og oppgir R kald = 6,22 Ω/km, R varm = 7,94 Ω/km og X = 0,224 Ω/km for *hele lederparet*. Bruk Draka 2016 s. 62 og øvingsantakelsen om to like ledere med R20/R90 og X60 som referanse. For 2×2,5/6 er de tilsvarende verdiene 15,12, 19,28 og 0,258 Ω/km. Voltverk fjerner kabelfølsomt sløyfegrunnlag ved kabelbytte.
 4. For å gjenta B.4-øvelsen for strømføringsevne, velg **Generell fast installasjon**, **Over seks flerlederkabler**, 35 °C og **Annen korreksjonsfaktor** 0,70. La samlet overstyring under **Avansert** stå tom. Voltverk bruker 1,10 × 0,85 × 0,70 = 0,6545. Tabellen viser B.4-resultatet som en egen sammenligning.
 5. Kjør følgende fra prosjektmappen for å gjenta sammenligningen i den samme beregningsmotoren. Testene leser den medfølgende prosjektfilen, prøver begge kabelvariantene og sammenligner mot selvstendige formler og oppgitte avrundede avlesninger.
@@ -45,18 +45,18 @@ For LL-minimum på 230 V brukes en separat, eksplisitt sekundærstudie. Den tar 
 | Spenningsfall i kabelen | 10,72 % | 10,9338 % | +0,2138 pp | 4,46 % | 4,5028 % | +0,0428 pp |
 | Spenning ved kursenden med nominell 230 V mating | — | 204,852 V | — | — | 219,643 V | — |
 | Minimum LL ved kursenden | 72 A | 75,221 A | +3,221 A | 172 A | 181,370 A | +9,370 A |
-| Iz med metode E | 18,8 A | Uavklart | — | 32,9 A | Uavklart | — |
+| Iz med metode E | 18,8 A | 18,870 A | +0,070 A | 32,9 A | 33,022 A | +0,122 A |
 | Iz med B.4 som sammenligningsgrunnlag | 18,8 A ved E | 17,017 A | −1,783 A | 32,9 A ved E | 28,798 A | −4,102 A |
 | Samlet fall etter at avlest 1,28 % er lagt til | 12,00 % | 12,2138 % | +0,2138 pp | 5,74 % | 5,7828 % | +0,0428 pp |
 | Spenning med samme oppgitte forsyningsfall | 202,4 V | 201,908 V | −0,492 V | 216,8 V | 216,699 V | −0,101 V |
 
-B.4-verdiene 17,017 A og 28,798 A bruker henholdsvis 26 og 44 A som kataloggrunnlag ved 45 °C, multiplisert med 0,6545. Differansen under metode E kan først vurderes når vi har tabellverdien for hver kabelvariant og alle faktorene Febdok bruker for metode E, åtte kretser og 35 °C. Testene sammenholder mot håndberegningen med opptil 10⁻⁹ A, V eller prosentpoeng for kursverdiene. De følger dessuten det observerte avviket i dette scenariet. Grensene i regresjonstesten gir ingen akseptgrense for bruk i et anlegg.
+B.4-verdiene 17,017 A og 28,798 A bruker henholdsvis 26 og 44 A som kataloggrunnlag ved 45 °C, multiplisert med 0,6545. For metode E gir Voltverks tabeller 36 og 63 A ved 30 °C, temperaturfaktor 0,96 ved 35 °C og gruppefaktor 0,78 på én kabelstige. Testene sammenholder mot håndberegningen med opptil 10⁻⁹ A, V eller prosentpoeng for kursverdiene. De følger dessuten det observerte avviket i dette scenariet. Grensene i regresjonstesten gir ingen akseptgrense for bruk i et anlegg.
 
 ### Rekonstruksjon av 18,8 og 32,9 A
 
 Med to belastede ledere gir NEK 400:2022 tabell 52B-12 referansestrømmene 36 og 63 A. For åtte berørende kabler i ett lag på stige oppgir Schneider en gruppefaktor på 0,78. Hvis temperaturfaktoren beregnes med konstant termisk motstand som √((90−35)/(90−30)) og øvrig faktor er 0,70 som i Febdok, blir resultatene **18,819 og 32,934 A**. Begge avrundes til skjermverdiene. Brukes i stedet temperaturfaktoren 0,96 fra tabell 52B-14, blir avlesningene 18,9 og 33,0 A. Febdoks ukorrigerte Iz og de faktiske faktorene for hver artikkel vil skille disse forklaringene. [NEK, tabell 52B-12](https://www.nek.no/wp-content/uploads/2025/02/NEK4002022kompendium2025.pdf#page=100) · [NEK, temperaturfaktorer](https://www.nek.no/wp-content/uploads/2025/02/NEK4002022kompendium2025.pdf#page=102) · [Schneider Electric, figur G16](https://www.electrical-installation.org/enwiki/General_method_for_cable_sizing)
 
-For de armerte offshorekablene gjenstår produktverifikasjon ved den aktuelle montasjen. Prysmian knytter BFOU M 2×2,5/6, SAP 20496347, til 26 A etter IEC 61892-4 ved 45 °C. To oppførte BFOU-E 2×6/6-artikler har 3,97 Ω/km ved driftstemperatur og 0,113 Ω/km reaktans ved 60 Hz. Tabellen mangler Iz for disse to artiklene. Et egnet produsent- eller beregningsgrunnlag må omfatte temperatur, gruppering, belastede ledere og montasje. [Prysmian BFOU M](https://datasheet.prysmian.com/pdf/datasheet/nb-NO/307487#page=18) · [Prysmian BFOU-E](https://datasheet.prysmian.com/pdf/datasheet/nb-NO/364423#page=9)
+NEK 400:2022 tillegg 52B.1 tillater bruk av tabellverdiene for armerte flerlederkabler. Referanseprosjektet bruker Draka-katalogens generiske BFOU-rader. Produktsammenligning mot de eksakte Febdok-artiklene krever også deres impedansdata og de benyttede driftstemperaturene. [Voltverks beregningsgrunnlag for Iz](kabel-iz.md) · [Prysmian BFOU M](https://datasheet.prysmian.com/pdf/datasheet/nb-NO/307487#page=18) · [Prysmian BFOU-E](https://datasheet.prysmian.com/pdf/datasheet/nb-NO/364423#page=9)
 
 ## Bryteevne og utkoblingstid
 

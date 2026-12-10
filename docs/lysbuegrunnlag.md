@@ -21,6 +21,8 @@ Voltverk undersøker også strømmer ved overgangene mellom dokumenterte verntri
 
 Ved manuelle tider dekker dokumentasjonen de enkelte strømtilfellene som er lagt inn. Et ekstra mellompunkt kan registreres med egne tider for nominell og redusert lysbuestrøm. «Innenfor ved prøvde strømmer» gjelder bare de viste arbeidsstedene, strømmene og driftsbildene. Prosjektets fagansvarlige må vurdere om disse dekker arbeidet som skal utføres.
 
+Hvilke vern som har en anvendbar brytetid avhenger av lysbuestrømmen ved arbeidsstedet og største kortslutningsstrøm ved vernet. Katalogkontrollen sammenholder disse med dokumenterte tidsområder og de registrerte verninnstillingene. [Tidsgrunnlag for de 514 vernene med eksempler og CSV](lysbue-verndekning.md)
+
 ## Energinivå og prosjektgrense
 
 Tabellen bruker de inklusive øvre grensene i NFEAs veiledning fra 2021. Nivåene gjelder beregnet hendelsesenergi. Virksomheten velger bekledning for det konkrete arbeidet ut fra risiko og plaggenes dokumenterte lysbueytelse. NFPA 70Es oppgavebaserte kategorimetode har egne forutsetninger. [NFEA, s. 10–12 og vedlegg D](https://nfea.no/lysbuerisiko-krav-til-og-bruk-av-bekledning/)

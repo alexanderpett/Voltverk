@@ -31,10 +31,11 @@ SUPPLY = (
 ROUTE_LABELS = {
     "installation": "Forlegningsmåte",
     "cable_grouping": "Gruppering",
-    "cable_e_circuits": "Kurser i gruppe",
+    "cable_e_circuits": "Flest kurser per bro eller stige",
     "cable_e_spacing": "Avstand mellom kabler",
-    "cable_e_support": "Underlag",
+    "cable_e_support": "Føring i ett lag (≥ 20 mm til vegg)",
     "cable_e_trays": "Antall broer / stiger",
+    "cable_e_clearance": "Avstand til vegg og mellom broer",
 }
 SHORT_METHODS = {
     GENERAL: "Generell fast installasjon · B.4",
@@ -225,11 +226,14 @@ class CablePage:
                 value = fields.input_context.get("installation") or (fields.data.get("cable_basis") or {}).get("installation")
             for key, row in self.route_rows.items():
                 visible = key == "installation" or (key != "cable_grouping") == (value == "E")
+                if key == "cable_e_clearance":
+                    visible = value == "E" and fields.variables["cable_e_trays"].get() not in ("", "1")
                 if visible:
                     row.grid()
                 else:
                     row.grid_remove()
-        fields.variables["installation"].trace_add("write", show_route)
+        for key in ("installation", "cable_e_trays"):
+            fields.variables[key].trace_add("write", show_route)
         show_route()
         self.main_page.bind_fields()
 
