@@ -1244,3 +1244,36 @@ tests = [
     "test_arc_flash_catalog.ArcCatalogueTests.test_site_change_dials_and_source_changes_are_reassessed",
     "test_arc_flash_catalog.ArcCatalogueTests.test_every_sku_uses_its_own_data_and_the_actual_site_currents",
 ]
+
+[[cases]]
+id = "DRAW-FEBDOK-IMPORT"
+role = "drawing"
+state = "automated"
+check = "Importer Febdok-nett som nytt eller inn i et eksisterende prosjekt. Kontroller topologi, produktvalg, uavklarte data, avbryt, angre og gjenåpning."
+boundary = "Syntetiske FDWB-eksporter med og uten katalogtreff, ugyldige filer og nett med forgreninger. Reell produktidentitet og elektrisk dimensjonering krever eget underlag."
+tests = [
+    "test_febdok_reader.TestFebdokReader.test_topology_and_product_revisions",
+    "test_febdok_reader.TestFebdokReader.test_ambiguous_product_is_unresolved",
+    "test_febdok_reader.TestFebdokReader.test_invalid_topology_fails_before_returning_a_partial_study",
+    "test_febdok_reader.TestFebdokReader.test_invalid_envelopes",
+    "test_febdok_equipment.EquipmentTests.test_exact_sku_and_gtin_required_to_agree",
+    "test_febdok_equipment.EquipmentTests.test_cannot_match_neutral_or_a_different_rating_by_number_alone",
+    "test_febdok_equipment.EquipmentTests.test_missing_product_does_not_invent_electrical_data",
+    "test_febdok_equipment.EquipmentTests.test_keep_product_geometry_route_and_source_values_separate",
+    "test_febdok_equipment.EquipmentTests.test_assignment_from_export_never_copies_donor_installation",
+    "test_febdok_equipment.EquipmentTests.test_profile_selected_in_cable_menu_is_a_native_product",
+    "test_febdok_equipment.EquipmentTests.test_adjustable_settings_are_not_project_confirmations",
+    "test_febdok_equipment.EquipmentTests.test_rcd_with_manual_identity_retains_own_threshold",
+    "test_febdok_network.FebdokDrawing.test_full_ordered_connectivity_and_real_cable_identity",
+    "test_febdok_network.FebdokDrawing.test_existing_board_is_untouched_and_collision_resolved",
+    "test_febdok_network.FebdokDrawing.test_incompatible_attachment_and_late_invalid_choice_are_atomic",
+    "test_febdok_network.FebdokDrawing.test_cable_joints_and_empty_circuits_preserve_each_branch",
+    "test_febdok_network.FebdokDrawing.test_unknown_equipment_is_not_bridged_by_a_wire",
+    "test_febdok_network.FebdokDrawing.test_motor_shaft_power_transformer_direction_and_unknown_values",
+    "test_febdok_import_ui.TestFebdokImportWindow.test_filter_selection_and_group_scope",
+    "test_febdok_import_ui.TestFebdokImportWindow.test_manual_product_without_local_candidates_and_cancel",
+    "test_febdok_import_ui.TestFebdokImportWindow.test_merge_target_validation_preserves_review",
+    "test_febdok_workflow.FebdokFileMenuTests.test_new_is_unsaved_and_can_be_saved_separately",
+    "test_febdok_workflow.FebdokFileMenuTests.test_merge_cancel_confirm_undo_redo_and_duplicate",
+    "test_febdok_workflow.FebdokFileMenuTests.test_read_only_and_dirty_project_cancellation",
+]

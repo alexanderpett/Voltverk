@@ -43,6 +43,7 @@ board_overview cable_catalog cable_editor_ui cable_method_e cable_overview cable
 coordination_cable coordination_export coordination_plot coordination_tables coordination_ui
 dc_endpoint endpoint_cable endpoint_protection endpoint_report fault_trip_evidence
 diagram_symbols drawing editor_actions engine engineering equipment_library equipment_types field_guidance
+febdok_reader febdok_equipment febdok_network febdok_import_ui
 inspector main manufacturer_clearing manufacturer_curves mcb_characteristic mcp_server native_layout nsx630_characteristic overload phase_loads
 project project_options project_history_ui project_sessions protection_picker
 protection_characteristics protection_curves protection_study protective_catalog remedies report report_print result_values special_checks
@@ -77,7 +78,7 @@ except Exception:
     ctypes.windll.user32.MessageBoxW(None, traceback.format_exc(), 'Voltverk', 16)
     raise SystemExit(1)
 """
-INSTRUCTIONS = """Voltverk 2.6.0-rc.14 for Windows x64
+INSTRUCTIONS = """Voltverk 2.6.0-rc.15 for Windows x64
 
 Velg «Pakk ut alle» på ZIP-filen, åpne mappen Voltverk og dobbeltklikk
 Voltverk.exe. Hele mappen kan flyttes samlet. Programmet kjører lokalt.

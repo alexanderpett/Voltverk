@@ -73,6 +73,8 @@ PUBLIC_TESTS = (
     "tests/test_selectivity_example.py",
     "tests/test_standard_scope_acceptance.py",
     "tests/test_febdok_reference.py",
+    "tests/test_febdok_reader.py", "tests/test_febdok_equipment.py",
+    "tests/test_febdok_network.py", "tests/test_febdok_import_ui.py", "tests/test_febdok_workflow.py",
     "tests/test_installation_workflows.py",
     "tests/test_spare_feeder.py",
     "tests/test_shock_protection.py",

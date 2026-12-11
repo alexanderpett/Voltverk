@@ -146,6 +146,12 @@ Kabelkontrollene omfatter IB ≤ In ≤ Iz, dokumentert konvensjonell utløsestr
 
 Marker en resultatrad og velg Kontroll → Vurder tiltak. Prøv en tilgjengelig kabel eller et vern, sammenlign konsekvensene og velg Bekreft endring hvis løsningen skal inn i prosjektet. Etter en endring må alle berørte resultater og driftsscenarioer vurderes.
 
+## Import fra Febdok
+
+Velg **Fil → Importer Febdok som nytt anlegg…** for å åpne en FDWB-eksport som et eget prosjekt. Velg **Fil → Importer Febdok til dette anlegget…** for å legge nettet til i prosjektet som er åpent. Ved innsetting kan du beholde nettet som en egen del eller velge fordelingen som skal mate den importerte starttavlen. **Rediger → Angre** tar tilbake hele innsettingen.
+
+Importvinduet viser hvor kabler og vern er brukt, hvilke produktdata som følger med eksporten og hvilke produkter du kan velge fra biblioteket. Se gjennom uavklarte treff før du bekrefter. En kabel uten oppgitt lengde trenger også en lengde i kabelvinduet selv om du har valgt kabeltype. Lagre resultatet som en `.voltverk`-fil. Bruk **Hjelp → Importmerknader** for å gå tilbake til importgrunnlaget og **Ctrl+F** for å finne en kurs eller tavle i tegningen.
+
 ## Rapport og utveksling
 
 Fil → Rapport og utskrift (Ctrl+P) lager en lokal PDF direkte. Velg hele anlegget, en anleggsdel med aktive nedstrøms kurser, markerte objekter eller en ramme i tegningen. Ved rammevalg avbryter Esc og går tilbake til forrige omfang. Velg ønskede rapportdeler. Tabellen for foranliggende nett viser feiltype, minimum eller maksimum, dokumentert verdi og kilde. Kursfortegnelsen kobler hver kabel til fra- og til-objektet og viser lengde, dimensjonerende strøm, strømføringsevne og spenningsfall både på kabelen og fra matingen i volt og prosent. En tankestrek angir manglende verdi. Verifikasjon, enlinjeskjema og registrerte inndata kan velges hver for seg. Beregningen bruker hele det aktive nettet selv om rapporten viser et utsnitt. Grensesnitt mot utelatte komponenter vises med navn og type. Forhåndsvis / skriv ut åpner PDF-en i standardleseren.

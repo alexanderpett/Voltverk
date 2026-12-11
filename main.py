@@ -205,6 +205,8 @@ class App(HistoryMixin, EditorMixin):
                 ("Åpne prosjekt…", self.open, "Ctrl+O"),
                 ("Felles prosjektmappe…", self.shared_catalogue),
                 ("Sett inn nett fra fil…", self.insert_network),
+                ("Importer Febdok som nytt anlegg…", lambda: self.import_febdok("new")),
+                ("Importer Febdok til dette anlegget…", lambda: self.import_febdok("merge")),
                 ("Importer kursliste fra Excel eller CSV…", self.import_csv),
                 None,
                 ("Lagre", self.save, "Ctrl+S"),
@@ -273,7 +275,7 @@ class App(HistoryMixin, EditorMixin):
                 ("Brukerveiledning", self.guide),
                 ("Faggrunnlag", lambda: webbrowser.open((BASE / "Faggrunnlag.html").as_uri())),
                 ("Importmerknader", self.import_notes),
-                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.6.0-rc.14 · PC-utgave\nProsjektformat 2", parent=self.root)),
+                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.6.0-rc.15 · PC-utgave\nProsjektformat 2", parent=self.root)),
             ],
         )
         menu(
@@ -853,12 +855,12 @@ class App(HistoryMixin, EditorMixin):
         )
         return self.save() if answer else answer is False
 
-    def switch(self, p, path=None, session=None):
+    def switch(self, p, path=None, session=None, *, unsaved=False):
         self.attach_session(session)
         self.project = p
         self.selection = None
         self.path = path
-        self.clean = copy.deepcopy(p)
+        self.clean = new_project() if unsaved else copy.deepcopy(p)
         self.history.clear()
         self.future.clear()
         self.checking = False
@@ -956,6 +958,56 @@ class App(HistoryMixin, EditorMixin):
         other = import_table(self.root)
         if other:
             self.append_network(other, other["name"])
+
+    def import_febdok(self, mode):
+        from febdok_equipment import inspect_equipment
+        from febdok_import_ui import choose_febdok_import
+        from febdok_network import already_imported, build_project
+        from febdok_reader import read_fdwb
+
+        merge = mode == "merge"
+        if merge and self.is_reader():
+            self.note("Reserver prosjektet for redigering før du importerer til dette anlegget.")
+            return
+        if not self.inspector.flush():
+            return
+        filename = filedialog.askopenfilename(
+            parent=self.root, title="Velg Febdok-eksport",
+            filetypes=[("Febdok-eksport", "*.fdwb"), ("Alle filer", "*")],
+        )
+        if not filename:
+            return
+        existing = self.project if merge else None
+        try:
+            study = read_fdwb(filename)
+            if merge and already_imported(existing, study):
+                raise ValueError("Dette Febdok-anlegget er allerede importert i prosjektet.")
+            review = inspect_equipment(study, existing)
+            options = choose_febdok_import(
+                self.root, study, mode=mode, existing_project=existing, review=review,
+            )
+            if options is None:
+                return
+            imported = build_project(study, existing=existing, review=review, **options)
+        except (OSError, ValueError) as err:
+            self.error(err)
+            return
+
+        if merge:
+            if self.record() is False:
+                return
+            self.project = imported
+            self.checking = False
+            self.update_all()
+        else:
+            if not self.can_leave():
+                return
+            self.switch(imported, unsaved=True)
+        start = next(n for n in imported["nodes"] if n.get("febdok_guid") == study["root"]["guid"]
+                     and n.get("febdok_type") == "StartDistributionBoard")
+        self.select(("node", start["id"]))
+        self.drawing.reveal(self.selection, focus=True)
+        self.note(f"Importerte {len(study['circuits'])} kurser. Se Hjelp → Importmerknader for detaljer.")
 
     def append_network(self, other, source_name):
         if not other["nodes"]:
@@ -1410,9 +1462,10 @@ class App(HistoryMixin, EditorMixin):
             "Importmerknader",
             "\n\n".join(self.project.get("settings", {}).get("import_notes", []))
             or "Prosjektet har ingen registrerte importmerknader.",
+            plain_text=True,
         )
 
-    def text_window(self, title, text, *, directory=None):
+    def text_window(self, title, text, *, directory=None, plain_text=False):
         win = tk.Toplevel(self.root)
         win.title(title)
         win.geometry("760x590")
@@ -1421,6 +1474,10 @@ class App(HistoryMixin, EditorMixin):
         sb.pack(side="right", fill="y")
         box.configure(yscrollcommand=sb.set)
         box.pack(fill="both", expand=True)
+        if plain_text:
+            box.insert("1.0", text)
+            box.configure(state="disabled")
+            return
         import re
 
         box.tag_configure("h1", font=(FONT, 17, "bold"), spacing1=8, spacing3=6)

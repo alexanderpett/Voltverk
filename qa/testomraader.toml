@@ -32,3 +32,8 @@
     "test_arc_flash_catalog", "test_arc_flash", "test_arc_flash_calc", "test_arc_flash_example", "test_arc_flash_transitions", "test_arc_flash_ui",
     "test_arc_open_air_ui",
 ]
+
+"Febdok-import av nett og utstyr" = [
+    "test_febdok_reader", "test_febdok_equipment", "test_febdok_network",
+    "test_febdok_import_ui", "test_febdok_workflow",
+]
