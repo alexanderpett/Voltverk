@@ -21,7 +21,7 @@ Voltverk undersøker også strømmer ved overgangene mellom dokumenterte verntri
 
 Ved manuelle tider dekker dokumentasjonen de enkelte strømtilfellene som er lagt inn. Et ekstra mellompunkt kan registreres med egne tider for nominell og redusert lysbuestrøm. «Innenfor ved prøvde strømmer» gjelder bare de viste arbeidsstedene, strømmene og driftsbildene. Prosjektets fagansvarlige må vurdere om disse dekker arbeidet som skal utføres.
 
-Hvilke vern som har en anvendbar brytetid avhenger av lysbuestrømmen ved arbeidsstedet og største kortslutningsstrøm ved vernet. Katalogkontrollen sammenholder disse med dokumenterte tidsområder og de registrerte verninnstillingene. [Tidsgrunnlag for de 514 vernene med eksempler og CSV](lysbue-verndekning.md)
+Hvilke vern som har en anvendbar brytetid avhenger av lysbuestrømmen ved arbeidsstedet og største kortslutningsstrøm ved vernet. Katalogkontrollen sammenholder disse med dokumenterte tidsområder og de registrerte verninnstillingene. [Tidsgrunnlag for de 1 185 overstrømsvernene med eksempler og CSV](lysbue-verndekning.md)
 
 ## Energinivå og prosjektgrense
 

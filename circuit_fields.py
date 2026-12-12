@@ -9,7 +9,8 @@ from math import isfinite
 from tkinter import ttk
 
 from board_overview import board_summary, board_supply
-from component_forms import CONTEXT_CHOICES, inactive_fields, inherited_network
+from component_forms import (CONTEXT_CHOICES, SUGGESTIONS, inactive_fields, inherited_network,
+                             refresh_inheritance, show_required, switch_state_field)
 from native_layout import ScrollableForm, field_label_width, ui_font
 from cable_catalog import GENERAL, CUSTOM, WIRE_A1, WIRE_B1, GROUPS, WIRE_GROUPS, rating_issue
 from cable_table import cable_network, course_installation, rating_context, rating_product, select_installed_cable
@@ -61,6 +62,8 @@ from inspector import (
     TRIP_SETTING,
     VOLTAGE,
     Field,
+    electronic_channel_fields,
+    trip_inputs,
 )
 
 F = Field
@@ -273,7 +276,21 @@ def feed_choices(project, own_id, current):
     return sorted(rows, key=lambda item: (item[0] not in incoming, item[1].casefold()))
 
 
+class PsuCount(PositiveCount):
+    def display(self, value):
+        return super().display(1 if value in (None, "") else value)
+
+
+DC_POWER = (
+    positive("dc_set_voltage", "Innstilt spenning Uinn (V)"),
+    PsuCount("dc_psu_count", "Antall PSU-er i parallell", minimum=1),
+    positive("dc_bank_current_a", "Tilgjengelig strøm totalt (A)"),
+    F("dc_bank_ref", "Dokumentasjon av kapasitet"),
+)
+
+
 def source_network_groups(data, effective, *, include_type):
+    from dc_supply import DC_GROUND, DC_SCHEMES, MID_CONDUCTOR
     from upstream import (CUSTOM, GROUND, NETWORK_PRESETS, NEUTRALS, PAIRS, SCHEMES,
                           SECONDARY, SOURCE_TYPES, source_kind)
     model = {**effective, **data}
@@ -283,7 +300,7 @@ def source_network_groups(data, effective, *, include_type):
     profile = F("network_profile", "Nettsystem · forhåndsvalg", choices=(("", CUSTOM), *(
         (name, name) for name, preset in NETWORK_PRESETS.items() if (preset["system"] == "DC") == dc
     )))
-    schemes = [v for v in SCHEMES if v.startswith("DC") == dc]
+    schemes = DC_SCHEMES if dc else SCHEMES
     inputs = []
     if include_type:
         inputs.append(F("source_type", "Type foranliggende nett", choices=tuple(SOURCE_TYPES.items())))
@@ -292,14 +309,23 @@ def source_network_groups(data, effective, *, include_type):
         inputs.append(SYSTEM)
     elif not dc:
         inputs.append(replace(SYSTEM, choices=tuple(v for v in SYSTEM.choices if v[0] != "DC")))
-    inputs.append(VOLTAGE)
+    inputs.append(replace(VOLTAGE, label="Nominell spenning Un (V)") if dc else VOLTAGE)
     if not dc:
         inputs.append(FREQ)
     inputs.extend((choice("earthing", "Fordelingssystem", tuple((v, v) for v in schemes)), STATE))
     groups = [("Mating ved tilkoblingspunktet", tuple(inputs), "")]
-    ground_keys = ("", "isolated", "impedance", "pole", "mid") if dc else ("", "isolated", "impedance", "neutral")
-    conductors = [F("network_ground", "Systemjording ved kilden", choices=tuple((v, GROUND[v]) for v in ground_keys))]
-    if not dc:
+    if dc:
+        groups.append(("Strømforsyning · DC", DC_POWER,
+                       "Uinn følger Un når feltet er tomt. Oppgi dokumentert kontinuerlig strøm for hele "
+                       "forsyningen, med eventuell lastdeling og reserve."))
+        conductors = [
+            choice("network_ground", "Systemjording ved kilden", tuple(
+                (key, label) for key, label in DC_GROUND.items() if key != "pole" or model.get("network_ground") == key)),
+            choice("dc_mid_conductor", "Midtleder", tuple(MID_CONDUCTOR.items())),
+        ]
+    else:
+        ground_keys = ("", "isolated", "impedance", "neutral")
+        conductors = [F("network_ground", "Systemjording ved kilden", choices=tuple((v, GROUND[v]) for v in ground_keys))]
         conductors.append(F("network_neutral", "Fremført nøytral- eller PEN-leder", choices=tuple(NEUTRALS.items())))
         if system == "AC1":
             conductors.append(F("network_pair", "Lederpar", choices=tuple(PAIRS.items())))
@@ -310,7 +336,8 @@ def source_network_groups(data, effective, *, include_type):
                                F("network_vector_group", "Transformatorens koblingsgruppe")))
         if model.get("network_neutral") not in ("none",) and model.get("network_pair") != "LL":
             conductors.append(positive("ln_voltage", "Dokumentert spenning L–N (V)"))
-    groups.append(("Jording og lederføring", tuple(conductors), ""))
+    groups.append(("Jording og lederføring", tuple(conductors),
+                   "PE er beskyttelsesleder. Beregningene gjelder L+ til L−, uavhengig av midtleder." if dc else ""))
     if kind == "generator":
         groups.insert(1, ("Generatorens merkeplate", GENERATOR, ""))
     return groups
@@ -608,6 +635,21 @@ def _groups_for(project, scope, obj):
         ]
     if kind == "rcd":
         return [("Jordfeilbryter", [("Merkedata", (RATING, *RCD_DATA, STATE), ""), course, basis]), documentation]
+    if gear_type(kind, data) == "electronic_dc":
+        return [
+            ("Vern", [
+                ("Utgangskanal", (*electronic_channel_fields(data), STATE),
+                 "" if data.get("dc_trip_points") else "Velg vern for å hente kanalinnstillinger og utkoblingstider."),
+                course,
+            ]),
+            ("Utløsedata", [
+                ("Dokumentert total brytetid DC", DC_TRIP,
+                 "Produsentens terskeltider alene dokumenterer ikke total brytetid. Oppgi grunnlag for aktuell polkobling."),
+                ("Konvensjonell utløsestrøm", PROTECTION, ""),
+                basis,
+            ]),
+            documentation,
+        ]
     if kind in ("breaker", "motor_protection"):
         return [
             (
@@ -887,7 +929,8 @@ class _Page(ttk.Frame):
 class CircuitFields:
     """Typed tabs for one object. values() returns edits, with None for explicit clearing."""
 
-    def __init__(self, parent, project, selection, *, results=None, cable_layout=None):
+    def __init__(self, parent, project, selection, *, results=None, cable_layout=None, on_product_change=None):
+        self.product_settings = None
         self.parent = parent
         self.project = project
         self.selection = tuple(selection)
@@ -942,7 +985,9 @@ class CircuitFields:
                 tabs.insert(1, ("Nettsystem", source_groups))
             slot = 1 if self.kind == "source" else 2
             if source_kind({**self.effective, **self.data}) == "dc":
-                tabs.insert(slot, ("Kortslutningsdata", [("DC-kildemodell", DC_SOURCE, "")]))
+                tabs.insert(slot, ("Kortslutningsdata", [("DC-kildemodell", DC_SOURCE,
+                    "Oppgi dokumenterte verdier for hele forsyningen ved feil. En enkel resistiv modell "
+                    "forutsetter at strømbegrensning og tidsforløp er vurdert.")]))
             else:
                 tabs.insert(slot, ("Kortslutningsdata", []))
         if cable_layout is not None:
@@ -950,7 +995,7 @@ class CircuitFields:
             tabs = ()
         for title, groups in tabs:
             page = _Page(parent.page_parent() if hasattr(parent, "page_parent") else parent)
-            page.help_text = tk.StringVar(page, "Velg et felt for veiledning. F1 viser felthjelpen.")
+            page.help_text = tk.StringVar(page, "Røde felt mangler en gyldig verdi. Velg et felt og trykk F1 for hjelp.")
             help_line = ttk.Label(page, textvariable=page.help_text, foreground="#48626d",
                                   anchor="w", justify="left", padding=(8, 4), wraplength=620)
             help_line.pack(side="bottom", fill="x", before=page.view)
@@ -961,11 +1006,33 @@ class CircuitFields:
             if len(self.pages) == 1:
                 if self.kind == "edge" and self.data.get("kind", "cable") == "cable":
                     self._add_installed_cable(page)
+                if gear_type(self.kind, self.data) == "electronic_dc":
+                    from vern_settings_ui import channel_readouts
+                    details = channel_readouts(self.data, editable=on_product_change is not None)
+                    if details:
+                        block = page.block("Valgt elektronisk vern")
+                        for row, (caption, value) in enumerate(details):
+                            self._display_line(block, row, caption, value, result=True)
             for group_title, fields, hint in groups:
                 block = page.block(group_title)
                 if title == SHOCK_TAB and group_title in {info[0] for info in SHOCK_METHODS.values()}:
                     shock_blocks[group_title] = block
+                controls = None
+                if on_product_change and group_title == "Verninnstilling":
+                    inputs = trip_inputs(self.data, self.effective.get("system"))
+                    fields = (RATING, *inputs, *(f for f in fields if f != RATING and f not in TRIP_SETTING))
+                    if not inputs:
+                        from vern_settings_ui import TripSettings
+                        controls = TripSettings
+                elif on_product_change and group_title == "Utgangskanal" and self.data.get("dc_trip_points"):
+                    from vern_settings_ui import ProductSettings
+                    controls = ProductSettings
                 self._fill_group(page, block, fields, hint, title, group_title)
+                if controls:
+                    self.product_settings = controls(block, self.data, on_product_change, on_help=page.help_text.set)
+                    for form in (block, self.product_settings.inputs):
+                        form.columnconfigure(0, minsize=field_label_width(form, "") + 10)
+                    self.product_settings.grid(row=len(fields), column=0, columnspan=2, sticky="ew", pady=(2, 0))
                 if title == "Fordeling":
                     if group_title == "Data for fordelingen":
                         self.result_group = page.block("Belastning i valgt driftsbilde")
@@ -1013,9 +1080,9 @@ class CircuitFields:
             for key in ("cable_factor", "installation"):
                 self.variables[key].trace_add("write", show_factor_reference)
             show_factor_reference()
-        for key in CONTEXT_CHOICES:
-            if key in self.variables:
-                self.variables[key].trace_add("write", self._refresh_context)
+        self.input_rows = {key: (field, self.variables[key], self.widgets[key]) for key, field in self.fields.items()}
+        for key, variable in self.variables.items():
+            variable.trace_add("write", self._refresh_context if key in CONTEXT_CHOICES else self._refresh_missing)
         self._refresh_context()
         if self.kind in ("board", "load", "lamp", "motor", "socket"):
             self.variables["system"].trace_add("write", lambda *_: self.refresh_results([]))
@@ -1024,6 +1091,8 @@ class CircuitFields:
                 if key in self.variables:
                     self.variables[key].trace_add("write", self._refresh_network_caption)
             self._refresh_network_caption()
+        if "dc_set_voltage" in self.widgets and "voltage" in self.variables:
+            self.variables["voltage"].trace_add("write", lambda *_: self.widgets["dc_set_voltage"].refresh_guidance())
         rated_fields = [key for key in self._nameplate_keys if key in self.widgets]
         if len(rated_fields) >= 3:
             def refresh_proposals(*_):
@@ -1031,6 +1100,9 @@ class CircuitFields:
                     self.widgets[key].refresh_guidance()
             for key in rated_fields:
                 self.variables[key].trace_add("write", refresh_proposals)
+
+    def _refresh_missing(self, *_):
+        show_required(self.input_rows, self.kind, self.data, self.input_context, self.inactive)
 
     def _refresh_context(self, *_):
         if "inherit_settings" in self.variables:
@@ -1044,6 +1116,8 @@ class CircuitFields:
                                    self.kind, self.inherited_network, self.data)
         changed = self.inactive ^ inactive
         self.inactive = inactive
+        refresh_inheritance(self.project, self.obj, self.input_rows, self.inherited_network, self.input_context)
+        self._refresh_missing()
         for key in changed:
             for widget in self.field_rows.get(key, ()):
                 widget.grid_remove() if key in inactive else widget.grid()
@@ -1314,6 +1388,7 @@ class CircuitFields:
         return val
 
     def _add_field(self, page, group, row, field):
+        field = switch_state_field(field, self.kind, self.data)
         key = field.key
         if key in self.fields:
             raise ValueError(f"Dobbelt felt {key}")
@@ -1338,7 +1413,8 @@ class CircuitFields:
             options.insert(0, display)
         entry = guided_input(
             group, var, key, label=field.label, choices=options, numeric=field.numeric,
-            data=self._live_nameplate if key in (*self._nameplate_keys, *self._document_keys, "output_frequency") else self.data,
+            suggestions=SUGGESTIONS.get(key, ()),
+            data=self._live_nameplate if key in (*self._nameplate_keys, *self._document_keys, "output_frequency", "dc_set_voltage") else self.data,
             effective=self.input_context, kind=self.kind, on_help=page.help_text.set,
         )
         entry.grid(row=row, column=1, sticky="ew", pady=3)
@@ -1357,7 +1433,7 @@ class CircuitFields:
 
     def _live_nameplate(self):
         values = dict(self.data)
-        for key in (*self._nameplate_keys, *self._document_keys, "frequency"):
+        for key in (*self._nameplate_keys, *self._document_keys, "frequency", "voltage"):
             if key in self.variables:
                 values[key] = self.variables[key].get()
         return values

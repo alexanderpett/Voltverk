@@ -20,9 +20,13 @@ class ArcCatalogueTests(TestCase):
         project = load_project(EXAMPLE)
         original = deepcopy(project)
         audit = audit_site(project, "T1")
-        expected = {p["data"]["order_code"] for p in supplied_profiles() if p["kind"] in ("breaker", "motor_protection")}
+        # IEC references have no article number. A DC channel's overload
+        # response and a standalone RCCB's residual time cannot clear a 3P fault.
+        expected = {p["data"]["order_code"] for p in supplied_profiles()
+                    if p["kind"] in ("breaker", "motor_protection") and p["data"].get("order_code")
+                    and p["data"].get("device_class") != "Elektronisk vern DC"}
         self.assertEqual({r["article"] for r in audit.rows}, expected)
-        self.assertEqual(len(audit.rows), 514)
+        self.assertEqual(len(audit.rows), 1185)
         devices = {r["article"]: r for r in audit.rows}
         mounted = devices["C100N350FM"]
         self.assertTrue(mounted["mounted"])
@@ -38,9 +42,15 @@ class ArcCatalogueTests(TestCase):
         self.assertIn("DOCA0217EN", mounted["timing_source"])
         self.assertFalse(devices["C063N350FM"]["times"])  # Other SKU, no inherited dials.
         self.assertFalse(devices["A9F84316"]["times"])  # 10 kA cannot clear 20 kA at the breaker.
-        self.assertEqual(sum(bool(r["catalogue_source"]) for r in audit.rows), 100)
-        self.assertEqual(sum(bool(r["catalogue_source"]) and r["poles"] in (3, 4) for r in audit.rows), 56)
-        self.assertIn("CA908024E", devices["A9F84316"]["catalogue_source"])
+        self.assertEqual(sum(bool(r["catalogue_source"]) for r in audit.rows), 537)
+        self.assertEqual(sum(bool(r["catalogue_source"]) and r["poles"] in (3, 4) for r in audit.rows), 270)
+        self.assertEqual([r["article"] for r in audit.rows if r["times"]], ["C100N350FM"])
+        for article in ("A9F84316", "A9F94316", "A9N18389"):
+            self.assertIn("CA908024E", devices[article]["catalogue_source"])
+            self.assertFalse(devices[article]["timing_source"])
+        rcbo = [r for r in audit.rows if "iDPN" in r["model"] or "DS203NC" in r["model"]]
+        self.assertEqual(len(rcbo), 234)
+        self.assertFalse(any(r["catalogue_source"] for r in rcbo))
         self.assertEqual(project, original)
 
     def test_site_change_dials_and_source_changes_are_reassessed(self):
@@ -64,7 +74,7 @@ class ArcCatalogueTests(TestCase):
             write_csv(path, audit)
             with path.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(csv.DictReader(stream, delimiter=";"))
-        self.assertEqual(len(rows), 514)
+        self.assertEqual(len(rows), 1185)
         row = next(r for r in rows if r["Artikkelnummer"] == "C100N350FM")
         self.assertEqual(row["Ik3p maks ved vernet [kA]"], "20")
         self.assertEqual(row["Innstillingsgrunnlag"], "Montert i dette feltet")

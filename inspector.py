@@ -9,7 +9,8 @@ from dataclasses import dataclass, replace
 from math import isfinite
 from tkinter import ttk
 
-from component_forms import CONTEXT_CHOICES, inactive_fields, inherited_network
+from component_forms import (CONTEXT_CHOICES, SUGGESTIONS, inactive_fields, inherited_network,
+                             refresh_inheritance, show_required, switch_state_field)
 from cable_table import FIELDS as TABLE_FIELDS
 from cable_table import IMPEDANCE
 from equipment_types import NAMES, gear_type
@@ -174,6 +175,48 @@ LOAD = ActivePowerField("kw", "Aktiv inngangseffekt P (kW)", minimum=0)
 PF = Field("pf", "Effektfaktor cos φ (AC)", positive=True, maximum=1)
 SOCKET_RATING = Field("rating", "Stikkontaktens merkestrøm (A)", positive=True)
 RATING = Field("rating", "Merkestrøm In (A)", positive=True)
+
+
+def electronic_channel_fields(data):
+    """Use the manual field only when there is no channel profile to select."""
+    from vern_electronic import channel_details
+
+    fields = () if channel_details(data) else (replace(RATING, label="Kanalstrøm In (A)"),)
+    if data.get("adjustable_ir") or data.get("ir_a") is not None:
+        fields += TRIP_SETTING
+    return fields
+
+
+def trip_inputs(data, system):
+    """An empty tuple means the trip unit has its own discrete dial controls."""
+    from protection_characteristics import setting_options, setting_ranges
+
+    ranges = setting_ranges(data, system)
+    if ranges:
+        labels = {"ir_a": "Termisk utløser Ir", "magnetic_setting_a": "Magnetisk utløser Ii"}
+        return tuple(Field(key, f"{labels[key]}\n{low:g}–{high:g} A", minimum=low, maximum=high)
+                     for key, (low, high) in ranges.items())
+    return () if setting_options(data, system) else TRIP_SETTING
+
+
+def edited_setting(data, key, value):
+    """Apply a dial or complete channel variant, including linked settings."""
+    from protection_characteristics import SETTING_KEYS, apply_setting, setting_options
+    from vern_settings import apply_product_setting
+
+    if key not in SETTING_KEYS:
+        return apply_product_setting(data, key, value)
+    if value is None:
+        updated = dict(data)
+        updated.pop(key, None)
+        if key == "ir_a" and not setting_options(updated).get("isd_a"):
+            updated.pop("isd_a", None)
+    else:
+        updated = apply_setting(data, key, value)
+    review_input_change("breaker", data, updated, {key})
+    return updated
+
+
 CABLE = (
     Field("length", "Énveis kabellengde (m)", positive=True),
     Field("area", "Ledertverrsnitt (mm²)", positive=True),
@@ -421,6 +464,16 @@ PROTECTION = (
     Field("i2_setting_a", "Ir for dokumentert I₂ (A)", positive=True),
     Field("i2_time_s", "Dokumentert konvensjonell prøvetid (s)", positive=True),
 )
+
+
+def affected_trip_fields(settings):
+    """Time bounds follow every trip dial. Only thermal adjustments invalidate I₂."""
+    fields = (*BOUND, *DC_TRIP)
+    if {"rating", "adjustable_ir", "ir_a", "tr_s"} & settings:
+        fields += PROTECTION
+    return {field.key for field in fields}
+
+
 I2_RULES = (
     Field("i2_factor", "Grensefaktor for I₂/Iz", positive=True),
     Field("i2_rule_ref", "I₂-krav · utgave og punkt"),
@@ -447,7 +500,7 @@ CONVERTS = {"ups", "transformer", "vfd", "inverter"}
 STATE = Field(
     "state",
     "Normalstilling",
-    choices=(("", "Standard"), ("closed", "Lukket"), ("open", "Åpen")),
+    choices=(("", "Standard"), ("closed", "Lukket"), ("open", "Åpen"), ("unknown", "Uavklart")),
 )
 CRITERIA = {
     "capacity": "Tavlekapasitet",
@@ -596,31 +649,41 @@ def review_input_change(kind, before, values, edited):
         return notice.strip()
 
     if kind in ("breaker", "motor_protection", "rcd"):
-        if any(
-            k in edited and values.get(k) != before.get(k)
-            for k in ("ir_a", "adjustable_ir")
-        ):
-            for k in (f.key for f in BOUND):
-                if k not in edited:
-                    values.pop(k, None)
+        from protection_characteristics import SETTING_KEYS
+
+        product_fields = values.get("equipment_profile_fields", ())
+        if "description" in changed and "description" in product_fields:
+            values["equipment_profile_fields"] = [k for k in product_fields if k != "description"]
+        settings = changed & {*SETTING_KEYS, "magnetic_setting_a", "adjustable_ir"}
+        if settings:
             # The archived plot keeps its documented absolute amperes and
             # setting. The graph checks applicability at the new Ir.
-            for k in ("i2_a", "i2_ref", "trip_a", "trip_s", "trip_ref"):
+            for k in affected_trip_fields(settings):
                 if k not in edited:
                     values.pop(k, None)
             notice = "Innstillingen er endret. Bekreft tilhørende utløserdata."
         if any(
             k in edited and values.get(k) != before.get(k)
-            for k in ("manufacturer", "model", "rating")
+            for k in ("manufacturer", "model", "rating", "order_code")
         ):
+            from vern_settings import PRODUCT_KEYS
             cleared = []
             for k in (
                 *(field.key for field in BOUND),
+                *PRODUCT_KEYS,
                 "order_code",
+                "gtin", "etim_class", "etim_release",
+                "dc_trip_max_a", "dc_trip_voltage", "dc_connection_ref",
+                *(("description",) if "description" in product_fields else ()),
+                "catalogue_version", "reference_family", "pole_configuration",
+                "residual_tests", "residual_conditions", "residual_ref",
+                "dc_trip_points", "dc_voltage_range_v", "dc_nominal_v", "dc_channels",
+                "dc_module_max_a", "dc_settings_a", "dc_limit_factor", "dc_switching_capacity_a",
                 "equipment_profile_id",
-                "ir_a",
+                *SETTING_KEYS,
                 "adjustable_ir",
                 "thermal_setting_range_a",
+                "magnetic_setting_range_a",
                 "trip_class",
                 "magnetic_setting_a",
                 "rcd_type",
@@ -642,6 +705,8 @@ def review_input_change(kind, before, values, edited):
                 "equipment_ref",
                 "i2_a",
                 "i2_ref",
+                "i2_setting_a",
+                "i2_time_s",
                 "trip_a",
                 "trip_s",
                 "trip_ref",
@@ -807,6 +872,7 @@ class Inspector(ttk.Frame):
         return body
 
     def _reference_field(self, field, current):
+        field = switch_state_field(field, self.obj.get("kind"), self.obj.get("data"))
         options = reference_options(field.key, self._last_project, self.obj, current)
         return replace(field, choices=options) if options is not None else field
 
@@ -824,6 +890,7 @@ class Inspector(ttk.Frame):
         variable = tk.StringVar(self, value=display)
         entry = guided_input(
             row, variable, field.key, label=field.label, choices=options, numeric=field.numeric,
+            suggestions=SUGGESTIONS.get(field.key, ()),
             effective=self._input_context, data=self.obj["data"], kind=self.obj.get("kind", "edge"),
             hover_enabled=lambda: self._tooltips_enabled, width=14,
         )
@@ -857,6 +924,8 @@ class Inspector(ttk.Frame):
             if key in self._field_rows:
                 self._show_row(self._field_rows[key], key not in inactive, fill="x")
         self._inactive = inactive
+        refresh_inheritance(self._last_project, self.obj, self._fields, self._inherited_network, self._input_context)
+        show_required(self._fields, kind, self.obj["data"], self._input_context, inactive)
         for frame, keys in self._context_groups.items():
             self._show_row(frame.master, not keys <= inactive, fill="x", pady=(5, 1))
         for key, widget in self._criteria_rows.items():
@@ -867,6 +936,9 @@ class Inspector(ttk.Frame):
             self._edited.add(key)
             if key in CONTEXT_CHOICES:
                 self._refresh_context()
+            else:
+                show_required(self._fields, self.obj.get("kind", "edge"), self.obj["data"],
+                              self._input_context, self._inactive)
             self._mark()
 
     def set_tooltips(self, enabled):
@@ -961,6 +1033,7 @@ class Inspector(ttk.Frame):
         position = self.view.yview()[0] if same else 0.0
         self._last_project = project
         self._last_checks = checks
+        self.product_settings = self._product_draft = None
         self._board_readouts = ()
         self._building = True
         self._dirty = False
@@ -1033,7 +1106,7 @@ class Inspector(ttk.Frame):
             self._action(
                 self.body,
                 "Velg vern…"
-                if kind in ("breaker", "motor_protection")
+                if kind in ("breaker", "motor_protection", "rcd")
                 else "Velg utstyr…",
                 self.on_equipment,
             )
@@ -1086,6 +1159,9 @@ class Inspector(ttk.Frame):
             ):
                 if self.on_upstream:
                     self._action(self.body, "Åpne matingens kursdata…", self._upstream)
+                from circuit_fields import DC_POWER
+                self._data_group("Strømforsyning · DC", DC_POWER,
+                                 hint="Velg systemjording og midtleder i matingens kursdata.")
                 self._data_group("DC-kildemodell", DC_SOURCE)
                 self._data_group("Fase–nøytral ved kilden",
                                  (Field("ln_voltage", "Dokumentert spenning L–N (V)", positive=True),))
@@ -1106,12 +1182,35 @@ class Inspector(ttk.Frame):
                 self._data_group("Skjøteledning · utkobling", EXTENSION_FAULT)
         if kind == "rcd":
             self._data_group("Jordfeilbryter", (RATING, *RCD_DATA), True)
-        if kind in ("breaker", "motor_protection"):
+        if gear_type(kind, data) == "electronic_dc":
+            from vern_settings_ui import channel_readouts, ProductSettings
+
+            channel = self._group("Elektronisk vern DC", True)
+            for name, value in channel_readouts(data):
+                ttk.Label(channel, text=f"{name} · {value}", wraplength=220).pack(anchor="w")
+            for field in electronic_channel_fields(data):
+                self._field(channel, field, data.get(field.key))
+            if data.get("dc_trip_points"):
+                self.product_settings = ProductSettings(channel, data, self._change_product_setting, compact=True)
+                self.product_settings.pack(fill="x", pady=(4, 0))
+            else:
+                ttk.Label(channel, text="Velg vern for å hente kanalinnstillinger og utkoblingstider.",
+                          wraplength=220).pack(anchor="w", pady=(5, 0))
+            self._data_group("Last og overlastvern", (BASELINE, *PROTECTION))
+            self._data_group("Dokumentert total brytetid DC", DC_TRIP)
+        elif kind in ("breaker", "motor_protection"):
             if gear_type(kind, data) == "rcbo":
                 self._data_group("Jordfeilvern", RCD_DATA)
-            self._data_group(
-                "Verndata", (RATING, *TRIP_SETTING, BASELINE, *PROTECTION), True
-            )
+            inputs = trip_inputs(data, self._effective.get("system"))
+            if inputs:
+                self._data_group("Verndata", (RATING, *inputs, BASELINE, *PROTECTION), True)
+            else:
+                from vern_settings_ui import TripSettings
+
+                frame = self._data_group("Verninnstilling", (RATING,), True)
+                self.product_settings = TripSettings(frame, data, self._change_product_setting, compact=True)
+                self.product_settings.pack(fill="x", pady=(4, 0))
+                self._data_group("Last og overlastvern", (BASELINE, *PROTECTION))
             self._data_group("Bryteevne ved trefaset kortslutning", AC_BREAKER)
             self._data_group(
                 "Dokumentert AC-brytetid",
@@ -1276,7 +1375,7 @@ class Inspector(ttk.Frame):
         if kind == "source":
             self._upstream()
             return
-        if kind in ("breaker", "motor_protection") and self.on_equipment:
+        if kind in ("breaker", "motor_protection", "rcd") and self.on_equipment:
             self.on_equipment()
             return
         if self.on_circuit_editor:
@@ -1333,6 +1432,7 @@ class Inspector(ttk.Frame):
                 entry = guided_input(tab, var, f.key, label=f.label, numeric=f.numeric,
                                      choices=[v for _, v in f.choices] if f.choices else None,
                                      data=self.obj["data"], effective=self._input_context,
+                                     suggestions=SUGGESTIONS.get(f.key, ()),
                                      kind=kind, hover_enabled=lambda: self._tooltips_enabled)
                 entry.grid(row=i, column=1, sticky="ew", pady=4, padx=3)
                 edited[f.key] = (f, var, f.display(original))
@@ -1348,9 +1448,14 @@ class Inspector(ttk.Frame):
                 for widget in controls:
                     widget.grid_remove() if key in inactive else widget.grid()
 
-        for key in CONTEXT_CHOICES:
-            if key in edited:
-                edited[key][1].trace_add("write", show_applicable)
+            show_missing()
+
+        def show_missing(*_):
+            inputs = {k: (f, var, widgets[k][1]) for k, (f, var, _) in edited.items()}
+            show_required(inputs, kind, self.obj["data"], self._inherited_network, inactive)
+
+        for key, (_, variable, _) in edited.items():
+            variable.trace_add("write", show_applicable if key in CONTEXT_CHOICES else show_missing)
         show_applicable()
         message = tk.StringVar(win)
         bar = ttk.Frame(win, padding=8)
@@ -1419,6 +1524,31 @@ class Inspector(ttk.Frame):
                         anchor="w", pady=1
                     )
 
+    def _change_product_setting(self, key, value):
+        """Stage a full profile, retaining other edits until Apply or Revert."""
+        from protection_characteristics import SETTING_KEYS
+
+        previous = self._product_draft or self.obj["data"]
+        updated = edited_setting(previous, key, value)
+        if key == "rating" or key in SETTING_KEYS:
+            # Timing evidence entered before this change belonged to the
+            # previous setting. It can be re-entered for the new one.
+            evidence = affected_trip_fields({key})
+            removed = any(k in self._edited or k in previous and k not in updated for k in evidence)
+            self._building = True
+            try:
+                for k, (field, var, _) in self._fields.items():
+                    if k in evidence or (k not in self._edited and previous.get(k) != updated.get(k)):
+                        var.set(field.display(updated.get(k)))
+                        self._edited.discard(k)
+            finally:
+                self._building = False
+            if removed:
+                self.on_message("Bekreft utløserdata på nytt etter endring av innstillingen.")
+        self._product_draft = updated
+        self._mark()
+        return updated
+
     def revert(self):
         """Discard only the current inspector draft."""
         if self._dirty:
@@ -1429,7 +1559,7 @@ class Inspector(ttk.Frame):
         """Commit valid edits together. Leave an invalid draft in place and return False."""
         if not self._dirty or self.obj is None:
             return True
-        values = deepcopy(self.obj.get("data", {}))
+        values = deepcopy(self._product_draft or self.obj.get("data", {}))
         name = self.obj.get("name", "")
         entry = None
         label = ""
@@ -1474,7 +1604,7 @@ class Inspector(ttk.Frame):
             entry.focus_set()
             return False
         kind = "edge" if self.selection[0] == "edge" else self.obj["kind"]
-        notice = review_input_change(kind, self.obj["data"], values, self._edited)
+        notice = review_input_change(kind, self._product_draft or self.obj["data"], values, self._edited)
         self._dirty = False
         try:
             if kind in ("source", "board"):

@@ -10,6 +10,7 @@
 ]
 "Forsyninger, driftsmodi og feilstrømmer" = [
     "test_ac_fault", "test_coupled_sources", "test_dc_endpoint", "test_endpoint_protection", "test_ups_operation",
+    "test_dc_network",
 ]
 "Vernvalg, produktdata og utløsevilkår" = [
     "test_abb_s200m", "test_abb_s202", "test_fault_trip_evidence", "test_manufacturer_curves", "test_manufacturer_clearing", "test_mcb_characteristic",
@@ -25,10 +26,33 @@
     "test_norm_stress", "test_shock_protection", "test_special_checks", "test_standard_scope_acceptance",
 ]
 "Prosjektfiler, revisjoner og rapporter" = [
-    "test_mcp_revisions", "test_project_sessions", "test_report_schedule", "test_spreadsheet",
+    "test_mcp_revisions", "test_project_sessions", "test_report_schedule", "test_spreadsheet", "test_report_basis",
 ]
 
 "Lysbueenergi, bekledning og prosjektgrense" = [
     "test_arc_flash_catalog", "test_arc_flash", "test_arc_flash_calc", "test_arc_flash_example", "test_arc_flash_transitions", "test_arc_flash_ui",
-    "test_arc_open_air_ui",
+    "test_arc_open_air_ui", "test_arc_workspace",
 ]
+
+"Febdok-import av nett og utstyr" = [
+    "test_febdok_reader", "test_febdok_equipment", "test_febdok_network",
+    "test_febdok_import_ui", "test_febdok_workflow",
+]
+
+"Frie forbindelser og endring av nett" = ["test_editor_connections", "test_free_drawing"]
+
+"Vernfunksjoner i enlinjeskjema" = ["test_function_glyphs"]
+
+"Bånd, innstillinger og valg av utstyr" = ["test_app_settings", "test_ribbon", "test_form_suggestions", "test_ribbon_icons"]
+
+"Motorstarter og kontaktoravgang" = ["test_motor_starter"]
+
+"Utveksling og oppdatering av verndata" = ["test_vern_updates", "test_vern_etim"]
+
+"IEC, jordfeilprøver og elektroniske vern" = ["test_iec_references", "test_additional_profiles", "test_electronic_devices"]
+
+"Innstillinger per vern og kanal" = ["test_vern_settings", "test_vern_settings_ui", "test_eaton_settings"]
+
+"Sammenhengende vernkurver" = ["test_curve_steps", "test_curve_rescale", "test_curve_continuation", "test_channel_plot"]
+
+"Lokalt MCP-oppsett for Copilot" = ["test_copilot_setup"]

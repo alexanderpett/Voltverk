@@ -62,7 +62,7 @@ class ArcFlashDesktop(unittest.TestCase):
         self.root.update()
         modal = self.root.grab_current()
         self.assertIsInstance(modal, tk.Toplevel)
-        self.assertEqual(str(modal.transient()), str(parent))
+        self.assertEqual(str(modal.transient()), str(parent.winfo_toplevel()))
         return modal
 
     def test_export_catalogue_for_selected_site_and_settings(self):
@@ -76,7 +76,12 @@ class ArcFlashDesktop(unittest.TestCase):
             import csv
             with path.open(encoding="utf-8-sig", newline="") as file:
                 rows = list(csv.DictReader(file, delimiter=";"))
-            self.assertEqual(len(rows), 514)
+            self.assertEqual(len(rows), 1185)
+            self.assertEqual(len({r["Artikkelnummer"] for r in rows}), len(rows))
+            self.assertTrue(all(r["Artikkelnummer"] for r in rows))
+            c120 = next(r for r in rows if r["Artikkelnummer"] == "A9N18389")
+            self.assertIn("CA908024E", c120["Kilde til tidsgrunnlag i katalogen"])
+            self.assertEqual(c120["Kilde til anvendt brytetid"], "")
             row = next(r for r in rows if r["Innstillingsgrunnlag"] == "Montert i dette feltet")
             self.assertEqual(row["Oppstrøms vern"], "Q2")
             self.assertEqual(row["Arbeidssted"], "Tavlefelt B")
@@ -86,7 +91,7 @@ class ArcFlashDesktop(unittest.TestCase):
     def test_optional_module_and_limit_survive_native_save_and_undo(self):
         self.project["settings"].pop("arc_flash")
         self.app.update_all()
-        self.assertFalse(self.app.arc_button.winfo_manager())
+        self.assertTrue(self.app.arc_button.winfo_manager())
         dialog = self.app.open_arc_study()
         self.assertEqual(float(next(widgets(dialog, ttk.Entry)).get().replace(",", ".")), 8)
         button(dialog, "Avbryt").invoke()
@@ -95,7 +100,7 @@ class ArcFlashDesktop(unittest.TestCase):
         button(dialog, "Bruk").invoke()
         self.root.update()
         win = self.app.arc_window
-        self.assertTrue(self.app.arc_button.winfo_ismapped())
+        self.assertTrue(win.back_button.winfo_ismapped())
         self.assertEqual(win.sites["T1"]["status"], "pass")
         self.assertEqual(win.sites["T2"]["status"], "fail")
         self.assertEqual(win.sites["T2"]["ppe"], "PPE 3")
@@ -124,7 +129,7 @@ class ArcFlashDesktop(unittest.TestCase):
             next(widgets(dialog, ttk.Checkbutton)).invoke()
             button(dialog, "Bruk").invoke()
             self.assertIsNone(self.app.arc_window)
-            self.assertFalse(self.app.arc_button.winfo_manager())
+            self.assertTrue(self.app.arc_button.winfo_manager())
             self.assertIn("arc_flash", next(n for n in self.app.project["nodes"] if n["id"] == "T2")["data"])
 
     def test_diagram_points_cases_and_all_scenarios_follow_active_model(self):

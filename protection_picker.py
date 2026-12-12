@@ -57,6 +57,8 @@ IDENTITY = (
     "dc_trip_max_a",
     "dc_trip_voltage",
     "dc_connection_ref",
+    "dc_trip_points",
+    "dc_voltage_range_v",
     "rcd_ma",
     "residual_ma",
     "rcd_type",
@@ -165,6 +167,10 @@ def characteristic_data(data, context):
         reason = "Strømart må være dokumentert for både kurs og vern."
     elif apparatus not in (bus, "AC" if bus.startswith("AC") else "DC"):
         reason = "Vernets oppgitte strømart eller fasetall avviker fra kursen."
+    elif bus == "DC" and data.get("dc_voltage_range_v"):
+        from vern_electronic import voltage_conflict
+        reason = (voltage_conflict(data, positive(voltage))
+                  or voltage_conflict(data, positive(context.get("source_voltage_v"))))
     elif bus in ("AC1", "AC3") and (conflict := operating_voltage_conflict(
         data, context.get("operating_voltage_v", voltage if bus == "AC1" or positive(data.get("poles")) in (3, 4) else None)
     )):
@@ -203,7 +209,10 @@ class Screening:
         self.project = project
         self.installed = installed
         self.rows = evaluate(project) if rows is None else rows
-        self.context = study_context(project, ("node", installed["id"]), self.rows)
+        # A standalone RCD is not an overcurrent device. Using its selection
+        # directly would display the upstream breaker's figures as its own.
+        selection = None if installed["kind"] == "rcd" else ("node", installed["id"])
+        self.context = study_context(project, selection, self.rows)
         self.active = self.context["active"]
         self.coupled = self.context["coupled"]
         self.cables = self.context["protected_cables"]
@@ -242,6 +251,8 @@ class Screening:
         self.context["terminal_by_device"][self.installed["id"]].update(actual)
 
     def criteria_summary(self):
+        if self.installed["kind"] == "rcd":
+            return "Jordfeilbryter · Kontroller overstrømsvern separat. Ved apparatbytte må vernesonen vurderes på nytt."
         ctx = self.context
         def show(key, unit, divisor=1):
             value = ctx.get(key)
@@ -258,12 +269,20 @@ class Screening:
 
     def _voltage_conflict(self, data):
         system = self.context.get("system")
+        if system == "DC" and data.get("dc_voltage_range_v"):
+            from vern_electronic import voltage_conflict
+            conflict = (voltage_conflict(data, positive(self.context.get("voltage_v")))
+                        or voltage_conflict(data, positive(self.context.get("source_voltage_v"))))
+            return Result("Avvik", conflict) if conflict else None
         if system not in ("AC1", "AC3"):
-            return ""
+            return None
         voltage = self.pair_voltage if positive(data.get("poles")) in (1, 2) else self.context.get("voltage_v")
-        return operating_voltage_conflict(data, voltage)
+        conflict = operating_voltage_conflict(data, voltage)
+        return Result("For høy spenning", conflict) if conflict else None
 
     def breaking(self, row):
+        if self.installed["kind"] == "rcd" or row.get("kind") == "rcd":
+            return Result("Uavklart", "Kontroller kortslutningsvernet separat fra jordfeilbryteren.")
         data = self.candidate(row)
         ctx = self.context
         if not self.active or self.coupled:
@@ -278,7 +297,7 @@ class Screening:
         if former is not None and str(former) != str(data.get("poles")) and not self._confirm_pair(data):
             return Result("Sjekk poltall", "Poltallet avviker fra eller mangler i forhold til montert vern.")
         if conflict := self._voltage_conflict(data):
-            return Result("For høy spenning", conflict)
+            return conflict
         fault = ctx.get("ik_max_a")
         if not ctx.get("ik_max_for_breaking") or not fault:
             return Result("Mangler Ik", "Maksimal prospektiv kortslutningsstrøm med relevant feiltype ved vernets monteringssted mangler.")
@@ -331,7 +350,7 @@ class Screening:
     def set_catalogue(self, profiles):
         from time_current import resolve_device
 
-        self.installed_curve = resolve_device(self.installed, profiles)[0]
+        self.installed_curve = {} if self.installed["kind"] == "rcd" else resolve_device(self.installed, profiles)[0]
         self.cache.clear()
 
     def _time_rows(self, rows):
@@ -348,7 +367,7 @@ class Screening:
 
         if row.get("installed"):
             return self.installed["data"]
-        return apply_equipment(self.installed, row)
+        return apply_equipment({**self.installed, "kind": row["kind"]}, row)
 
     def assess(self, row, full=True):
         """Return the original time, motor and load checks for existing callers."""
@@ -365,6 +384,10 @@ class Screening:
         return self._assess(row, full=True)
 
     def _assess(self, row, full):
+        if self.installed["kind"] == "rcd" or row.get("kind") == "rcd":
+            info = ("Jordfeilbryteren krever separat overstrømsvern." if row.get("kind", self.installed["kind"]) == "rcd"
+                    else "Etter bytte må vernsonen og behovet for jordfeilbeskyttelse kontrolleres på nytt.")
+            return (Result("Uavklart", info),) * 4
         data = self.candidate(row)
         system = self.context.get("system")
         candidate_system = str(data.get("operating_system") or "").upper()
@@ -404,8 +427,7 @@ class Screening:
             )
             return (entry, entry, entry, entry)
         if conflict := self._voltage_conflict(data):
-            entry = Result("For høy spenning", conflict)
-            return (entry, entry, entry, entry)
+            return (conflict,) * 4
         application = ("Bekreft hvilke ledere som skal brytes og apparatets polkobling ved bytte mellom 1P og 2P."
                        if self._confirm_pair(data) else "")
         if not row.get("installed") and former.get("poles") and not data.get("poles"):
@@ -427,7 +449,7 @@ class Screening:
             time = overload = Result("Ingen kabel", "Ingen aktiv utgående kabel før neste vern eller spenningsomforming.")
         elif full or row.get("installed"):
             # Evaluate voltage, phase allocation and upstream device against the same candidate.
-            rows = self.rows if row.get("installed") else self._replacement_rows(data)
+            rows = self.rows if row.get("installed") else self._replacement_rows(data, row["kind"])
             time = self._endpoint_summary(self._endpoint_rows(rows))
             overload = self._overload_summary(rows)
         else:
@@ -455,6 +477,8 @@ class Screening:
 
     def suitability(self, row, checks, breaking):
         """Screen the displayed circuit criteria without making a blanket approval."""
+        if self.installed["kind"] == "rcd" or row.get("kind") == "rcd":
+            return checks[0]
         timing, motor, load = checks[:3]
         overload = checks[3] if len(checks) > 3 else self.assess_with_overload(row, full=False)[3]
         data = self.candidate(row)
@@ -624,11 +648,12 @@ class Screening:
             result = "Uavklart"
         return Result(result, "\n\n".join(text for _, text in sorted(sections)))
 
-    def _replacement_rows(self, data):
+    def _replacement_rows(self, data, kind):
         draft = deepcopy(self.project)
         obj = next(n for n in draft["nodes"] if n["id"] == self.installed["id"])
         values = deepcopy(data)
         invalidate_replaced_time_bindings(draft, obj, values)
+        obj["kind"] = kind
         obj["data"] = values
         return evaluate(draft)
 

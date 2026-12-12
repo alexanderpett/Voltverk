@@ -67,8 +67,9 @@ def _settings(data):
 
 def _one(row, installed, context, required_duty, points):
     profile = row["data"]
-    mounted = (installed.get("manufacturer"), installed.get("order_code")) == (
-        profile["manufacturer"], profile["order_code"])
+    mounted = all(installed.get(field) == profile.get(field) for field in
+                  ("manufacturer", "order_code", "model", "rating", "poles", "operating_system",
+                   "characteristic", "protection_model"))
     data = installed if mounted else profile
     duty = documented_ac_breaking_capacity(data, context, "3P")
     times = {}
@@ -135,7 +136,8 @@ def audit_site(project, node_id, *, rows=None):
         points.extend(((bound + " normal", bolted, full), (bound + " redusert", bolted, reduced)))
     context = _device_context(site)
     rows = [_one(p, device["data"], context, duty, points) for p in supplied_profiles()
-            if p["kind"] in ("breaker", "motor_protection")]
+            if p["kind"] in ("breaker", "motor_protection") and not p["data"].get("reference_family")
+            and not p["data"].get("dc_trip_points")]
     rows.sort(key=lambda r: (r["manufacturer"], r["article"]))
     return Audit(site["name"], _label(project), site["voltage_v"], site["frequency_hz"],
                  device["id"], duty, context["board_temperature_c"], points, rows)

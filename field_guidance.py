@@ -52,7 +52,7 @@ for rows in (
     _group("network_vector_group", "Fra transformatorens merkeskilt", "Velg eller skriv dokumentert koblingsgruppe og klokketall.", ("Dyn11","Dyn5","Yyn0","Dd0")),
     _group("system output_system bound_system", "Velg strømsystem", "Velg vekselstrøm med angitt faseantall eller likestrøm for dette tilkoblingspunktet."),
     _group("earthing output_earthing", "Velg fordelingssystem", "Velg eller skriv fordelingssystemet som er dokumentert for installasjonen.",
-           ("IT", "TN-S", "TN-C", "TN-C-S", "TT", "DC isolert", "DC poljordet")),
+           ("IT", "TN-S", "TN-C", "TN-C-S", "TT")),
     _group("standard", "Velg eller skriv standard", "Oppgi aktuelle standarder, deler og utgaver fra prosjektets normgrunnlag. Et valg i listen kan utvides med delnummer og utgave.", STANDARD_SUGGESTIONS),
     _group("voltage output_voltage ups_bypass_voltage", "Velg eller skriv volt", "Bruk nominell spenning ved det aktuelle tilkoblingspunktet. For trefase oppgis spenningen mellom to faseledere.", VOLTAGES),
     _group("frequency output_frequency ups_bypass_frequency", "Velg eller skriv Hz", "Bruk nominell frekvens på den aktuelle siden av utstyret. Frekvens gjelder vekselstrøm.", ("50", "60")),
@@ -82,13 +82,18 @@ for rows in (
     _group("i2_rule_ref", "Dokument, utgave og punkt", "Angi kravet til forholdet mellom vernets konvensjonelle utløsestrøm og kabelens strømføringsevne i denne kursen."),
     _group("i2_setting_a", "Fra utløserens datablad", "Angi Ir som den dokumenterte I₂-verdien gjelder ved. Kontrollen bruker den aktuelle innstillingen."),
     _group("i2_time_s", "Fra produsentens prøvedata", "Konvensjonell prøvetid for oppgitt I₂ i sekunder. Se prøvetiden i verndokumentasjonen."),
-    _group("rating ir_a i2_a", "Fra verndata", "Bruk vernets merkedata eller faktiske utløserinnstilling. «Velg vern…» henter apparatdata fra produktbiblioteket."),
+    _group("rating ir_a magnetic_setting_a i2_a", "Fra verndata", "Bruk vernets merkedata eller faktiske utløserinnstilling. «Velg vern…» henter apparatdata fra produktbiblioteket."),
     _group("iz neutral_iz", "Fra korrigert kabelgrunnlag", "Bruk strømføringsevnen etter korreksjon for den aktuelle lederens forlegning, omgivelsestemperatur og gruppering."),
     _group("rho neutral_rho ext_rho dc_rho_max", "Fra kabelens lederdata", "Oppgi resistivitet for angitt materiale og temperatur i Ω·mm²/m. Kabelvelgeren kan hente dokumenterte lederdata."),
     _group("x_ohm_km neutral_x_ohm_km ext_x_ohm_km ac_r_hot ac_r_cold mesh_op_r_km", "Fra kabelens impedansdata", "Hent lederens impedanskomponent fra kabeldata ved angitt temperatur og frekvens. Skriv i Ω/km."),
     _group("loop_r_cold loop_r_hot loop_x ext_fault_r_km ext_fault_x_km", "Impedans for hel feilsløyfe", "Bruk resistans eller reaktans for hele feilsløyfen, inkludert returleder, ved oppgitt temperatur i Ω/km."),
     _group("ac_r_min ac_r_max ac_x_min ac_x_max", "Fra kortslutningsrapport", "Bruk kildeimpedans per fase i ohm for angitt feiltilfelle. På fanen «Kortslutningsdata» kan også feilstrøm og cos φ registreres."),
     _group("ac_cmin ac_cmax", "c fra feilberegningen", "Bruk spenningsfaktoren som hører til dette tilfellet i kortslutningsberegningen."),
+    _group("dc_set_voltage", "Følger Un", "Oppgi innstilt spenning mellom L+ og L−. Tomt felt følger Un. Laststrøm og prosentvis spenningsfall beregnes ved Un."),
+    _group("dc_psu_count", "Én PSU", "Antall strømforsyninger koblet til samme DC-skinne. Registrer samlet kapasitet og kortslutningsdata.", ("1", "2", "3", "4")),
+    _group("dc_bank_current_a", "Fra strømforsyningens data", "Dokumentert tilgjengelig kontinuerlig strøm etter reduksjon for temperatur, lastdeling og eventuell reserve."),
+    _group("dc_bank_ref", "Datablad eller beregning", "Oppgi dokument og side for tilgjengelig strøm ved innstilt spenning. Dokumenter lastdelingen ved parallellkobling."),
+    _group("dc_mid_conductor", "Velg midtleder", "M er en separat midtleder. PEM kombinerer beskyttelsesleder (PE) og midtleder (M). Registrer om lederen er fremført."),
     _group("dc_umin dc_rmax", "Fra DC-kildens data", "Bruk dokumentert minimumsspenning eller maksimal indre resistans fra DC-kildens modell for feiltilfellet."),
     _group("ac_breaking_ka", "Fra vernets datablad", "Bruk dokumentert bryteevne i kA for apparatets aktuelle spenning, strømtype og driftsbetingelser."),
     _group("dc_trip_max_a", "Øvre grense i DC-verndokumentet", "Bruk bare et sammenhengende område med samme dokumenterte maksimale brytetid. La feltet stå tomt når dokumentasjonen kun viser ett prøvepunkt."),
@@ -205,6 +210,10 @@ def advice_for(key, *, label="", choices=None, numeric=False, kind="", data=None
                       ("5", "10", "15", "20", "25", "30", "40", "50", "63", "80", "100", "125", "160", "250", "400", "630", "1000"))
     elif key == "ambient_temp":
         item = Advice(item.prompt, item.help, ("-20", "0", "20", "25", "30", "35", "40", "45", "50", "55", "60", "70", "80", "90"))
+    elif key == "rating" and data.get("device_class") == "Elektronisk vern DC":
+        item = Advice("Fra valgt utgangskanal", "Bruk «Velg vern…» for å hente dokumenterte kanalinnstillinger. "
+                      "Ved manuell registrering oppgir du strømmen for én kanal.")
+        suggestions = ("0,5", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "12")
     elif key == "rating" and kind == "socket":
         item = Advice("Merkestrøm fra stikkontakten",
                       "Velg eller skriv stikkontaktens merkestrøm fra merkingen. "
@@ -230,6 +239,14 @@ def advice_for(key, *, label="", choices=None, numeric=False, kind="", data=None
         short = f"Fra primærsiden · {value} Hz"
         detail = f"En transformator endrer ikke frekvensen. Beregningen bruker {value} Hz fra primærsiden."
         options = (value, *options)
+    elif key == "dc_set_voltage" and (nominal := number_from_data(data, eff, "voltage")):
+        value = format_value(nominal)
+        short = f"Følger Un · {value} V"
+        options = (value,)
+    elif key in ("earthing", "output_earthing") and not choices and (
+            data.get("output_system") if key == "output_earthing" else data.get("system") or eff.get("system")) == "DC":
+        from dc_supply import DC_SCHEMES
+        options = DC_SCHEMES
     elif key == "dc_rho_max" and eff.get("system") == "DC":
         product = data.get("cable_product") or data.get("cable_basis") or {}
         area = number_from_data(product, {}, "area")
@@ -314,7 +331,7 @@ def guided_input(parent, variable, key, *, label="", choices=None, suggestions=(
                           effective=effective, project=project, kind=kind)
 
     initial = advice()
-    dynamic = key in ("rated_kva", "generator_pf", "generator_kw", "transformer_uk_pct",
+    dynamic = key in ("dc_set_voltage", "rated_kva", "generator_pf", "generator_kw", "transformer_uk_pct",
                       "transformer_ur_pct", "transformer_ux_pct")
     args = dict(textvariable=variable, width=width)
     if name:

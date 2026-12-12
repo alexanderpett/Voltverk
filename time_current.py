@@ -28,6 +28,15 @@ def thermal_points(rows):
 
 def fields_for_curve(data):
     keys = (
+        "reference_family",
+        "dc_trip_points",
+        "dc_limit_factor",
+        "dc_channels",
+        "residual_tests",
+        "residual_ref",
+        "residual_conditions",
+        "dc_settings_a",
+        "dc_voltage_range_v",
         "curve_ref",
         "curve_conditions",
         "curve_time_kind",
@@ -105,7 +114,7 @@ def resolve_device(node, profiles):
     data = fields_for_curve(node.get("data", {}))
     archived = bool(
         data.get("curve_ref")
-        and (data.get("curve_points") or data.get("instantaneous_a"))
+        and (data.get("curve_points") or data.get("instantaneous_a") or data.get("dc_trip_points"))
     )
     source = node.get("data", {})
 
@@ -492,6 +501,13 @@ def tick_label(value):
     return f"{value:g}".replace(".", ",")
 
 
+def is_dc_profile(data):
+    """Identify a DC device also when a local or older record lacks a system code."""
+    return (str(data.get("operating_system") or "").strip().upper() == "DC"
+            or bool(data.get("dc_trip_points"))
+            or str(data.get("device_class") or "").strip().upper().endswith(" DC"))
+
+
 def draw_chart(canvas, data, context=None, compare=None, motor=None, readout=None):
     """Use the same plotted evidence in both the detached catalogue and project studies."""
     from coordination_plot import device_letter, plot
@@ -501,12 +517,15 @@ def draw_chart(canvas, data, context=None, compare=None, motor=None, readout=Non
     context = context or {}
     bus = context.get("system")
     series = []
-    for idx, profile in enumerate([data] + ([compare] if compare else [])):
+    profiles = [data]
+    if compare and bus != "DC" and not is_dc_profile(data) and not is_dc_profile(compare):
+        profiles.append(compare)
+    for idx, profile in enumerate(profiles):
         # A catalogue sheet has no site voltage or frequency; show the product's
         # characteristic under its own published conditions. A site view must match.
         local = characteristic_data(profile, context) if bus else profile
         curve = curve_evidence(local, bus or profile.get("operating_system"))
-        series.append((device_letter(idx), curve, profile))
+        series.append((device_letter(idx), curve, local))
     plot(canvas, series, context, motor=motor, readout=readout)
 
 

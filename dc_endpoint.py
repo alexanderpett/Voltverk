@@ -3,20 +3,8 @@ from math import isclose
 import re
 
 from endpoint_protection import endpoint_paths, endpoint_requirement
+from dc_supply import cumulative_return, source_voltage
 from engine import fmt, number, ref
-
-
-def _return_path(data):
-    """Two available equal cores alone do not identify the installed return path."""
-    if data.get("dc_return_path") == "other":
-        return False
-    section = number(data, "area")
-    if not section:
-        return None
-    product = data.get("cable_product") or data.get("cable_basis")
-    if isinstance(product, dict) and product.get("usage") in ("data", "signal", "instrument"):
-        return False
-    return True if data.get("dc_return_path") == "equal" else None
 
 
 def _breaking_voltage(data):
@@ -36,7 +24,7 @@ def _trip_basis(device, voltage):
         return "Dokumenter DC-polkopling, polaritet og aktuell tidskonstant for det installerte vernet."
     study_v = number(d, "dc_trip_voltage")
     if not voltage or not study_v or not isclose(study_v, voltage):
-        return "DC-kurvens dokumenterte kretsspenning må samsvare med kursens nominelle spenning."
+        return "DC-kurvens dokumenterte kretsspenning må samsvare med kildens innstilte spenning (Uinn)."
     if d.get("curve_invalidated_by") or d.get("bound_invalidated_by"):
         return "Bekreft DC-vernets innstillinger etter endringen."
     return ""
@@ -70,13 +58,10 @@ def dc_endpoint_rows(project, model, rows, basis):
         uid = edge["id"]
         if d.get("system") != "DC":
             continue
-        known = returns.get(edge["source"], True)
-        if d.get("kind") == "wire":
-            returns[edge["target"]] = known
-            continue
-        local = _return_path(d)
-        known = False if False in (known, local) else (True if known and local else None)
+        known = cumulative_return(d, returns.get(edge["source"], True))
         returns[edge["target"]] = known
+        if d.get("kind") == "wire":
+            continue
         raw = fault_rows.get(uid, {})
         src = ref(raw, "source_reference") or ref(root["data"], "dc_ref")
         modeled = number(raw, "actual") if raw.get("status") in ("calculated", "pass") else None
@@ -91,9 +76,10 @@ def dc_endpoint_rows(project, model, rows, basis):
                      and not device_data.get("curve_invalidated_by") and not device_data.get("bound_invalidated_by"))
         trip = assumed_point if has_point else _magnetic_threshold(device_data)
         reference = trip_ref if has_point else ref(device_data, "curve_ref") if trip else ""
-        voltage = number(basis["edge", uid], "voltage")
+        nominal = number(basis["edge", uid], "voltage")
+        voltage = source_voltage(root["data"], nominal)
         voltage_limit = _breaking_voltage(device_data)
-        voltage_conflict = bool(voltage and voltage_limit and voltage > voltage_limit)
+        voltage_conflict = bool(voltage_limit and max(voltage or 0, nominal or 0) > voltage_limit)
         issue = _trip_basis(device, voltage)
         if voltage_conflict:
             issue = "Kretsspenningen overskrider DC-spenningen dokumentert for denne vernkoplingen."
@@ -193,7 +179,7 @@ def dc_endpoint_rows(project, model, rows, basis):
                               status=time_status, device_id=device["id"] if device else None,
                               device_name=device_data.get("tag") or (device.get("name") if device else None),
                               source_node_id=root["id"], end_node_id=edge["target"], connection_confirmed=known is True,
-                              ik_min_a=current, pickup_a=trip,
+                              ik_min_a=current, pickup_a=trip, source_voltage_v=voltage,
                               pickup_status=pickup_status, time_status=time_status,
                               upper_s=upper, lower_s=None, time_kind="total_clearing" if upper else None,
                               required_s=need, unit="A", actual=current, limit=trip,

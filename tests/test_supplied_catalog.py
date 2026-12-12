@@ -3,7 +3,7 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 
-from equipment_library import Library, curve_bases, supplied_profiles
+from equipment_library import PROTECTIVE_KINDS, Library, curve_bases, supplied_profiles
 from fault_trip_evidence import assess_fault, documented_ac_breaking_capacity
 from protection_picker import Screening, characteristic_data
 from test_protection_picker import fixture
@@ -49,14 +49,35 @@ class SuppliedCatalogTests(unittest.TestCase):
         self.assertEqual(screen.breaking(installed).label, "3 kA · OK")
 
     def test_every_supplied_protection_device_has_timing_evidence(self):
-        valid = {"Produktkurve", "Innstillingsmodell", "Prøvepunkter I1–I5", "Dokumentert tidsgrense"}
-        rows = [r for r in supplied_profiles() if r["kind"] in ("breaker", "motor_protection")]
-        self.assertTrue(rows)
+        from vern_reference import display_points
+
+        valid = {"Produktkurve", "Innstillingsmodell", "Prøvepunkter I1–I5", "Dokumentert tidsgrense",
+                 "Jordfeilprøver", "Elektronisk utkobling"}
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = [r for r in supplied_profiles(Path(tmp) / "fresh.sqlite") if r["kind"] in PROTECTIVE_KINDS]
+        self.assertEqual(len(rows), 1420)
+        self.assertEqual(len({(r["data"]["manufacturer"], r["data"]["order_code"])
+                              for r in rows if not r["data"].get("reference_family")}), 1297)
         self.assertEqual(len({r["id"] for r in rows}), len(rows))
         for row in rows:
             with self.subTest(profile=row["id"]):
-                self.assertTrue(valid.intersection(curve_bases(row["data"])))
-                self.assertTrue(row["data"]["equipment_ref"])
+                data = row["data"]
+                self.assertTrue(data["equipment_ref"].strip())
+                bases = curve_bases(data)
+                if data.get("reference_family"):
+                    self.assertEqual(bases, ("IEC-referanse",))
+                    self.assertNotIn("order_code", data)
+                    self.assertTrue(display_points(data, "AC"))
+                    continue
+                self.assertTrue(valid.intersection(bases))
+                if "Jordfeilprøver" in bases:
+                    self.assertIn(data["device_class"], ("Jordfeilautomat", "Jordfeilbryter"))
+                    self.assertTrue(data["residual_ref"].strip())
+                    self.assertTrue(any(t.get("upper_s", 0) > 0 for t in data["residual_tests"]))
+                if "Elektronisk utkobling" in bases:
+                    self.assertEqual(data["operating_system"], "DC")
+                    self.assertTrue(data["curve_ref"].strip())
+                    self.assertTrue(display_points(data, "DC"))
 
     def test_european_faz_c_three_pole_trip_band_and_limits(self):
         rows = {p["id"]: p["data"] for p in supplied_profiles()}

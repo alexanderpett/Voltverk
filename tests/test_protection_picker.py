@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from equipment_library import (
     EquipmentDialog,
+    PROTECTIVE_KINDS,
     curve_bases,
     curve_basis_text,
     Library,
@@ -143,19 +144,45 @@ class CandidateTests(unittest.TestCase):
         self.assertNotIn("dc_trip_max_a", result)
         self.assertNotIn("dc_trip_voltage", result)
 
+    def test_distinct_sources_for_rcbo_residual_dc_and_standard_references(self):
+        _, _, _, _, profiles = fixture()
+        rcbo = profiles["Schneider Electric-A9D32616"]
+        rcd = profiles["Schneider Electric-A9R51240"]
+        abb = profiles["ABB-2CSR256140R1164"]
+        self.assertEqual(curve_bases(rcbo["data"]), ("Jordfeilprøver", "Utløseterskler"))
+        self.assertEqual(curve_bases(rcd["data"]), ("Jordfeilprøver",))
+        self.assertEqual(curve_bases(abb["data"]), ("Produktkurve", "Utløseterskler"))
+        self.assertEqual([rcbo, rcd], filter_profiles([rcbo, rcd, abb], basis="Jordfeilprøver"))
+        self.assertEqual([rcbo, abb], filter_profiles([rcbo, rcd, abb], basis="Utløseterskler"))
+        text = curve_basis_text(rcbo["data"])
+        self.assertIn("30 mA", text)
+        self.assertIn("0,3 s", text)
+        self.assertIn(rcbo["data"]["residual_ref"], text)
+        dc = filter_profiles(profiles.values(), basis="Elektronisk utkobling")
+        self.assertEqual(len(dc), 75)
+        self.assertTrue(all(p["data"]["operating_system"] == "DC" for p in dc))
+        refs = filter_profiles(profiles.values(), basis="IEC-referanse")
+        self.assertEqual(len(refs), 65)
+        self.assertEqual({p["data"]["characteristic"] for p in refs}, {"B", "C", "D", "gG"})
+
     def test_published_coverage_matches_supplied_profiles(self):
         from collections import Counter, defaultdict
         from equipment_library import device_class
         counts = defaultdict(Counter)
-        for row in supplied_profiles():
-            if row["kind"] not in ("breaker", "motor_protection"):
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = supplied_profiles(Path(tmp) / "fresh.sqlite")
+        for row in rows:
+            if row["kind"] not in PROTECTIVE_KINDS:
                 continue
             bases = curve_bases(row["data"])
             total = counts[row["data"]["manufacturer"], device_class(row)]
             total["profiles"] += 1
             total[bases[0]] += 1
             total["tests"] += int("Prøvepunkter I1–I5" in bases)
-        fields = ("profiles", "Produktkurve", "Innstillingsmodell", "Prøvepunkter I1–I5", "tests")
+        fields = ("profiles", "Produktkurve", "Innstillingsmodell", "Prøvepunkter I1–I5",
+                  "Jordfeilprøver", "Elektronisk utkobling", "IEC-referanse", "tests")
+        for count in counts.values():
+            self.assertEqual(count["profiles"], sum(count[key] for key in fields[1:-1]))
         counts["Sum", ""] = sum(counts.values(), Counter())
         expected = {family: tuple(count[k] for k in fields) for family, count in counts.items()}
         guide = (Path(__file__).resolve().parents[1] / "docs" / "verndekning.md").read_text(encoding="utf-8")

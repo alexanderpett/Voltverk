@@ -28,9 +28,9 @@ def _identity(data):
 @lru_cache(maxsize=1)
 def _catalogue_identities():
     """Fixed nominal data stay associated with their published article or profile ID."""
-    from equipment_library import supplied_profiles
+    from equipment_library import bundled_devices
     by_id, by_article = {}, {}
-    for profile in supplied_profiles():
+    for profile in bundled_devices():
         data = profile["data"]
         ident = _identity(data)
         if not all(ident) or data.get("adjustable_ir") or data.get("protection_model"):

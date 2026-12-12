@@ -199,7 +199,21 @@ def contract():
     )
 
 
-def handle(msg, model, out, history=None):
+def _write_proposal(out, payload, numbered):
+    """Only generate siblings of the launch-time path. Never clobber an older suggestion."""
+    for n in range(1, 1001 if numbered else 2):
+        path = out if n == 1 else out.with_name(f"{out.stem}.{n}{out.suffix}")
+        try:
+            with path.open("xb") as f:
+                f.write(payload)
+            return path.name
+        except FileExistsError:
+            if not numbered:
+                raise
+    raise ValueError("Forslagsmappen er full. Arkiver eldre forslag og prøv igjen.")
+
+
+def handle(msg, model, out, history=None, *, numbered=False):
     method = msg.get("method")
     if "id" not in msg:
         return None
@@ -213,7 +227,7 @@ def handle(msg, model, out, history=None):
             {
                 "protocolVersion": requested if requested in PROTOCOLS else PROTOCOLS[0],
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "voltverk-local", "version": "2.6.0-rc.14"},
+                "serverInfo": {"name": "voltverk-local", "version": "2026.12.4"},
             }
         )
     if method == "ping":
@@ -280,9 +294,8 @@ def handle(msg, model, out, history=None):
             payload = json.dumps(obj, ensure_ascii=False, indent=2, allow_nan=False).encode()
             if len(payload) > MAX_BYTES:
                 raise ValueError("Forslaget er for stort.")
-            with out.open("xb") as f:
-                f.write(payload)
-            value = {"status": "awaiting_user_review", "file": out.name}
+            name = _write_proposal(out, payload, numbered)
+            value = {"status": "awaiting_user_review", "file": name}
         else:
             raise ValueError("Ukjent eller deaktivert verktøy.")
         return response(
@@ -300,6 +313,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--proposal", type=Path)
+    parser.add_argument("--number-proposals", action="store_true",
+                        help="Create numbered siblings when the specified proposal file already exists.")
     opts = parser.parse_args()
     if opts.proposal and opts.proposal.suffix != ".voltforslag":
         parser.error("Use .voltforslag as proposal extension.")
@@ -311,7 +326,7 @@ def main():
             msg = json.loads(line)
             if not isinstance(msg, dict):
                 raise ValueError("Invalid JSON-RPC request")
-            result = handle(msg, model, opts.proposal, history)
+            result = handle(msg, model, opts.proposal, history, numbered=opts.number_proposals)
         except (ValueError, TypeError, RecursionError):
             result = {
                 "jsonrpc": "2.0",

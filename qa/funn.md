@@ -27,7 +27,7 @@ I utgangspunktet for denne gjennomgangen, `21628de`, ga metode E uavklart Iz i 2
 
 Lastbryterens kontaktblad hadde forskjellig retning i biblioteket og i tegningen. Regresjonen kontrollerer hengsel, kontaktende og bryterstilling i paletten, i skjemaet og etter rotasjon til kursstripen. GUI-testene plasserer nå vern og last fra sine respektive grupper. [Symboltester](../tests/test_diagram_symbols.py)
 
-Artikkelkontrollen skiller mellom bryteevne, utløsetid og øvre total brytetid. De 514 radene er undersøkt både i et 400 V-eksempel med dokumentert tidsgrunnlag og i et 690 V-eksempel der vernet oppfyller kravet til bryteevne og total brytetid står åpen. [Rapport med artikkelvise resultater](../docs/lysbue-verndekning.md)
+Artikkelkontrollen skiller mellom bryteevne, utløsetid og øvre total brytetid. De 1 185 radene er undersøkt både i et 400 V-eksempel med dokumentert tidsgrunnlag og i et 690 V-eksempel der vernet oppfyller kravet til bryteevne og total brytetid står åpen. [Rapport med artikkelvise resultater](../docs/lysbue-verndekning.md)
 
 En ekstra kontroll av Windows-pakken under Wine ga én feil ved endring av UPS-vinduets bredde. Sporing av fem feltgrupper viste én samlet overgang til endelig størrelse, tett på testens faste grense på 350 ms. Ved 1 180 piksler beholdt gruppene sine endelige bredder på 566 og 567 piksler resten av målingen på 2,3 sekunder. Testen kontrollerer nå at vinduet når ønsket bredde og at gruppene stabiliserer seg innen en frist. [Regresjon for størrelsesendring](../tests/test_circuit_fields.py)
 
@@ -40,6 +40,30 @@ En separat prøve av 387 nett-, kurs- og vernvarianter omfatter forgreninger på
 Likestrømsprøven omfatter 330 syntetiske tilfeller og 2 586 sammenligninger. 54 tilfeller bruker radielle kurser, 180 endrer blant annet returvei, vern og aktiv forsyning, og 96 prøver dokumentert bryteevne og polspenning. IT-serien omfatter 4 800 sammenligninger. De tre seriene dekker samlet 1 317 tilfeller og 16 368 sammenligninger.
 
 I en separat gjennomgang i PC-programmet fulgte en agent en 230 V IT-kurs gjennom kabelvalg, mating A og B, frakobling, angre, gjør om, lagring og gjenåpning. Alle 130 delkontrollene besto. På 100 m kabel med 3 kW last sank spenningsfallet fra 25,15 til 6,13 V da tverrsnittet økte fra 2,5 til 10 mm². Etter dokumentasjon av den nye sløyfen ble minste L–L-feilstrøm 368,43 A på mating A og 200,72 A på mating B. Med begge inntak åpne viste kurset «Frakoblet» og holdt tilbake tallverdiene.
+
+## Verndata og produsentkatalog 2026.12.1
+
+Etter endring av en Acti9-kurve kunne den tidligere øvre brytetiden følge med. Et endret spenningsområde kunne også utvide bruken av en innebygd utløsermodell, og to profiler med samme artikkelnummer kunne bli forvekslet i lysbueeksporten. [Regresjonene](../tests/test_vern_updates.py) sammenligner kurve og modell med medfølgende data, avviser duplikater og kontrollerer installert variant. Egne DC-kanalinnstillinger for samme artikkel har separate profil-ID-er.
+
+For elektroniske vern på 24 V tester vi også overgang til feil spenningsområde eller AC etter valg. Kontrollen følger vernet gjennom [lagring, gjenåpning og typebytte](../tests/test_electronic_devices.py). Samlet belastning på en flerkanalsmodul må fremdeles vurderes separat.
+
+## Sammenhengende kurver og utstyrsspesifikke innstillinger
+
+Punktvisningen gjorde de tidsstyrte trinnene vanskelige å lese. [Terskelprøvene](../tests/test_curve_steps.py) kontrollerer nå åpne grenser og oppgitte tidsområder. På CBM begrenses det fargede tidsområdet til det typiske strømbegrensningsnivået. Den stiplede fortsettelsen gir ingen avlesbar tid. Grensene for elektronisk utkobling brukes ikke som dokumentert total brytetid.
+
+[Prøver i vinduet](../tests/test_channel_plot.py) kontrollerer at en ekstra DC-kurve ikke kan legges til og at markørene forblir lokale, og at skifte av kanalstrøm bytter hele profilen. [Innstillingstestene](../tests/test_vern_settings_ui.py) følger valg gjennom redigering, lagring, gjenåpning og angre.
+
+Vernvelgeren viste opprinnelig 4 A etter at brukeren hadde justert CBM E8 til 0,5 A i diagrammet. Regresjonstesten kontrollerer at rad, aktivt strømfilter og valgt profil følger den nye innstillingen helt frem til «Bruk justeringer».
+
+## Arbeidsflate, DC og rapporter i 2026.12.4
+
+- GitHub-testene i Windows avdekket stiforskjeller fra korte mappenavn, en klikkfeil etter bytte av dokumentlenke og manglende tegneplass ved stor tekst. Testene kontrollerer samme fil med full sti, direkte lenkeklikk og kompakt valg av arbeidssted.
+
+- Når et kabelskjema ble utvidet, fulgte ikke rulleområdet alltid med. [Veksling mellom korte og lange skjemaer](../tests/test_cable_editor_ui.py) kontrollerer at de nederste valgene kan nås.
+- [Hendelsesenergi i hovedvinduet](../tests/test_arc_workspace.py) beholder utvalg og zoom i tegningen ved retur. Utklipp og sletting er sperret for den skjulte tegningen mens studien har fokus.
+- Ved bytte av DC-profil kunne forrige Uinn følge med, og annen returvei kunne gi et tilsynelatende gyldig spenningsfall. [DC-prøvene](../tests/test_dc_network.py) skiller Un, Uinn og Umin og kontrollerer når beregning må avventes.
+- [Rapportprøvene](../tests/test_report_basis.py) sjekker blant annet at ugyldig DC-grunnlag gir utkast også ved avgrenset nettutskrift, og at utelatte kontroller og ufullstendig grunnlag er synlige ved eksport.
+- [AI-dialogene](../tests/test_copilot_setup.py) tester den lokale MCP-prosessen og gjennomgang av forslag. Copilot-konto, organisasjonstilgang og ekstern chat inngår ikke i testen.
 
 ## Forhold som fortsatt trenger underlag
 

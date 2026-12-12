@@ -34,6 +34,8 @@ class MCBTest:
     # Bounds refer to the trip time t. A no-trip test through T means t > T.
     lower_inclusive: bool = False
     upper_inclusive: bool = False
+    # Electronic device time steps may be defined strictly above a threshold.
+    above_threshold: bool = False
 
 
 def _number(value):

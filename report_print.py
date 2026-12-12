@@ -11,9 +11,10 @@ from pathlib import Path
 from html import escape
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
-from report import COVERAGE_NOTE, STATUS, drawing_routes, rule_lines, standard_name, symbol_leads
+from report import COVERAGE_NOTE, STATUS, drawing_routes, export_symbol, implicit_joint, rule_lines, standard_name
+from report_basis import assess
 from equipment_types import component_caption, NAMES
-from diagram_symbols import SYMBOL_KINDS, draw_symbol_pdf, equipment_symbol
+from diagram_symbols import draw_symbol_pdf
 
 SECTIONS = {
     "drawing": "Enlinjeskjema",
@@ -107,6 +108,13 @@ RESULT_UNITS = {
     "conversion": "kW",
 }
 SOURCE_LABELS = {
+    "dc_set_voltage": "Innstilt spenning Uinn (V)",
+    "dc_psu_count": "Antall parallelle strømforsyninger",
+    "dc_bank_current_a": "Tilgjengelig strøm totalt (A)",
+    "dc_bank_ref": "Dokumentasjon av kapasitet",
+    "network_ground": "Systemjording ved kilden",
+    "dc_mid_conductor": "Midtleder",
+    "earthing": "Fordelingssystem",
     "loop_source_ref": "Feilsløyfens driftsbilde og referanse",
     "loop_u": "Spenning over feilsløyfe (V)",
     "loop_cmin": "Spenningsfaktor cmin",
@@ -170,6 +178,10 @@ def field_specs():
 
 
 def labelled(key, value):
+    if key in ("network_ground", "dc_mid_conductor") and isinstance(value, str):
+        from dc_supply import DC_GROUND, MID_CONDUCTOR
+        labels = DC_GROUND if key == "network_ground" else MID_CONDUCTOR
+        return SOURCE_LABELS[key], labels.get(value, "Direkte jordet nøytralpunkt" if value == "neutral" else value)
     field = field_specs().get(key)
     if field:
         value = dict(field.choices).get(value, value) if field.choices else value
@@ -254,6 +266,19 @@ def source_schedule(nodes):
     types = {"3P": "Trefase", "LL": "L–L", "LN": "L–N", "LPE": "L–PE"}
     for node in nodes:
         data = node["data"]
+        if data.get("system") == "DC" and (node.get("kind") == "source" or
+                any(k in data for k in ("dc_set_voltage", "dc_psu_count", "dc_bank_current_a", "dc_mid_conductor"))):
+            from dc_supply import source_voltage, psu_count
+            from engine import number
+            volts = number(data, "voltage")
+            setting = source_voltage(data, volts)
+            values = [f"Un {present(volts)} V", f"Uinn {present(setting)} V",
+                      f"Antall {present(psu_count(data))}"]
+            if data.get("dc_bank_current_a") is not None:
+                values.append(f"Totalt {present(data['dc_bank_current_a'])} A")
+            detail = [data.get("earthing"), *(labelled(k, data[k])[1] for k in ("network_ground", "dc_mid_conductor") if data.get(k)),
+                      data.get("dc_bank_ref") or "Kilde mangler"]
+            yield node["id"], "DC", "Drift", "\n".join(values), " · ".join(str(v) for v in detail if v)
         if data.get("system") == "DC" and any(data.get(k) is not None for k in ("dc_umin", "dc_rmax")):
             values = []
             for key, title, unit in (("dc_umin", "Umin", "V"), ("dc_rmax", "Rmax", "Ω")):
@@ -331,7 +356,7 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
     from reportlab.lib.pagesizes import A4
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.graphics.shapes import Drawing, PolyLine, String, Line, Rect, Circle
+    from reportlab.graphics.shapes import Drawing, PolyLine, String
     from engineering import _active, _basis, state_of, SWITCHES
 
     base = Path(__file__).parent
@@ -369,6 +394,8 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
     ns, es, ctx, checks = scope_snapshot(project, rows, items)
     active_nodes, active_links, _ = _active(project)
     resolved = _basis(project, active_nodes, active_links)
+    assessment = assess(project, rows, items, sections, resolved=resolved, probe_a=probe_a)
+    document_type = "Rapportutdrag" if assessment.extract else "Verifikasjonsrapport"
 
     def table(cells, widths):
         result = Table(
@@ -402,10 +429,10 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
         leftMargin=40,
         topMargin=48,
         bottomMargin=46,
-        title=project["name"] + " · Verifikasjonsrapport",
+        title=project["name"] + " · " + document_type + " · " + assessment.label,
     )
     story = [
-        p("VOLTVERK   /   VERIFIKASJONSRAPPORT", "label"),
+        p("VOLTVERK   /   " + document_type.upper(), "label"),
         p(project["name"], "title"),
         p(f"{scope_title}   ·   {len(ns)} {'komponent' if len(ns) == 1 else 'komponenter'}   ·   "
           f"{len(es)} {'forbindelse' if len(es) == 1 else 'forbindelser'}"),
@@ -416,6 +443,21 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
             + dt
         ),
     ]
+    status_style = ParagraphStyle("status", parent=styles["vsection"], textColor=colors.HexColor(assessment.color))
+    story.extend([Paragraph(escape(assessment.label), status_style), p(assessment.notice)])
+    if assessment.summary:
+        story.append(p(assessment.summary, "label"))
+    # The body already lists the individual checks. Include every additional
+    # missing input here, even when the reader chose only a schedule.
+    issues = [r for r in assessment.findings if r["key"] == "report_basis" or "checks" not in sections]
+    if issues:
+        cells = [[p(v, "label") for v in ("Objekt", "Status / kontroll", "Grunnlag og vurdering")]]
+        for row in issues:
+            cells.append([p(assessment.location(row), "small"),
+                          p(STATUS[row["status"]] + "\n" + row["title"], "small"), p(row["detail"], "small")])
+        story.extend([table(cells, [104, 128, 269]), Spacer(1, 8)])
+    if len(assessment.findings) > len(issues):
+        story.append(p("Se vurderingene per objekt og eventuelle kursendekontroller nedenfor.", "small"))
     excluded = len(project["nodes"]) + len(project["edges"]) - len(ns) - len(es)
     if excluded:
         story.append(
@@ -445,22 +487,16 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
         "supplied"
         if r.get("basis") == "supplied" and r["status"] == "calculated"
         else r["status"]
-        for r in checks
+        for r in checks if "checks" in sections and r["status"] in ("pass", "calculated")
     )
-    story.append(
-        p(
-            "   ·   ".join(
-                f"{cnt[k]} {v.lower()}"
-                for k, v in {**STATUS, "supplied": "Oppgitt"}.items()
-                if cnt[k]
-            )
-            or "Ingen kontroller i utvalget."
-        )
-    )
+    if cnt:
+        story.append(p("   ·   ".join(
+            f"{cnt[k]} {v.lower()}" for k, v in {**STATUS, "supplied": "Oppgitt"}.items() if cnt[k]
+        )))
     from standard_basis import project_basis
     project_standard = standard_name(project_basis(project))
     story.append(p("Prosjektets standardgrunnlag · " + project_standard, "heading"))
-    story.append(p(COVERAGE_NOTE + " Beregningen omfatter hele det aktive nettet.", "small"))
+    story.append(p(COVERAGE_NOTE, "small"))
     groups = standard_groups(ns, es, resolved)
     if groups:
         cells = [[p(h, "label") for h in ("Standardgrunnlag i rapportutvalget", "Valgt på", "Omfatter")]]
@@ -498,58 +534,15 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
         for n in ns + ctx:
             x, y = xy(n["x"], n["y"])
             k = n["kind"]
-            size = (13 if k == "source" else 12) * scale
-            for x1, y1, x2, y2 in symbol_leads(n, inputs):
-                d.add(Line(x + x1 * scale, y - y1 * scale, x + x2 * scale, y - y2 * scale,
-                           strokeColor=ink, strokeWidth=max(.3, scale)))
-            if k == "board":
-                d.add(
-                    Line(
-                        x - 21 * scale,
-                        y,
-                        x + 21 * scale,
-                        y,
-                        strokeWidth=3,
-                        strokeColor=ink,
-                    )
-                )
-            elif k in SYMBOL_KINDS:
-                state = None if n["id"] in context_ids else state_of(project, n)
-                symbol_data = all_nodes[n["id"]]["data"] if k == "source" else n["data"]
-                symbol = equipment_symbol(k, symbol_data, state=state, onward=n["id"] in outgoing,
-                                          horizontal=k == "bus_tie")
-                draw_symbol_pdf(d, symbol, x, y, scale, ink, colors.white)
-            elif k == "junction":
-                d.add(Circle(x, y, size, fillColor=colors.white, strokeColor=ink))
-                d.add(
-                    String(
-                        x,
-                        y - 3 * scale,
-                        "·",
-                        fontName="VoltSans",
-                        fontSize=8 * scale,
-                        textAnchor="middle",
-                    )
-                )
-            else:
-                d.add(
-                    Rect(
-                        x - size,
-                        y - size,
-                        2 * size,
-                        2 * size,
-                        fillColor=colors.white,
-                        strokeColor=ink,
-                    )
-                )
-                if k == "ups":
-                    d.add(String(x, y - 3 * scale, "UPS", fontName="VoltBold",
-                                 fontSize=8 * scale, fillColor=ink, textAnchor="middle"))
-                else:
-                    d.add(Line(x - size, y - size, x + size, y + size, strokeColor=ink))
+            state = None if n["id"] in context_ids else state_of(project, n)
+            symbol = export_symbol(all_nodes[n["id"]], inputs, state=state, onward=n["id"] in outgoing)
+            draw_symbol_pdf(d, symbol, x, y, scale, ink, colors.white)
+            if implicit_joint(all_nodes[n["id"]]):
+                continue
+            label_x = x + (47 if k == "board" else 30) * scale
             d.add(
                 String(
-                    x + 25 * scale,
+                    label_x,
                     y + 1,
                     labels[n["id"]],
                     fontName="VoltBold",
@@ -575,7 +568,7 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
                     )
             d.add(
                 String(
-                    x + 25 * scale,
+                    label_x,
                     y - 9 * scale,
                     " · ".join(caption),
                     fontName="VoltSans",
@@ -651,26 +644,16 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
         else:
             story.append(p("Ingen kraftkabler i rapportutvalget.", "small"))
     if "coordination" in sections:
-        from coordination_export import pair_readout, setting_text
-        from equipment_library import supplied_profiles
-        from protection_study import PROTECTION
+        from coordination_export import setting_text
 
         story.extend([CondPageBreak(100), p("Vernkoordinering", "section"),
                       p("Avlesning ved valgt strøm" if probe_a is not None else
                         "Avlesning ved Ik maks på nedstrømsvernets tilkoblingspunkt", "heading")])
         story.append(p("Tidsmarginen er tidligste oppstrøms tid minus seneste nedstrøms tid. "
                        "En produsentgrense gjelder det oppgitte vernparet, innstillingene og driftsforholdene.", "small"))
-        in_scope = {n["id"] for n in ns}
-        profiles, count = supplied_profiles(), 0
         def shown(value, unit):
             return "—" if value is None else f"{value:.5g} {unit}".replace(".", ",")
-        for node in ns:
-            if node["kind"] not in PROTECTION:
-                continue
-            pair = pair_readout(project, node["id"], probe_a, rows=rows, profiles=profiles)
-            if "margin" not in pair or pair["chain_ids"][1] not in in_scope:
-                continue
-            count += 1
+        for pair in assessment.pairs:
             down, up = pair["devices"]
             story.extend([CondPageBreak(100), p(f"{up['name']} → {down['name']}", "heading")])
             margin, criterion = pair["margin"], pair["table"]
@@ -689,7 +672,7 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
             for ref in dict.fromkeys(references + [criterion["reference"]]):
                 if ref:
                     story.append(p(ref, "small"))
-        if not count:
+        if not assessment.pairs:
             story.append(p("Ingen sammenhengende vernpar i rapportutvalget for dette driftsscenarioet.", "small"))
     if "checks" in sections:
         story.append(p("Verifikasjon per objekt", "section"))
@@ -727,8 +710,8 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
                     if r.get("basis") == "supplied" and r["status"] == "calculated"
                     else STATUS.get(r["status"], r["status"])
                 )
-                value = quantity(r, "actual")
-                if r.get("limit") is not None:
+                value = "—" if r["status"] == "skipped" else quantity(r, "actual")
+                if r.get("limit") is not None and r["status"] != "skipped":
                     value += "\nGrense: " + quantity(r, "limit")
                 if r["key"] == "protection" and "ib_a" in r and r["status"] != "skipped":
                     from engine import fmt
@@ -775,14 +758,89 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
         c.setFont("VoltSans", 8)
         c.setFillColor(ink if "drawing" in sections and (ns or ctx) else colors.black)
         if d.page > 1:
-            c.drawString(40, A4[1] - 25, "Voltverk  ·  Verifikasjonsrapport")
+            c.drawString(40, A4[1] - 25, "Voltverk  ·  " + document_type)
             from reportlab.lib.utils import simpleSplit
             name = simpleSplit(project["name"], "VoltSans", 8, 275)[0] if project["name"] else ""
             c.drawRightString(A4[0] - 40, A4[1] - 25, name)
         c.drawString(40, 24, "Voltverk  ·  " + dt)
         c.drawRightString(A4[0] - 40, 24, f"Side {d.page}")
+        c.setFillColor(colors.HexColor(assessment.color))
+        c.setFont("VoltBold", 8)
+        c.drawCentredString(A4[0] / 2 + 30, 24, assessment.label)
 
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    return assessment.label
+
+
+def _show_findings(win, assessment, app):
+    from tkinter.scrolledtext import ScrolledText
+    from native_layout import place_dialog
+
+    dialog = tk.Toplevel(win)
+    dialog.title("Rapportgrunnlag")
+    dialog.configure(background="white")
+    dialog.transient(win)
+    place_dialog(dialog, win, (740, 540))
+    ttk.Label(dialog, text=assessment.label, foreground=assessment.color, background="white",
+              font=("Segoe UI", 13, "bold")).pack(anchor="w", padx=18, pady=(14, 3))
+    ttk.Label(dialog, text=assessment.summary, background="white").pack(anchor="w", padx=18)
+    ttk.Label(dialog, text="Velg et understreket objekt for å vise det i enlinjeskjemaet.",
+              background="white", foreground="#526975").pack(anchor="w", padx=18, pady=(3, 10))
+    ttk.Separator(dialog).pack(fill="x", padx=18)
+
+    def close(*_):
+        dialog.destroy()
+        win.grab_set()
+
+    dialog.protocol("WM_DELETE_WINDOW", close)
+    dialog.bind("<Escape>", close)
+    ttk.Button(dialog, text="Tilbake", command=close).pack(side="bottom", anchor="e", padx=14, pady=(0, 10))
+    text = ScrolledText(dialog, wrap="word", font=("Segoe UI", 10), foreground="#1b303b",
+                        background="white", relief="flat", highlightthickness=0, borderwidth=0, padx=0, pady=4)
+    text.pack(fill="both", expand=True, padx=18, pady=8)
+    targets = {}
+    # Use the snapshot, even if the shared project has been updated since review.
+    names = {key: name.removesuffix(" · " + key[1]).replace("\n", " ").strip() or key[1]
+             for key, name in assessment.names.items()}
+    counts = Counter(name.casefold() for name in names.values())
+
+    def reveal(event):
+        line = text.index(f"@{event.x},{event.y}").split(".")[0]
+        target = targets.get(line)
+        if not target:
+            return
+        if not app.item(target):
+            messagebox.showinfo("Rapportgrunnlag", "Objektet finnes ikke lenger i prosjektet.", parent=dialog)
+            return
+        win.destroy()
+        if getattr(app, "arc_window", None):
+            app.show_diagram()
+        if app.select(target):
+            app.drawing.reveal(target, focus=True)
+
+    text.tag_configure("object", foreground="#006579", underline=True, font=("Segoe UI", 10, "bold"))
+    text.tag_bind("object", "<Enter>", lambda _: text.configure(cursor="hand2"))
+    text.tag_bind("object", "<Leave>", lambda _: text.configure(cursor="xterm"))
+    text.tag_bind("object", "<ButtonRelease-1>", reveal)
+    for status, color in (("fail", "#a2301b"), ("pending", "#80500a"), ("skipped", "#24536a")):
+        text.tag_configure(status, font=("Segoe UI", 10, "bold"), foreground=color, spacing1=5)
+        for row in assessment.findings:
+            if row["status"] == status:
+                text.insert("end", f"{STATUS[status]}   ·   ", status)
+                if row["scope"] in ("node", "edge"):
+                    key = row["scope"], row["id"]
+                    targets[text.index("end-1c").split(".")[0]] = key
+                    name = names[key]
+                    if counts[name.casefold()] > 1:
+                        name = assessment.location(row).replace("\n", " ")
+                    text.insert("end", name, "object")
+                else:
+                    text.insert("end", assessment.location(row), status)
+                text.insert("end", f"   ·   {row['title']}\n", status)
+                text.insert("end", row["detail"] + "\n\n")
+    text.configure(state="disabled")
+    dialog.grab_set()
+    text.focus_set()
 
 
 def report_dialog(app):
@@ -791,7 +849,7 @@ def report_dialog(app):
     win = tk.Toplevel(app.root)
     win.title("Rapport og utskrift")
     win.transient(app.root)
-    panel = ttk.Frame(win, padding=20)
+    panel = ttk.Frame(win, padding=14)
     panel.pack(fill="both", expand=True)
     ttk.Label(panel, text="Rapport og utskrift", font=("Segoe UI", 15, "bold")).pack(
         anchor="w"
@@ -803,6 +861,9 @@ def report_dialog(app):
     info = tk.StringVar()
     last_mode = "all"
     from engineering import active_edges, evaluate
+    from coordination_export import read_current
+    from native_layout import place_dialog
+    previous_project = results = assessment = None
 
     def chosen(project):
         return scope_items(
@@ -812,13 +873,41 @@ def report_dialog(app):
             active_edges(project),
         )
 
-    def refresh():
-        nonlocal last_mode
+    def probe_current():
+        if options["coordination"].get() and probe_input.current() != 0 and probe.get().strip():
+            return read_current(probe.get())
+        return None
+
+    def refresh(*_):
+        nonlocal last_mode, previous_project, results, assessment
         last_mode = mode.get()
-        selected = chosen(app.project)
-        info.set(
-            f"{sum(k == 'node' for k, _ in selected)} komponenter og {sum(k == 'edge' for k, _ in selected)} forbindelser"
-        )
+        project = app.project
+        selected = chosen(project)
+        sections = {k for k, v in options.items() if v.get()}
+        nodes = sum(k == "node" for k, _ in selected)
+        edges = len(selected) - nodes
+        info.set(f"{nodes} {'komponent' if nodes == 1 else 'komponenter'} og "
+                 f"{edges} {'forbindelse' if edges == 1 else 'forbindelser'}")
+        assessment = None
+        details_button.configure(state="disabled")
+        if not selected or not sections:
+            heading.configure(text="Uten rapportutvalg", foreground="#80500a")
+            message.configure(text="Velg minst ett objekt og én rapportdel.")
+            return
+        try:
+            current = probe_current()
+            if previous_project is not project:
+                results = evaluate(project)
+                previous_project = project
+            assessment = assess(project, results, selected, sections, probe_a=current)
+        except ValueError as exc:
+            heading.configure(text="Kontroller rapportgrunnlaget", foreground="#a2301b")
+            message.configure(text=str(exc))
+            return
+        heading.configure(text=assessment.label, foreground=assessment.color)
+        message.configure(text=(assessment.summary + "\n" if assessment.summary else "") + assessment.notice)
+        if assessment.findings:
+            details_button.configure(state="normal")
 
     def rectangle():
         win.grab_release()
@@ -855,7 +944,7 @@ def report_dialog(app):
     options = {}
     for k, label in SECTIONS.items():
         options[k] = tk.BooleanVar(value=k != "coordination")
-        ttk.Checkbutton(panel, variable=options[k], text=label).pack(anchor="w")
+        ttk.Checkbutton(panel, variable=options[k], text=label, command=refresh).pack(anchor="w")
 
     probe = tk.StringVar()
     probe_panel = ttk.Frame(panel)
@@ -868,6 +957,15 @@ def report_dialog(app):
         probe_input.configure(state="normal" if options["coordination"].get() else "disabled")
     options["coordination"].trace_add("write", toggle_probe)
     toggle_probe()
+    warning = ttk.Frame(panel, padding=(0, 8, 0, 0))
+    warning.pack(fill="x")
+    details_button = ttk.Button(warning, text="Vis funn…", command=lambda: _show_findings(win, assessment, app))
+    details_button.pack(side="right", padx=(8, 0))
+    heading = ttk.Label(warning, font=("Segoe UI", 11, "bold"))
+    heading.pack(anchor="w")
+    message = ttk.Label(warning, wraplength=385)
+    message.pack(anchor="w")
+    probe.trace_add("write", refresh)
 
     def create(preview=False):
         project = app.project
@@ -878,10 +976,8 @@ def report_dialog(app):
                 "Rapport", "Velg minst ett objekt og én rapportdel.", parent=win
             )
             return
-        from coordination_export import read_current
         try:
-            default_probe = probe_input.current() == 0 or not probe.get().strip()
-            current = read_current(probe.get()) if "coordination" in sections and not default_probe else None
+            current = probe_current()
         except ValueError as exc:
             messagebox.showerror("Avlesningsstrøm", str(exc), parent=win)
             return
@@ -891,7 +987,8 @@ def report_dialog(app):
             path = Path(temp)
         else:
             f = filedialog.asksaveasfilename(
-                parent=win, filetypes=[("PDF", "*.pdf")], defaultextension=".pdf"
+                parent=win, filetypes=[("PDF", "*.pdf")], defaultextension=".pdf",
+                initialfile="Voltverk-utkast.pdf" if assessment and assessment.counts["pending"] else "Voltverk.pdf"
             )
             if not f:
                 return
@@ -913,7 +1010,7 @@ def report_dialog(app):
             fd, temp = tempfile.mkstemp(dir=path.parent, suffix=".pdf")
             os.close(fd)
             try:
-                pdf_report(temp, project, evaluate(project), items, sections, title, probe_a=current)
+                label = pdf_report(temp, project, evaluate(project), items, sections, title, probe_a=current)
                 os.replace(temp, path)
             finally:
                 Path(temp).unlink(missing_ok=True)
@@ -923,7 +1020,7 @@ def report_dialog(app):
                 else:
                     webbrowser.open(path.resolve().as_uri())
             else:
-                app.note("Rapport lagret i " + str(path))
+                app.note(f"{label} · Rapport lagret i {path}")
         except Exception as exc:
             messagebox.showerror("Rapport", str(exc), parent=win)
 
@@ -936,3 +1033,5 @@ def report_dialog(app):
     ttk.Button(actions, text="Lagre PDF…", command=create).pack(side="left")
     win.grab_set()
     refresh()
+    win.update_idletasks()
+    place_dialog(win, app.root, (max(545, win.winfo_reqwidth()), win.winfo_reqheight() + 36))

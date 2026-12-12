@@ -9,10 +9,11 @@ from protection_curves import curve_evidence
 class SchneiderIC60HTests(TestCase):
     def test_order_codes_ratings_and_pole_configuration(self):
         profiles = filter_profiles(supplied_profiles(), make="Schneider Electric", model="iC60H")
-        self.assertEqual(len(profiles), 60)
+        self.assertEqual(len(profiles), 168)
         for poles in (2, 3, 4):
             for letter, digit in (("B", 3), ("C", 4)):
-                rows = filter_profiles(profiles, poles=str(poles), curve=letter)
+                rows = [p for p in filter_profiles(profiles, poles=str(poles), curve=letter)
+                        if p["data"]["rating"] >= 6]
                 expected = {f"A9F8{digit}{poles}{a:02d}" for a in (6, 10, 13, 16, 20, 25, 32, 40, 50, 63)}
                 self.assertEqual({p["data"]["order_code"] for p in rows}, expected)
                 for row in rows:
@@ -31,7 +32,7 @@ class SchneiderIC60HTests(TestCase):
             self.assertEqual(data["instantaneous_a"], [102.4, 153.6])
             phase_neutral = {"system": "AC1", "frequency_hz": 50, "voltage_v": 230}
             self.assertEqual(documented_ac_breaking_capacity(data, phase_neutral, "LN"), 10000)
-            for voltage, fault, expected in ((400, "LL", 10000), (690, "LL", None),
+            for voltage, fault, expected in ((400, "LL", 10000 if data["poles"] >= 2 else None), (690, "LL", None),
                                             (400, "3P", 10000 if data["poles"] >= 3 else None)):
                 ctx = {"system": "AC3", "frequency_hz": 50, "voltage_v": voltage}
                 self.assertEqual(documented_ac_breaking_capacity(data, ctx, fault), expected)

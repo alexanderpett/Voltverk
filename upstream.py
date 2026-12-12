@@ -7,6 +7,7 @@ from math import hypot, isclose, isfinite, sqrt
 from tkinter import ttk
 
 from field_guidance import guided_input
+from dc_supply import DC_GROUND, DC_POWER_KEYS, MID_CONDUCTOR, psu_count, source_voltage, wiring_error
 from equipment_types import source_kind, source_caption
 
 TYPES = {
@@ -52,8 +53,6 @@ GROUND = {
     "neutral": "Direkte jordet nøytralpunkt",
     "isolated": "Isolert",
     "impedance": "Jordet gjennom impedans",
-    "pole": "Jordet DC-pol",
-    "mid": "Jordet DC-midtpunkt",
 }
 PAIRS = {"": "Uavklart", "LL": "L–L", "LN": "L–N"}
 SCHEMES = (
@@ -63,9 +62,6 @@ SCHEMES = (
     "TT",
     "IT",
     "Impedansjordet",
-    "DC isolert",
-    "DC poljordet",
-    "DC midtpunktsjordet",
 )
 CUSTOM = "Egendefinert"
 
@@ -79,6 +75,10 @@ def _ac3(volts, earth, ground, secondary="", neutral="none"):
         "network_secondary": secondary,
         "network_neutral": neutral,
     }
+
+
+def _dc(volts, scheme, ground, mid="none"):
+    return dict(system="DC", voltage=volts, earthing=scheme, network_ground=ground, dc_mid_conductor=mid)
 
 
 NETWORK_PRESETS = {
@@ -107,18 +107,17 @@ NETWORK_PRESETS = {
         "network_pair": "LN",
         "network_neutral": "N",
     },
-    "110 V DC · isolert": {
-        "system": "DC",
-        "voltage": 110,
-        "earthing": "DC isolert",
-        "network_ground": "isolated",
-    },
-    "24 V DC · poljordet": {
-        "system": "DC",
-        "voltage": 24,
-        "earthing": "DC poljordet",
-        "network_ground": "pole",
-    },
+    "24 V DC IT · isolert": _dc(24, "IT", "isolated"),
+    "24 V DC TN-S · L− til jord": _dc(24, "TN-S", "negative"),
+    "48 V DC TN-S · L+ til jord (telekom)": _dc(48, "TN-S", "positive"),
+    "110 V DC IT · isolert": _dc(110, "IT", "isolated"),
+    "220 V DC TN-S · jordet midtpunkt, M": _dc(220, "TN-S", "mid", "M"),
+    "24 V DC TT · L− til jord": _dc(24, "TT", "negative"),
+}
+# Retain old profiles without inferring polarity, conductor routing or an unknown TN/TT system.
+LEGACY_DC_PRESETS = {
+    "110 V DC · isolert": dict(system="DC", voltage=110, earthing="DC isolert", network_ground="isolated"),
+    "24 V DC · poljordet": dict(system="DC", voltage=24, earthing="DC poljordet", network_ground="pole"),
 }
 NETWORK_KEYS = (
     "system",
@@ -134,8 +133,9 @@ NETWORK_KEYS = (
     "network_profile",
     "network_motor_delta_v",
     "network_motor_star_v",
+    "dc_mid_conductor",
 )
-ELECTRICAL_KEYS = (*NETWORK_KEYS[:9], "frequency", "source_type")
+ELECTRICAL_KEYS = (*NETWORK_KEYS[:9], "frequency", "source_type", "dc_mid_conductor", "dc_set_voltage", "dc_psu_count")
 
 
 def _v(v):
@@ -218,7 +218,12 @@ def network_expectations(d):
         "DC midtpunktsjordet": "Dokumenter midtpunkt og faktisk polspenning.",
     }.get(scheme, "Dokumenter jordingsprinsipp og returvei.")
     if system == "DC":
-        voltage_line = f"Pol–pol: {_v(u) if u else 'uavklart'}."
+        setting = source_voltage(d, u)
+        voltage_line = (f"Pol–pol · Un {_v(u) if u else 'mangler'}, "
+                        f"innstilt {_v(setting) if setting else 'mangler'}.")
+        ground = DC_GROUND.get(g, "Velg systemjording")
+        mid = MID_CONDUCTOR.get(d.get("dc_mid_conductor"), "Velg midtleder")
+        earth_note = f"{ground}. {mid}. PE er beskyttelsesleder. Beregningen gjelder L+ til L−."
     else:
         voltage_line = f"L–L: {_v(ll) if ll else 'uavklart'}. L–N/PEN: {_v(ln) if ln else 'ingen utledet verdi'}."
         if pe:
@@ -305,7 +310,12 @@ def _signature(values):
         value = values.get(key)
         if key == "source_type" and value in (None, "", "network", "dc"):
             value = "dc" if values.get("system") == "DC" else "network"
-        if key in ("voltage", "ln_voltage", "frequency"):
+        if values.get("system") == "DC":
+            if key == "dc_set_voltage" and value in ("", None):
+                value = values.get("voltage")
+            if key == "dc_psu_count" and value in ("", None):
+                value = 1
+        if key in ("voltage", "ln_voltage", "frequency", "dc_set_voltage", "dc_psu_count"):
             try:
                 value = numeric(value, key)
             except ValueError:
@@ -317,7 +327,7 @@ def _signature(values):
 def apply_network(data, values):
     """Save only supplied network fields. Retain displaced studies as dated-basis data."""
     out = deepcopy(data)
-    for key in NETWORK_KEYS:
+    for key in (*NETWORK_KEYS, *DC_POWER_KEYS):
         if key not in values:
             continue
         v = values[key]
@@ -325,7 +335,7 @@ def apply_network(data, values):
             "voltage",
             "ln_voltage",
             "network_motor_delta_v",
-            "network_motor_star_v",
+            "network_motor_star_v", "dc_set_voltage", "dc_psu_count", "dc_bank_current_a",
         ):
             v = numeric(v, key)
         if v in ("", None):
@@ -338,7 +348,15 @@ def apply_network(data, values):
         raise ValueError("Velg spenningssystem.")
     grounds = out.get("network_ground")
     scheme = out.get("earthing")
-    if (
+    if out["system"] == "DC":
+        error = wiring_error(out)
+        if error:
+            raise ValueError(error)
+        if psu_count(out) is None:
+            raise ValueError("Oppgi et helt antall strømforsyninger, minst én.")
+        for key in ("dc_bank_current_a", "dc_set_voltage"):
+            numeric(out.get(key), "tilgjengelig strøm" if key == "dc_bank_current_a" else "innstilt spenning")
+    elif (
         scheme == "IT"
         and grounds not in (None, "isolated", "impedance")
         or scheme in ("TN-C", "TN-S", "TN-C-S", "TT")
@@ -378,7 +396,13 @@ def archive_changed_studies(before, new_data):
     project archive. Do not validate or require a complete replacement network.
     """
     out = deepcopy(new_data)
-    changed = _signature(before) != _signature(out)
+    original, current = _signature(before), _signature(out)
+    changed = original != current
+    altered = {key for key, a, b in zip(ELECTRICAL_KEYS, original, current) if a != b}
+    bank_changed = bool(altered.intersection(("system", "voltage", "dc_set_voltage", "dc_psu_count")))
+    # A trim set for one voltage level cannot be carried over to a different bus.
+    # A new setting explicitly entered alongside Un is retained by the comparison below.
+    reset_setting = bool(altered.intersection(("system", "voltage")))
     ac_keys = ("ac_fault_ref", "ac_source_un", "ac_r_min", "ac_x_min", "ac_r_max",
                "ac_x_max", "ac_cmin", "ac_cmax")
     def ac_value(values, k):
@@ -399,7 +423,9 @@ def archive_changed_studies(before, new_data):
             "ac_fault_", "ac_source_", "ac_r_", "ac_x_", "ac_cmin", "ac_cmax",
             "loop_", "dc_umin", "dc_rmax", "dc_ref", "mesh_source_", "mesh_op_",
         ))
-        if not (changed and study or replaced_ac and k == "mesh_source_ref"):
+        if not (changed and study or replaced_ac and k == "mesh_source_ref"
+                or bank_changed and k in ("dc_bank_current_a", "dc_bank_ref")
+                or reset_setting and k == "dc_set_voltage"):
             continue
         moved[k] = deepcopy(v)
         if k == "source_studies" and isinstance(v, dict) and isinstance(out.get(k), dict):
@@ -588,7 +614,8 @@ def edit_network_fields(data, changes, *, is_source, effective=None):
     if not changes:
         return deepcopy(data)
     patch = dict(changes)
-    picked = NETWORK_PRESETS.get(patch.get("network_profile"))
+    profile = patch.get("network_profile")
+    picked = NETWORK_PRESETS.get(profile) or LEGACY_DC_PRESETS.get(profile)
     if picked:
         for key in NETWORK_KEYS:
             if key not in ("network_profile", "network_reference", "network_motor_delta_v", "network_motor_star_v"):
@@ -611,15 +638,29 @@ def edit_network_fields(data, changes, *, is_source, effective=None):
 
     old_dc = previous_system == "DC" or data.get("source_type") == "dc"
     if ("system" in patch or "source_type" in patch) and (target == "DC") != old_dc:
-        for key in (*NETWORK_KEYS[1:], "frequency"):
+        for key in (*NETWORK_KEYS[1:], *DC_POWER_KEYS, "frequency"):
             if key != "network_reference":
                 patch.setdefault(key, None)
+        if old_dc:
+            # Discard any unapplied DC draft values when the user changes to an AC source.
+            patch.update({key: None for key in (*DC_POWER_KEYS, "dc_mid_conductor", "dc_umin", "dc_rmax", "dc_ref")})
     if target != data.get("system") and target == "AC1":
         for key in ("network_secondary", "network_vector_group", "network_motor_delta_v", "network_motor_star_v"):
             patch.setdefault(key, None)
     if target != data.get("system") and target == "AC3":
         patch.setdefault("network_pair", None)
-    if "earthing" in patch and not picked:
+    if target == "DC" and "earthing" in patch and not picked:
+        # Changing families may invalidate the previous choice. Never infer a grounded pole.
+        new_scheme = patch["earthing"]
+        ground = data.get("network_ground")
+        if new_scheme == "IT":
+            patch.setdefault("network_ground", ground if ground in ("isolated", "impedance") else "isolated")
+        elif new_scheme in ("TN", "TN-S", "TN-C", "TN-C-S", "TT") and ground in ("isolated", "impedance", "neutral"):
+            patch.setdefault("network_ground", None)
+        if (data.get("dc_mid_conductor") == "PEM" and new_scheme not in ("TN", "TN-C", "TN-C-S")
+                or data.get("dc_mid_conductor") == "M" and new_scheme == "TN-C"):
+            patch.setdefault("dc_mid_conductor", None)
+    elif "earthing" in patch and not picked:
         grounding = {"IT": "isolated", "Impedansjordet": "impedance", "TT": "neutral",
                      "TN-C": "neutral", "TN-S": "neutral", "TN-C-S": "neutral",
                      "DC isolert": "isolated", "DC poljordet": "pole", "DC midtpunktsjordet": "mid"}
@@ -643,9 +684,12 @@ def edit_network_fields(data, changes, *, is_source, effective=None):
             out[key] = value
     if out.get("network_neutral") in ("N", "PEN", "none") and "network_neutral" in patch:
         out.pop("neutral_available", None)
-    if out.get("system") in NETWORK_SYSTEMS and any(key in patch for key in ELECTRICAL_KEYS):
-        # Validate the final selection without archiving intermediate states as separate revisions.
-        apply_network(out, {})
+    if target in NETWORK_SYSTEMS and any(key in patch for key in (*ELECTRICAL_KEYS, *DC_POWER_KEYS)):
+        # Validate a root board with inherited system values as well as an explicit source.
+        basis = dict(out, system=target)
+        if "earthing" not in patch and "earthing" not in out and (effective or {}).get("system") == target:
+            basis["earthing"] = effective.get("earthing")
+        apply_network(basis, {})
     return archive_changed_studies(data, out)
 
 

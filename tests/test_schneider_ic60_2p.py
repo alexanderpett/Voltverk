@@ -9,20 +9,21 @@ from protection_curves import curve_evidence
 class SchneiderTwoPoleTests(TestCase):
     def test_picker_reaches_verified_articles_and_published_curve(self):
         rows = filter_profiles(supplied_profiles(), kind="breaker", make="Schneider Electric", model="iC60N", poles="2")
-        self.assertEqual(len(rows), 14)
+        self.assertEqual(len(rows), 43)
         for letter, prefix, page in (("B", "A9F732", 8), ("C", "A9F742", 10)):
             series = {row["data"]["rating"]: row for row in rows if row["data"]["characteristic"] == letter}
-            self.assertEqual(set(series), {6, 10, 13, 16, 20, 25, 32})
+            self.assertEqual(set(series), {.5, 1, 2, 3, 4, 6, 10, 13, 16, 20, 25, 32, 40, 50, 63})
             for amps, row in series.items():
                 device = apply_equipment({"kind": "breaker", "data": {}}, row)
-                self.assertEqual(device["order_code"], prefix + f"{amps:02}")
-                self.assertTrue(device["equipment_ref"].endswith(f"page={page}"))
+                self.assertEqual(device["order_code"], prefix + ("70" if amps == .5 else f"{amps:02}"))
+                source_page = page if 6 <= amps <= 32 else 8
+                self.assertTrue(device["equipment_ref"].endswith(f"page={source_page}"))
                 points = mcb_tests(device, "AC1")
                 self.assertEqual(len(points), 5)
-                self.assertEqual(points[3].upper_s, 45 if letter == "B" else 15)
+                self.assertEqual(points[3].upper_s, (45 if letter == "B" else 15) * (2 if amps > 32 else 1))
                 plot = curve_evidence(device, "AC1")
                 self.assertEqual(plot.bands[0].kind, "clearing")
-                self.assertEqual(plot.band_at(2 * amps), (6.2, 140))
+                self.assertEqual(plot.band_at(2 * amps), (12, 78) if amps <= 4 else (6.2, 140))
                 self.assertIsNone(plot.band_at(1.25 * amps))
                 self.assertIsNone(plot.band_at(4 * amps))
                 self.assertFalse(curve_evidence(device, "DC").bands)
