@@ -57,6 +57,20 @@ class EquipmentTests(unittest.TestCase):
             c = device("Q", p, PoleUsage=pole, ManufacturerArticleNumber="T-10")
             self.assertEqual(inspect(c, profiles=[row]).items[0]["status"], "source")
 
+        rcbo = dict(PRODUCT, TrippingClass="RCBO", InRCD="300")
+        for product in (rcbo, dict(PRODUCT, BreakerClass="MCCB")):
+            with self.subTest(product=product):
+                c = device("Q", product, PoleUsage="Pole_2p")
+                self.assertEqual(inspect(c, profiles=[row]).items[0]["status"], "source")
+
+        row["data"].update(device_class="Jordfeilautomat", residual_ma=30)
+        for threshold, status in (("300", "source"), ("30.0", "catalog")):
+            with self.subTest(threshold=threshold):
+                c = device("Q", dict(rcbo, InRCD=threshold), PoleUsage="Pole_2p")
+                review = inspect(c, profiles=[row])
+                self.assertEqual(review.items[0]["status"], status)
+                self.assertEqual(equipment_data(c, {}, review)["residual_ma"], float(threshold))
+
     def test_missing_product_does_not_invent_electrical_data(self):
         c = cable("C", Length="0", CurrentCarryingCapacity="0")
         q = device("Q", PoleUsage="Unknown", **{"NormalSettings/ThermalSetValue":"1"})

@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from xml.etree import ElementTree as ET
 
+from febdok_network import build_project
 from febdok_reader import read_fdwb
 
 
@@ -82,6 +83,20 @@ class TestFebdokReader(unittest.TestCase):
         self.assertEqual(study["counts"]["unique_guids"], 7)
         self.assertNotIn("Private metadata", str(study))
 
+        for field, direction, expected in (("PrimaryWindingDownstream", "false", (690, 230)),
+                                           ("PrimaryWindingDowstream", "true", (230, 690))):
+            with self.subTest(field=field):
+                plant = export()
+                route = plant.find("StartDistributionBoard/DbCircuits/Circuit")
+                append_element(route, "CircuitTransformer", "tr", 0, TransformerApplied="plate",
+                               **{field: direction})
+                registry = ET.SubElement(plant, "TransformersInPlant")
+                plate = ET.SubElement(ET.SubElement(registry, "TransformerApplied"), "UserTransformer")
+                xml_group(plate, TransformerGUID="plate", RatedVoltagePrimary="690", RatedVoltageSecondary="230")
+                project = build_project(self.read(plant))
+                data = next(n["data"] for n in project["nodes"] if n.get("febdok_guid") == "tr")
+                self.assertEqual((data.get("voltage"), data.get("output_voltage")), expected)
+
     def test_ambiguous_product_is_unresolved(self):
         plant = export()
         register = plant.find("CableInPlant")
@@ -92,6 +107,13 @@ class TestFebdokReader(unittest.TestCase):
         self.assertFalse(study["circuits"][0]["elements"][0]["product"])
 
     def test_invalid_topology_fails_before_returning_a_partial_study(self):
+        plant = export()
+        route = plant.find("StartDistributionBoard/DbCircuits/Circuit")
+        append_element(route, "CircuitTransformer", "tr", 0, PrimaryWindingDownstream="true",
+                       PrimaryWindingDowstream="false")
+        with self.assertRaisesRegex(ValueError, "viklingsretning"):
+            self.read(plant)
+
         for path, value in (("TotalNumberOfDistributors", "5"), ("TotalNumberOfCircuits", "8"),
                             (".//DistributionBoard/Guid", "start"), (".//Circuit/Index", "11"),
                             (".//CircuitElement/ElementType", "BadTag")):

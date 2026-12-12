@@ -10,7 +10,7 @@ from cable_catalog import read_company, standard_rows
 from cable_method_e import LADDER, PERFORATED
 from cable_table import cable_manufacturer, select_installed_cable
 from equipment_library import apply_equipment, available_profiles
-from equipment_types import stored_gear_kind
+from equipment_types import gear_type, stored_gear_kind
 from protection_characteristics import SETTING_KEYS
 
 KINDS = {"CircuitCable", "CircuitProtectiveDevice", "CircuitRCD"}
@@ -179,6 +179,15 @@ def _match(review, c, kind):
             return ""
     else:
         data = row["data"]
+        device_class = _class(p)
+        if device_class and gear_type(kind, {"device_class": device_class}) != gear_type(kind, data):
+            return ""
+        # Both the export and the catalog specify residual current in mA.
+        if "InRCD" in p:
+            residual = _number(p["InRCD"])
+            catalog_ma = {_number(data[key]) for key in ("residual_ma", "rcd_ma") if key in data}
+            if residual is None or (catalog_ma or {0}) != {residual}:
+                return ""
         if _number(p.get("RatedInProtection")) != _number(data.get("rating")):
             return ""
         if f.get("PoleUsage") in ("Pole_1pN", "Pole_3pN"):

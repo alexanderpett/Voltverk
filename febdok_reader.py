@@ -83,7 +83,7 @@ _FIELDS = _names("""
     CurrentCarryingCapacity ProtectiveDeviceUsed ProtectiveDeviceLastModified
     ProtectiveDeviceFunction GtinNumber ManufacturerArticleNumber PoleUsage OperationalVoltage
     IsConfigurationControlSwitch RatedResidualReleaseCurrent RcdType TransformerApplied
-    PrimaryWindingDowstream NeutralEarthed DataDefined FixedLoadType HasSocketOutlets
+    PrimaryWindingDownstream PrimaryWindingDowstream NeutralEarthed DataDefined FixedLoadType HasSocketOutlets
     BranchingLength DistanceToFirstLoad IntermediateLoadDistance NoOfLoads
     ProtectiveDeviceAtEachLoad StartingCurrentRatio
     Efficiency StartCurrentRatio StartingTime TeTime
@@ -237,6 +237,9 @@ def read_fdwb(path):
             raise ValueError(f"Manglende eller gjentatt objekt-ID for {node.tag}.")
         seen.add(guid)
         data = _fields(node, _FIELDS)
+        if ("PrimaryWindingDownstream" in data and "PrimaryWindingDowstream" in data
+                and data["PrimaryWindingDownstream"] != data["PrimaryWindingDowstream"]):
+            raise ValueError("Motstridende opplysninger om transformatorens viklingsretning.")
         for prefix, keys in (("LayingConfiguration", _LAYING), ("NormalSettings", _SETTINGS)):
             nested = node.find(prefix)
             if nested is not None:
