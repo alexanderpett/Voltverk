@@ -1,51 +1,48 @@
 ![Voltverk – elektriske fordelingsnett](docs/bilder/voltverk.jpg)
 
 <p align="center">
-  <a href="https://github.com/alexanderpett/voltverk/releases/latest"><strong>Last ned for Windows x64</strong></a> ·
-  <a href="Brukerveiledning.md">Brukerveiledning</a> ·
-  <a href="examples/AB-fordeling.voltverk">Øvingsanlegg</a> ·
+  <a href="https://github.com/alexanderpett/Voltverk/releases/tag/v2026.12.3"><strong>Prøv 2026.12.3 for Windows</strong></a> ·
+  <a href="https://github.com/alexanderpett/Voltverk/releases/latest">Stabil utgave</a> ·
+  <a href="https://github.com/alexanderpett/Voltverk/blob/v2026.12.3/Brukerveiledning.md">Brukerveiledning</a> ·
   <a href="https://github.com/alexanderpett/Voltverk/tree/verndata">Vernbibliotek</a> ·
-  <a href="https://github.com/alexanderpett/voltverk/issues/new/choose">Meld en feil</a>
+  <a href="https://github.com/alexanderpett/Voltverk/issues/new/choose">Meld en feil</a>
 </p>
 
-Tegn enlinjeskjemaer, beregn fordelingsnett og lag PDF-rapporter lokalt på PC-en.
+Tegn enlinjeskjemaer, beregn fordelingsnett og dokumenter kursene lokalt på PC-en.
 
-[![A/B-fordeling med to innmatinger og en seksjonsbryter i Voltverk](docs/bilder/enlinjeskjema.png)](docs/bilder/enlinjeskjema.png)
+[![Tre avganger på motortavlen og det nye symbolbiblioteket i Voltverk](docs/bilder/symbolbibliotek.png)](docs/bilder/symbolbibliotek.png)
 
-Pakk ut ZIP-filen og start **Voltverk.exe**. Velg **Fil → Åpne beregningseksempel… → AB-fordeling.voltverk** og trykk <kbd>F5</kbd>.
+**Prøv en motortavle.** Pakk ut Windows-arkivet og start **Voltverk.exe**. Åpne **Fil → Åpne beregningseksempel… → Motortavle.voltverk**. Velg et driftsscenario og trykk <kbd>F5</kbd>.
 
-## Hva skjer når A forsyner begge seksjonene?
+## Hvilket felt overstiger 8 cal/cm²?
 
-Velg **Kontroll → Driftsscenario…**. Koble ut S2 og lukk seksjonsbryteren QS.
+[![Felt A er innenfor prosjektgrensen med 6,17 cal/cm². Felt B er over med 9,88 cal/cm².](docs/bilder/lysbuevisning.png)](docs/bilder/lysbuevisning.png)
 
-| Normaldrift | A forsyner B |
+Åpne **Lysbuestudie-8-cal.voltverk** og velg **Hendelsesenergi** over tegningen. Bytt til **Felt B frakoblet** og sammenlign med **Alle driftsbilder**.
+
+| [Strømforsyning og DC-nett](https://github.com/alexanderpett/Voltverk/blob/v2026.12.3/docs/dc-nett.md) | [Rapport og utskrift](https://github.com/alexanderpett/Voltverk/blob/v2026.12.3/docs/rapportgrunnlag.md) |
 | :--- | :--- |
-| [![Åpen seksjonsbryter og to separate innmatinger](docs/bilder/normaldrift.png)](docs/bilder/normaldrift.png) | [![S2 er ute og seksjonsbryteren er lukket](docs/bilder/drift-a.png)](docs/bilder/drift-a.png) |
-| **85,28 A** i hver tavleseksjon | **170,57 A** i TA, 79,43 A ledig |
+| [![To parallelle strømforsyninger med Un 24 V og Uinn 25 V](docs/bilder/dc-nett.png)](docs/bilder/dc-nett.png) | [<img src="docs/bilder/rapport.png" alt="Rapporten er merket som utkast. Vis funn åpner listen over mangler." width="315">](docs/bilder/rapport.png) |
+| Angi nominell og innstilt spenning hver for seg. Velg jording, midtleder og antall parallelle PSU-er. | Med <kbd>Ctrl</kbd> + <kbd>P</kbd> ser du om grunnlaget er komplett. Velg **Vis funn…** for å finne berørte kurser. |
 
-## Fra kabelvalg til vernkurve
+## Strøm–tid for 24 V DC
 
-| Kursdata | Strøm og tid |
+| [ABB EPD24-E4](https://github.com/alexanderpett/Voltverk/blob/v2026.12.3/docs/abb-epd24-innstillinger.md) | [Phoenix Contact CBM E8](https://github.com/alexanderpett/Voltverk/blob/v2026.12.3/docs/phoenix-innstillinger.md) |
 | :--- | :--- |
-| [![Kabel WA i kursvinduet](docs/bilder/kabel.png)](docs/bilder/kabel.png) | [![Termisk toleransebånd og magnetisk terskel for ABB S203-C63](docs/bilder/strom-tid.png)](docs/bilder/strom-tid.png) |
-| Dobbeltklikk på **WA** for å se lengde, tverrsnitt og strømføringsevne. | Velg **ABB S203-C63** på QA for å prøve **Kontroll → Strøm–tid-diagram…**. |
+| [![Kanalinnstillinger og tidsstyrte trinn for ABB EPD24-E4](docs/bilder/abb-epd.png)](docs/bilder/abb-epd.png) | [![Terskler og tidsområde for Phoenix Contact CBM E8](docs/bilder/phoenix-cbm.png)](docs/bilder/phoenix-cbm.png) |
+
+[Utforsk produktdata](https://github.com/alexanderpett/Voltverk/tree/verndata) · [Koble til GitHub Copilot](https://github.com/alexanderpett/Voltverk/blob/v2026.12.3/docs/copilot.md) · [Se alle eksemplene](https://github.com/alexanderpett/Voltverk/tree/v2026.12.3/examples)
+
+Bildene viser syntetiske øvingsanlegg i forhåndsutgaven **2026.12.3**. Endringer i beregningene venter på faglig gjennomgang. Se [faggrunnlaget](https://github.com/alexanderpett/Voltverk/blob/v2026.12.3/Faggrunnlag.html) før du vurderer et virkelig anlegg.
 
 <details>
-<summary>Se vernvelgeren med filtrering på fabrikat og poltall</summary>
+<summary>Prøv stabil utgave med A/B-fordeling</summary>
 
-![Valg av trepolet vern på avgang QA med sammenligning mot belastningsstrømmen](docs/bilder/vernvalg.png)
+[![A/B-fordeling med to innmatinger og en seksjonsbryter](docs/bilder/enlinjeskjema.png)](docs/bilder/enlinjeskjema.png)
+
+[Øvingsanlegg](examples/AB-fordeling.voltverk) · [Brukerveiledning for stabil utgave](Brukerveiledning.md)
 
 </details>
-
-## [Vernbiblioteket](https://github.com/alexanderpett/Voltverk/tree/verndata)
-
-| [ABB EPD24](https://github.com/alexanderpett/Voltverk/blob/verndata/devices/v-abb-2CDE601101R2004.json) | [Phoenix Contact CBM E8](https://github.com/alexanderpett/Voltverk/blob/verndata/devices/v-phoenix-2905744-4A.json) |
-| :--- | :--- |
-| [![Typisk overlasttid for ABB EPD24 ved 4,4 A](https://raw.githubusercontent.com/alexanderpett/Voltverk/verndata/docs/abb-epd.png)](https://github.com/alexanderpett/Voltverk/blob/verndata/docs/abb-epd.png) | [![Tidsområde for Phoenix Contact CBM E8 ved 4,4 A](https://raw.githubusercontent.com/alexanderpett/Voltverk/verndata/docs/phoenix-cbm.png)](https://github.com/alexanderpett/Voltverk/blob/verndata/docs/phoenix-cbm.png) |
-
-Forhåndsvisning av 24 V DC i Voltverk 2026.12.1. [Utforsk produktdata](https://github.com/alexanderpett/Voltverk/blob/verndata/docs/verndekning.md) · [Bidra med en vernfil](https://github.com/alexanderpett/Voltverk/blob/verndata/docs/vernformater.md)
-
-Øvingsanlegget har syntetiske data. Kontroller forutsetningene i [faggrunnlaget](Faggrunnlag.html) før du bruker resultater fra et virkelig anlegg.
 
 <details>
 <summary>Kjør fra kildekode, test og bygg for Windows</summary>
