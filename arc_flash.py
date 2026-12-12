@@ -100,7 +100,7 @@ def _location(node, config, network):
             else:
                 site["status"] = "offline"
         return site, None, []
-    if side not in ("line", "load", "bus"):
+    if node["kind"] in PROTECTORS and side not in ("line", "load"):
         site["reason"] = "Velg inn- eller utgående side av vernet."
         return site, None, []
     resolved = basis["node", uid]
@@ -237,11 +237,7 @@ def _calculate(site, device, config, signature_valid):
 
     cases = {"min": site["ik_min_ka"], "max": site["ik_max_ka"]}
     if config.get("extra_bolted_ka") not in (None, ""):
-        extra = number(config, "extra_bolted_ka")
-        if extra is None or not cases["min"] or not cases["max"] or not cases["min"] <= extra <= cases["max"]:
-            site["reason"] = "Mellomliggende Ik3p må ligge innenfor minste og største feilstrøm."
-            return
-        cases["extra"] = extra
+        cases["extra"] = number(config, "extra_bolted_ka")
     geo = dict(voltage_v=site["voltage_v"], gap_mm=number(config, "gap_mm"), electrode=ref(config, "electrode"))
     enclosure = {k: number(config, k) for k in ("height_mm", "width_mm", "depth_mm")}
     mode = config.get("time_mode", "curve")
@@ -263,6 +259,9 @@ def _calculate(site, device, config, signature_valid):
     for bound, label, bolted, variants in trials:
         common = dict(geo, bolted_ka=bolted)
         try:
+            if bound == "extra" and (bolted is None or not cases["min"] or not cases["max"]
+                                     or not cases["min"] <= bolted <= cases["max"]):
+                raise ValueError("Mellomliggende Ik3p må ligge innenfor minste og største feilstrøm.")
             currents = arcing_currents(**common)
         except ValueError as exc:
             currents, issue = (None, None), str(exc)

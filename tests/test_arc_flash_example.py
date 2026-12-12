@@ -34,6 +34,36 @@ class ArcFlashExampleTests(unittest.TestCase):
                 self.assertAlmostEqual(site["energy_cal_cm2"], 12.91463 / 4.184 * seconds / .100, delta=.00002)
                 self.assertAlmostEqual(site["boundary_mm"], boundary, delta=.02)
 
+    def test_invalid_extra_current_preserves_known_exceedance_without_completing_study(self):
+        project = load_project(EXAMPLE)
+        board = next(n for n in project["nodes"] if n["id"] == "T2")
+        baseline = next(s for s in study(project)["sites"] if s["id"] == "T2")
+        board["data"]["arc_flash"]["extra_bolted_ka"] = 21  # Outside 12–20 kA.
+        result = study(project)
+        site = next(s for s in result["sites"] if s["id"] == "T2")
+        self.assertEqual(result["status"], "fail")
+        self.assertEqual(site["status"], "fail")
+        self.assertEqual([c for c in site["cases"] if c["energy_cal_cm2"] is not None], baseline["cases"])
+        self.assertEqual(site["known_energy_cal_cm2"], baseline["energy_cal_cm2"])
+        self.assertFalse(site["complete"])
+        self.assertIsNone(site["energy_cal_cm2"])
+        self.assertIsNone(site["ppe"])
+        self.assertIn("Mellomliggende Ik3p", site["reason"])
+        project["settings"]["arc_flash"]["limit_cal_cm2"] = 10
+        self.assertEqual(study(project)["status"], "pending")
+
+    def test_breaker_cannot_use_bus_as_a_terminal_side(self):
+        project = load_project(EXAMPLE)
+        project["settings"]["scenario"] = "Felt B frakoblet"
+        nodes = {n["id"]: n for n in project["nodes"]}
+        nodes["Q1"]["data"]["arc_flash"] = dict(nodes["T1"]["data"]["arc_flash"], side="bus")
+        result = study(project)
+        site = next(s for s in result["sites"] if s["id"] == "Q1")
+        self.assertEqual(result["status"], "pending")
+        self.assertIsNone(site["device_id"])
+        self.assertIsNone(site["energy_cal_cm2"])
+        self.assertIn("side av vernet", site["reason"])
+
     def test_open_branch_and_changed_project_limit_use_the_current_study_scope(self):
         project = load_project(EXAMPLE)
         project["settings"]["scenario"] = "Felt B frakoblet"
