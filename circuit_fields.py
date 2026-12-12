@@ -62,6 +62,7 @@ from inspector import (
     TRIP_SETTING,
     VOLTAGE,
     Field,
+    electronic_channel_fields,
 )
 
 F = Field
@@ -609,6 +610,21 @@ def _groups_for(project, scope, obj):
         ]
     if kind == "rcd":
         return [("Jordfeilbryter", [("Merkedata", (RATING, *RCD_DATA, STATE), ""), course, basis]), documentation]
+    if gear_type(kind, data) == "electronic_dc":
+        return [
+            ("Vern", [
+                ("Utgangskanal", (*electronic_channel_fields(data), STATE),
+                 "Bruk «Velg vern…» for å bytte kanalstrøm og utkoblingsdata."),
+                course,
+            ]),
+            ("Utløsedata", [
+                ("Dokumentert total brytetid DC", DC_TRIP,
+                 "Produsentens terskeltider alene dokumenterer ikke total brytetid. Oppgi grunnlag for aktuell polkobling."),
+                ("Konvensjonell utløsestrøm", PROTECTION, ""),
+                basis,
+            ]),
+            documentation,
+        ]
     if kind in ("breaker", "motor_protection"):
         return [
             (
@@ -962,6 +978,13 @@ class CircuitFields:
             if len(self.pages) == 1:
                 if self.kind == "edge" and self.data.get("kind", "cable") == "cable":
                     self._add_installed_cable(page)
+                if gear_type(self.kind, self.data) == "electronic_dc":
+                    from vern_electronic import channel_details
+                    details = channel_details(self.data)
+                    if details:
+                        block = page.block("Valgt elektronisk vern")
+                        for row, (caption, value) in enumerate(details):
+                            self._display_line(block, row, caption, value, result=True)
             for group_title, fields, hint in groups:
                 block = page.block(group_title)
                 if title == SHOCK_TAB and group_title in {info[0] for info in SHOCK_METHODS.values()}:

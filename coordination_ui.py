@@ -663,6 +663,9 @@ class CoordinationWindow(tk.Toplevel):
                 ttk.Label(self.setting_box, text=name).grid(row=r, column=0, sticky="w", pady=1)
                 ttk.Label(self.setting_box, text=no(val) + " A").grid(row=r, column=1, sticky="w")
         hint = "" if options else "Ingen dokumenterte justeringstrinn for dette vernet."
+        channel_settings = data.get("dc_settings_a")
+        if data.get("dc_trip_points") and isinstance(channel_settings, list) and len(channel_settings) > 1:
+            hint = "Velg kanalens merkestrøm i vernvelgeren."
         if options and any(not values for values in options.values()):
             hint = "Velg grunninnstilling før avhengige trinn."
         self.setting_hint.configure(text=hint)
@@ -682,14 +685,21 @@ class CoordinationWindow(tk.Toplevel):
             if str(self.test_page) in self.book.tabs():
                 self.book.forget(self.test_page)
             return
+        from vern_reference import point_title
+
+        title = point_title(tests, self.series[idx][1].system)
         if str(self.test_page) not in self.book.tabs():
-            self.book.insert(0, self.test_page, text="Prøvestrømmer I1–I5")
+            self.book.insert(0, self.test_page, text=title)
             if self.view_mode.get() == "single" or len(self.devices) == 1:
                 self.book.select(self.test_page)
+        else:
+            self.book.tab(self.test_page, text=title)
         for t in tests:
             lower = "≤" if t.lower_inclusive else "<"
             upper = "≤" if t.upper_inclusive else "<"
-            if t.lower_s and t.upper_s:
+            if t.lower_s == t.upper_s:
+                constraint = engineering_value(t.upper_s)
+            elif t.lower_s and t.upper_s:
                 constraint = (
                     f"{engineering_value(t.lower_s)} {lower} t {upper} {engineering_value(t.upper_s)}"
                 )
@@ -701,7 +711,7 @@ class CoordinationWindow(tk.Toplevel):
                 "",
                 "end",
                 iid=t.label,
-                values=(t.label, engineering_value(t.current_a), constraint, t.outcome),
+                values=(t.label, ("> " if t.above_threshold else "") + engineering_value(t.current_a), constraint, t.outcome),
             )
         self.test_table.selection_set(
             selected[0] if selected and selected[0] in self.tests else tests[0].label
@@ -810,7 +820,8 @@ class CoordinationWindow(tk.Toplevel):
                     ]
                 )
             for test in curve.mcb_tests:
-                lines.append(f"{test.label} · {engineering_value(test.current_a)} A · {test.condition}")
+                boundary = "> " if test.above_threshold else ""
+                lines.append(f"{test.label} · {boundary}{engineering_value(test.current_a)} A · {test.condition}")
             if curve.mcb_tests:
                 lines.extend(dict.fromkeys(t.reference for t in curve.mcb_tests))
             for th in curve.thresholds:
@@ -977,6 +988,20 @@ class CoordinationWindow(tk.Toplevel):
         for limit in curve.limits:
             if limit.low_a <= self.probe <= limit.high_a:
                 values.append(f"{limit.name} ≤ {engineering_value(limit.max_s)} s")
+        if not values and curve.mcb_tests:
+            from equipment_library import test_time
+            from math import isclose
+
+            for point in curve.mcb_tests:
+                if isclose(point.current_a, self.probe, rel_tol=1e-9):
+                    if point.above_threshold:
+                        values.append(f"{point.label} · trinnet gjelder først over angitt terskel")
+                    else:
+                        seconds = test_time(point)
+                        name = "IEC-prøve " if curve.reference_windows else ""
+                        values.append(f"{name}{point.label} · {point.outcome} · {seconds}")
+            if not values and curve.reference_windows:
+                values.append("IEC-referanse · ingen dokumentert brytetid")
         if not values:
             zones = [
                 item.name

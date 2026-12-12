@@ -83,7 +83,7 @@ Velg **Kontroll → Lysbuestudie**. Første gang er maksimal hendelsesenergi fyl
 3. Les energien og NFEAs PPE-nivå ved tavlen. I **Valgt arbeidssted** vises arbeidsavstand, lysbuegrense ved 1,2 cal/cm², dimensjonerende tilfelle og tidsgrunnlag. En ufullstendig beregning kan allerede vise en overskridelse hvis et av de beregnede tilfellene er over prosjektgrensen.
 4. Åpne **Alle driftsbilder → Kontroller alle driftsbilder** for å sammenligne grunnstilling og lagrede scenarier. Kontrollen gjelder arbeidsstedene og strømtilfellene som inngår i prosjektet. Et innkommerfelt før et vern kan ha høyere energi enn samleskinnen etter vernet.
 
-Velg **Eksporter tidsgrunnlag for vern…** i lysbuevinduet for å kontrollere de 514 katalogartiklene mot strømmer og bryteevne på det valgte arbeidsstedet. CSV-en viser beregnet normal og redusert lysbuestrøm, maksimal dokumentert total brytetid og kilden til hver anvendt tid. [Eksempel på to arbeidssteder og dekning per vernfamilie](docs/lysbue-verndekning.md)
+Velg **Eksporter tidsgrunnlag for vern…** i lysbuevinduet for å kontrollere de 1 185 overstrømsvernene i katalogutvalget mot strømmer og bryteevne på det valgte arbeidsstedet. CSV-en viser beregnet normal og redusert lysbuestrøm, maksimal dokumentert total brytetid og kilden til hver anvendt tid. [Eksempel på to arbeidssteder og dekning per vernfamilie](docs/lysbue-verndekning.md)
 
 Med automatisk tidsgrunnlag undersøkes også overgangene mellom dokumenterte verntrinn og mulige energitopper ved konstant brytetid. Bruker du manuelle tider, kan du legge inn en mellomliggende feilstrøm med egne dokumenterte tider. Et punkt over grensen vises selv om tidene ved andre strømmer fortsatt mangler.
 
@@ -153,6 +153,12 @@ For Draka BFOU og RFOU flerleder kraftkabel 0,6/1 kV beregner Voltverk Iz etter 
 For en høytemperaturkabel kan du registrere produsentens strømverdi ved aktuell omgivelsestemperatur, tillatt ledertemperatur, installasjonsvilkår og referanse i en bedriftsrad. Når omgivelsestemperaturen når kabelens tillatte kontinuerlige ledertemperatur, er den termiske marginen brukt opp. Kontroller feilsløyfe og vernets brytetid på nytt ved kabelbytte.
 
 Utstyr → Kabler lar deg opprette bedriftens kabelrader og importere/eksportere dem i semikolonseparert CSV. Eksport gir kolonneoverskriftene. Bibliotek → Produktbibliotek viser standardprofiler og egne profiler. Marker et apparat og velg Bibliotek → Velg vern eller utstyr for å knytte produktdata til tegningen. Utvalget omfatter blant annet ABB S200 og Schneider Acti9 samt eksempler på UPS, transformator, kontaktor, frekvensomformer og lastbryter. Sjekk modell, poltall, spenning og kildereferanse for hvert faktisk apparat.
+
+### Oppdatere og velge vern
+
+Åpne **Utstyr → Verndata**. Velg **Hent fra GitHub** eller **Åpne ZIP…**. Kontroller nye, endrede og utgående profiler før du trykker **Installer oppdatering**. Du kan gå tilbake med **Gjenopprett medfølgende…**. Eksisterende anlegg beholder verndataene sine til du velger en profil på nytt. Se [vernfiler og oppdateringer](docs/vernbibliotek.md).
+
+Velg fabrikat **IEC** for [generiske prøvegrenser for B, C, D og gG](docs/iec-referanser.md). For [elektroniske 24 V-vern](docs/elektroniske-vern.md) velger du kanalstrøm. Kontroller samlet belastning på modulen separat.
 
 Vernkurven viser tilgjengelige strøm–tid-punkter og magnetisk terskel på logaritmiske akser. For de medfølgende ABB-profilene er det termiske båndet avlest fra en kaldstartkurve. For enkelte profiler finnes bare magnetisk utløseområde. Total brytetid, selektivitet og kaskadebeskyttelse krever dokumentasjon for den aktuelle verninnstillingen og vernparet.
 

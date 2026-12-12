@@ -31,6 +31,7 @@ GEAR_TOOLS = {
     "mccb": ("breaker", "Effektbryter", "Effektbryter"),
     "rcd": ("rcd", "Jordfeilbryter", "Jordfeilbryter"),
     "rcbo": ("breaker", "Jordfeilautomat", "Jordfeilautomat"),
+    "electronic_dc": ("breaker", "Elektronisk vern DC", "Elektronisk vern DC"),
     "fuse": ("breaker", "Smeltesikring", "Smeltesikring"),
     "motor_protection": ("motor_protection", "Motorvern", ""),
     "switch": ("switch", "Lastbryter", ""),
@@ -38,13 +39,14 @@ GEAR_TOOLS = {
 }
 GEAR_GROUPS = {
     "Forsyning og fordeling": ("source", "generator", "board", "junction", "junction_box"),
-    "Vern": ("breaker", "mcb", "mccb", "rcd", "rcbo", "fuse", "motor_protection"),
+    "Vern": ("breaker", "mcb", "mccb", "rcd", "rcbo", "fuse", "motor_protection", "electronic_dc"),
     "Brytere og kontaktorer": ("switch", "switch_disconnector", "bus_tie", "contactor"),
     "Omforming og UPS": ("transformer", "ups", "inverter", "vfd"),
     "Belastninger": ("load", "motor", "socket", "lamp"),
 }
 DRAW_TOOLS = {**NAMES, "generator": "Generator", **{k: v[1] for k, v in GEAR_TOOLS.items()}}
 GEAR_ALIASES = {
+    "elektronisk vern dc": "electronic_dc",
     "mcb": "mcb", "automatsikring": "mcb", "automatsikring dc": "mcb",
     "mccb": "mccb", "acb": "mccb", "effektbryter": "mccb",
     "rcbo": "rcbo", "jordfeilautomat": "rcbo", "rcd": "rcd", "rccb": "rcd", "jordfeilbryter": "rcd",

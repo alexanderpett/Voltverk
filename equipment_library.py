@@ -55,7 +55,7 @@ class SourceText(tk.Text):
             webbrowser.open(self.get(start, end))
 
 
-def supplied_profiles():
+def _builtins():
     profiles = []
     for amps, char, poles in (
         (a, c, n)
@@ -159,6 +159,32 @@ def supplied_profiles():
     return profiles
 
 
+def bundled_devices():
+    """Export only attributed producer data. User profiles and IEC overlays stay separate."""
+    result = []
+    for row in _builtins():
+        if row["kind"] not in PROTECTIVE_KINDS:
+            continue
+        data = row["data"]
+        if data.get("curve_points"):
+            data.setdefault("curve_time_kind", "trip")
+        elif data.get("curve_points") == []:
+            del data["curve_points"]
+        result.append(row)
+    return result
+
+
+def supplied_profiles(path=None):
+    from vern_reference import reference_profiles
+    from vern_store import current
+
+    version, profiles = current(path)
+    for row in profiles:
+        row["catalogue_version"] = version
+    other = [r for r in _builtins() if r["kind"] not in PROTECTIVE_KINDS]
+    return [*profiles, *other, *reference_profiles()]
+
+
 def checked_points(rows):
     parsed = []
     for row in rows:
@@ -233,12 +259,8 @@ def validate_profile(profile):
 
 class Library:
     def __init__(self, path=None):
-        base = Path(
-            os.environ.get("LOCALAPPDATA")
-            or os.environ.get("XDG_DATA_HOME")
-            or Path.home() / ".local" / "share"
-        )
-        self.path = Path(path) if path else base / "Voltverk" / "utstyr.sqlite3"
+        from vern_store import database
+        self.path = Path(path) if path else database()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._open()) as con, con:
             con.execute(
@@ -250,14 +272,14 @@ class Library:
 
     def all(self):
         with closing(self._open()) as con, con:
-            return supplied_profiles() + [
+            return supplied_profiles(self.path) + [
                 json.loads(row[0])
                 for row in con.execute("SELECT payload FROM profiles ORDER BY rowid")
             ]
 
     def save(self, profile):
         profile = validate_profile(profile)
-        if any(x["id"] == profile["id"] for x in supplied_profiles()):
+        if any(x["id"] == profile["id"] for x in supplied_profiles(self.path)):
             raise ValueError("Lagre en egen kopi av katalogprofilen.")
         with closing(self._open()) as con, con:
             con.execute(
@@ -324,7 +346,13 @@ def curve_bases(data):
     from protection_characteristics import setting_characteristic
     from time_current import positive, thermal_points
 
+    if data.get("reference_family"):
+        return ("IEC-referanse",)
     bases = []
+    if data.get("dc_trip_points"):
+        from vern_electronic import display_points
+        if display_points(data, "DC"):
+            bases.append("Elektronisk utkobling")
     source = str(data.get("curve_ref") or "").strip()
     if data.get("protection_model") and setting_characteristic(data) is not None:
         bases.append("Innstillingsmodell")
@@ -353,6 +381,8 @@ def curve_bases(data):
     zone = source and not data.get("curve_invalidated_by") and valid_range(data.get("instantaneous_a"))
     pickup = stamped("equipment_ref") and (positive(data.get("magnetic_setting_a"))
              or valid_range(data.get("magnetic_setting_range_a")) or valid_range(data.get("short_pickup_ir_range")))
+    if data.get("residual_tests") and data.get("residual_ref"):
+        bases.append("Jordfeilprøver")
     if zone or pickup:
         bases.append("Utløseterskler")
     if not bases:
@@ -363,6 +393,8 @@ def curve_bases(data):
 def test_time(point):
     def seconds(v):
         return format(v, ".10g").replace(".", ",") + " s"
+    if point.lower_s is not None and point.lower_s == point.upper_s:
+        return seconds(point.upper_s)
     times = []
     if point.lower_s is not None:
         times.append(("≥ " if point.lower_inclusive else "> ") + seconds(point.lower_s))
@@ -372,9 +404,12 @@ def test_time(point):
 
 
 def curve_basis_text(data, *, include_points=True):
-    from mcb_characteristic import test_points
+    from vern_reference import display_points as test_points
     bases = curve_bases(data)
     notes = {
+        "IEC-referanse": "Standardens prøvegrenser. Total brytetid må dokumenteres for valgt produkt.",
+        "Elektronisk utkobling": "Strøm og utkoblingstid for én kanal ved oppgitte vilkår. Kontroller strømforsyningen.",
+        "Jordfeilprøver": "Prøvene gjelder differansestrøm. Kortslutning krever eget grunnlag.",
         "Innstillingsmodell": "Tilgjengelige tidsområder avhenger av vernets registrerte innstillinger.",
         "Produktkurve": "Produsentens tidsbånd er tilgjengelig mellom de registrerte strømpunktene.",
         "Prøvepunkter I1–I5": "Prøvepunktene angir resultat, tidsgrense og starttilstand ved bestemte prøvestrømmer.",
@@ -386,19 +421,33 @@ def curve_basis_text(data, *, include_points=True):
     lines = ["Kurvegrunnlag · " + " · ".join(bases), notes[bases[0]]]
     if data.get("curve_conditions"):
         lines.append(str(data["curve_conditions"]))
+    if data.get("catalogue_version"):
+        lines.append("Vernbibliotek " + str(data["catalogue_version"]))
+    if data.get("residual_tests") and data.get("residual_ref"):
+        lines.append("Jordfeilprøver · " + str(data.get("residual_conditions", "")))
+        for item in data["residual_tests"]:
+            if not isinstance(item, dict):
+                continue
+            outcome = "Skal holde" if item.get("outcome") == "no_trip" else "Skal løse ut"
+            if item.get("lower_s") is not None:
+                outcome += f" · ≥ {item['lower_s']} s"
+            if item.get("upper_s") is not None:
+                outcome += f" · ≤ {item['upper_s']} s"
+            lines.append(f"{item.get('current_ma', '–')} mA · {outcome}".replace(".", ","))
     if data.get("curve_setting_a"):
-        lines.append(f"Kurvens referanseinnstilling Ir = {data['curve_setting_a']} A.")
+        purpose = "Valgt kanalstrøm In" if data.get("dc_trip_points") else "Kurvens referanseinnstilling Ir"
+        lines.append(f"{purpose} = {data['curve_setting_a']} A.")
     points = test_points(data)
     if points and include_points:
         lines.append("")
         for point in points:
-            amps = format(point.current_a, ".10g").replace(".", ",")
+            amps = ("> " if getattr(point, "above_threshold", False) else "") + format(point.current_a, ".10g").replace(".", ",")
             lines.append(f"{point.label} · {amps} A · {test_time(point)} · {point.outcome}\n   {point.condition}")
     for key in ("i2", "i5"):
         value, source = data.get(key + "_a"), str(data.get(key + "_ref") or "").strip()
         if value and source:
             lines.append(f"{key.upper()} · {value} A · Oppgitt strøm i prosjektets verndata.")
-    refs = [data.get("curve_ref"), *(p.reference for p in points), data.get("bound_ref"),
+    refs = [data.get("residual_ref"), data.get("curve_ref"), *(p.reference for p in points), data.get("bound_ref"),
             data.get("trip_ref"), data.get("i2_ref"), data.get("i5_ref"), data.get("equipment_ref")]
     refs = list(dict.fromkeys(line.strip() for v in refs if v for line in str(v).splitlines() if line.strip()))
     if refs:
@@ -411,7 +460,7 @@ def facet_value(row, key):
     if key == "device_class":
         return device_class(row)
     if key == "basis":
-        return curve_bases(data)[0] if row["kind"] in ("breaker", "motor_protection") else "–"
+        return curve_bases(data)[0] if row["kind"] in PROTECTIVE_KINDS else "–"
     if key == "make":
         return str(data.get("manufacturer") or "Ukjent")
     if key == "poles":
@@ -459,7 +508,7 @@ def filter_profiles(
         and (amps is None or p["data"].get("rating") == amps)
         and (rating != "Ukjent" or p["data"].get("rating") is None)
         and (device_class in ("", "Alle") or facet_value(p, "device_class") == device_class)
-        and (basis in ("", "Alle") or p["kind"] in ("breaker", "motor_protection") and basis in curve_bases(p["data"]))
+        and (basis in ("", "Alle") or p["kind"] in PROTECTIVE_KINDS and basis in curve_bases(p["data"]))
         and (trip_unit in ("", "Alle") or facet_value(p, "trip_unit") == trip_unit)
     ]
 
@@ -1074,7 +1123,7 @@ class EquipmentDialog:
             # Each choice narrows the options to its right. A class or make change
             # clears only later selections that no longer exist in that catalogue slice.
             for key, widget in self.facet_widgets.items():
-                values = ({basis for row in matching if row["kind"] in ("breaker", "motor_protection")
+                values = ({basis for row in matching if row["kind"] in PROTECTIVE_KINDS
                            for basis in curve_bases(row["data"])} if key == "basis" else
                           {facet_value(row, key) for row in matching})
                 if key == "device_class" and self.initial and profile_variant(self.initial) != "breaker":
@@ -1388,7 +1437,7 @@ class EquipmentDialog:
                 text = "\n\n".join(concise)
 
         if self.basis_view is not None and self.pages.index("current") == 2:
-            from mcb_characteristic import test_points
+            from vern_reference import display_points as test_points
             from protection_picker import characteristic_data
             self.basis_title.configure(text=row["name"] if row else "Ingen treff")
             self.test_table.delete(*self.test_table.get_children())
@@ -1400,12 +1449,12 @@ class EquipmentDialog:
                 if local.get("_curve_warning"):
                     self.basis_description = local["_curve_warning"] + "\n\n" + self.basis_description
                 for point in points:
-                    amps = format(point.current_a, ".10g").replace(".", ",") + " A"
+                    amps = ("> " if getattr(point, "above_threshold", False) else "") + format(point.current_a, ".10g").replace(".", ",") + " A"
                     item = self.test_table.insert("", "end", values=(point.label, amps, test_time(point), point.outcome, point.condition))
                     self.test_items[item] = point
                 self.test_table.configure(height=max(1, len(points)))
                 if not points:
-                    self.test_table.insert("", "end", values=("–", "–", "–", "Ingen I1–I5-prøvepunkter", ""))
+                    self.test_table.insert("", "end", values=("–", "–", "–", "Ingen prøvepunkter", ""))
             self.show_test_details()
         elif self.basis_view is None and row and row["kind"] in ("breaker", "motor_protection"):
             text = curve_basis_text(d) + "\n\n" + text
@@ -1503,7 +1552,7 @@ class EquipmentDialog:
         if row and row.get("installed"):
             return self.capture()
         if row:
-            if row["id"] in {r["id"] for r in supplied_profiles()}:
+            if row["id"] in {r["id"] for r in supplied_profiles(self.lib.path)}:
                 row.pop("id")
                 row["name"] += " · kopi"
             self.save_form(row)
@@ -1512,7 +1561,7 @@ class EquipmentDialog:
         row = self.current()
         if not row or row.get("installed"):
             return
-        if row["id"] in {r["id"] for r in supplied_profiles()}:
+        if row["id"] in {r["id"] for r in supplied_profiles(self.lib.path)}:
             messagebox.showinfo(
                 "Utstyrsbibliotek",
                 "Den leverte katalogprofilen kan kopieres til en egen profil.",
@@ -1674,7 +1723,10 @@ def apply_equipment(node, profile):
             "start_case",
         )
     )
-    identity.add("order_code")
+    identity.update(("order_code", "catalogue_version", "reference_family", "pole_configuration",
+                     "residual_tests", "residual_conditions", "residual_ref", "dc_trip_points", "dc_channels",
+                     "dc_module_max_a", "dc_settings_a", "dc_limit_factor", "dc_switching_capacity_a",
+                     "dc_voltage_range_v", "dc_nominal_v"))
     if node["kind"] in ("breaker", "motor_protection"):
         identity.update(
             (
@@ -1730,6 +1782,8 @@ def apply_equipment(node, profile):
     if isinstance(keep.get("febdok_equipment"), dict) and keep["febdok_equipment"].get("status") == "source":
         keep["febdok_equipment"]["status"] = "replaced"
     keep.update(values)
+    if profile.get("catalogue_version"):
+        keep["catalogue_version"] = profile["catalogue_version"]
     keep["equipment_profile_id"] = row["id"]
     keep["equipment_profile_fields"] = list(values)
     return keep

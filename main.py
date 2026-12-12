@@ -249,7 +249,7 @@ class App(HistoryMixin, EditorMixin):
                 ("Brukerveiledning", self.guide),
                 ("Faggrunnlag", lambda: webbrowser.open((BASE / "Faggrunnlag.html").as_uri())),
                 ("Importmerknader", self.import_notes),
-                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2026.12.0 · PC-utgave\nProsjektformat 2", parent=self.root)),
+                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2026.12.1 · PC-utgave\nProsjektformat 2", parent=self.root)),
             ],
         )
         view = menubar.nametowidget(menubar.entrycget("Vis", "menu"))
@@ -1310,6 +1310,10 @@ class App(HistoryMixin, EditorMixin):
         from report_print import report_dialog
 
         report_dialog(self)
+
+    def vern_updates(self):
+        from vern_updates import open_catalogue
+        open_catalogue(self.root)
 
     def library(self):
         from equipment_library import manage_equipment

@@ -89,6 +89,8 @@ class Curve:
     system: str
     transitions: tuple = ()
     mcb_tests: tuple = ()
+    # Rectangles (A min, A max, s min, s max) are strictly display-only.
+    reference_windows: tuple = ()
 
     def band_at(self, current_a):
         """Drawing bounds (s). Includes all applicable bands if their domains overlap."""
@@ -105,7 +107,7 @@ def curve_evidence(data, system=None):
     """Resolve documented, compatible bands without turning pickup values into trip times."""
     from time_current import compatible_data, sources_for_plot, thermal_points
     from protection_characteristics import setting_characteristic
-    from mcb_characteristic import test_points
+    from vern_reference import display_points, display_windows, NOTICE
 
     bus = _ac_dc(system)
     family = _ac_dc(data.get("operating_system"))
@@ -204,11 +206,18 @@ def curve_evidence(data, system=None):
         notes.append("Strømart ved vernestedet er ikke angitt.")
     if not bands:
         notes.append("Ingen dokumentert tidskurve ved de valgte innstillingene.")
-    mcb_tests = test_points(data, system)
+    mcb_tests = display_points(effective, system)
+    windows = ()
+    if (bus or family) != "DC" and not (bands or transitions or thresholds or limits):
+        windows = display_windows(mcb_tests)
+    if windows:
+        notes.append(NOTICE)
+    if mcb_tests and mcb_tests[0].condition.startswith("Antatt IEC"):
+        notes.append("Prøvepunktene forutsetter IEC 60898-1. Samsvar for denne artikkelen er ikke dokumentert.")
     if mcb_tests and mcb_tests[-1].label == "I4":
         notes.append("I5 for D-karakteristikk avhenger av utførelsen. Oppgi produsentens øvre magnetiske prøvestrøm.")
     return Curve(tuple(bands), tuple(thresholds), tuple(limits), tuple(dict.fromkeys(notes)),
-                 bus or family, tuple(transitions), mcb_tests)
+                 bus or family, tuple(transitions), mcb_tests, windows)
 
 
 @dataclass(frozen=True)

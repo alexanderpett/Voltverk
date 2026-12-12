@@ -34,6 +34,9 @@ class ManufacturerCurveTests(unittest.TestCase):
             ("Siemens-5SL6214-7", 2.55, (7.2, 49), "trip"),
             ("ABB-S203-D16", 6, (.46, 9.2), "trip"),
             ("SE-A9F74116", 2, (6.2, 140), "clearing"),
+            ("Schneider Electric-A9F85370", 2, (12, 78), "clearing"),
+            ("Schneider Electric-A9F94316", 2, (6.2, 140), "clearing"),
+            ("Schneider Electric-A9N18389", 2, (12, 220), "clearing"),
         )
         for sku, multiple, times, kind in cases:
             with self.subTest(sku=sku):

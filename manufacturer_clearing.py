@@ -8,8 +8,9 @@ from math import inf, nextafter
 from cable_catalog import temperature_value
 from engine import number, ref
 from manufacturer_curves import SCHNEIDER_CURVES, graphical_mcb_profiles
+from vern_clearing_catalog import TEST_THRESHOLD, clearing_profiles
 
-IC60_REF = ("Schneider Electric CA908024E v4.1, s. 2–3, total brytetid i magnetområdet. "
+ACTI9_REF = ("Schneider Electric CA908024E v4.1, s. 2–3, total brytetid i magnetområdet. "
             + SCHNEIDER_CURVES.split("#")[0] + "#page=1")
 
 
@@ -24,7 +25,7 @@ class ClearingDomain:
 
 
 @lru_cache(maxsize=1)
-def _ic60_articles():
+def _acti9_articles():
     # Use the approved order lists, including distinct 2P, 3P and 4P orders.
     from protective_catalog import _schneider_ic60n_2p
     from vern_schneider_catalog import schneider_profiles
@@ -37,11 +38,16 @@ def _ic60_articles():
                 and 6 <= data["rating"] <= 63 and data["curve_ref"].endswith(SCHNEIDER_CURVES)
                 and ("iC60N" in row["name"] or "iC60H" in row["name"])):
             articles[data["order_code"]] = data
+    # The additional profiles are cross-checked against the manufacturer
+    # ordering tables. Local imports never extend this trust list implicitly.
+    for row in clearing_profiles():
+        data = row["data"]
+        articles[data["order_code"]] = data
     return articles
 
 
-def _ic60(data):
-    original = _ic60_articles().get(ref(data, "order_code"))
+def _acti9(data):
+    original = _acti9_articles().get(ref(data, "order_code"))
     if original is None or any(data.get(key) != original[key] for key in
                                ("manufacturer", "model", "characteristic", "device_class", "operating_system")):
         return None
@@ -52,7 +58,9 @@ def _ic60(data):
             or data.get("ir_a") not in (None, "") and number(data, "ir_a") != original["rating"]
             or any(data.get(k) not in ("", None) for k in incompatible_settings)
             or data.get("short_i2t")
-            or data.get("instantaneous_a", original["instantaneous_a"]) != original["instantaneous_a"]
+            or any(data.get(key) != original.get(key) for key in
+                   ("instantaneous_a", "curve_points", "curve_time_kind", "curve_conditions",
+                    "curve_ref", "curve_graphics", "product_standard"))
             or data.get("_curve_warning") or data.get("curve_invalidated_by")):
         return None
     return original
@@ -60,15 +68,27 @@ def _ic60(data):
 
 def clearing_source(data):
     """Return the manufacturer document for a recognised fixed device."""
-    return IC60_REF if _ic60(data) is not None else ""
+    return ACTI9_REF if _acti9(data) is not None else ""
 
 
 def operating_temperature_conflict(data, context):
-    """Explain a known departure from the breaker's rated ambient conditions."""
+    """Explain missing or incompatible ambient data for a supported breaker."""
     temperatures = (context.get("board_temperature_c"), data.get("board_temperature_c"))
-    if all(v in (None, "") for v in temperatures) or _ic60(data) is None:
+    original = _acti9(data)
+    if original is None:
         return ""
-    low, high = -35, 70  # Acti9 catalogue 2017, iC60N/H, PDF pp. 9 and 11.
+    # Acti9 catalogue 2017, iC60N/H pp. 9, 11, C120N/H pp. 19, 21.
+    code = original["order_code"]
+    if code.startswith("A9N"):
+        family, low, high = "C120", -30, 70
+    elif code.startswith("A9F9"):
+        # No ambient range assumed from the MA-only iC60L data sheet.
+        # Restrict these articles to the stated reference temperature.
+        family, low, high = "iC60L", 30, 30
+        if all(raw in (None, "") for raw in temperatures):
+            return "Temperaturen ved vernet mangler. Tidsgrunnlaget for iC60L krever dokumentert 30 °C."
+    else:
+        family, low, high = "iC60", -35, 70
     for raw in temperatures:
         if raw in (None, ""):
             continue
@@ -77,8 +97,10 @@ def operating_temperature_conflict(data, context):
         except ValueError as error:
             return str(error)
         if not low <= temperature <= high:
+            if low == high:
+                return f"Tidsgrunnlaget for {family} krever dokumentert temperatur på {low} °C ved vernet."
             return (f"Temperaturen ved vernet er {temperature:g} °C. "
-                    f"Dokumentert driftsområde for iC60 er {low} til +{high} °C.")
+                    f"Dokumentert driftsområde for {family} er {low} til +{high} °C.")
     return ""
 
 
@@ -86,7 +108,7 @@ def clearing_domains(data, context, fault_type="3P"):
     """Published total-clearing bounds for the specified installed AC duty."""
     from fault_trip_evidence import _capacity, operating_voltage_conflict
 
-    original = _ic60(data)
+    original = _acti9(data)
     if original is None:
         return ()
     system = context.get("system")
@@ -98,6 +120,8 @@ def clearing_domains(data, context, fault_type="3P"):
             or context.get("current_is_device_current") is False or context.get("sustained") is False):
         return ()
     if operating_temperature_conflict(data, context):
+        return ()
+    if original["poles"] == 1 and fault_type == "LL":
         return ()
     applied_voltage = number(context, "operating_voltage_v") if "operating_voltage_v" in context else volts
     if not applied_voltage or applied_voltage > (230 if original["poles"] == 1 else 400) or operating_voltage_conflict(data, applied_voltage):
@@ -112,9 +136,12 @@ def clearing_domains(data, context, fault_type="3P"):
     amps = original["rating"]
     # The manufacturer says 'exceeds'. Use the upper threshold in its IEC
     # diagram, and do not cross into the high-current limiting-curve method.
-    pickup = (5 if original["characteristic"] == "B" else 10) * amps
+    # Use the higher of the printed IEC figure and the catalogue tolerance.
+    # For iC60N/H D this is 12 × 1.20 = 14.4, above the diagram's 14.
+    pickup = max(TEST_THRESHOLD[original["characteristic"]][1] * amps,
+                 original["instantaneous_a"][1])
     low = nextafter(pickup, inf)
     high = min(20 * amps, duty, installed)
     if low > high:
         return ()
-    return (ClearingDomain(low, high, .010, IC60_REF, "Magnetutløser", pickup),)
+    return (ClearingDomain(low, high, .010, ACTI9_REF, "Magnetutløser", pickup),)

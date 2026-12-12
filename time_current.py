@@ -28,6 +28,10 @@ def thermal_points(rows):
 
 def fields_for_curve(data):
     keys = (
+        "reference_family",
+        "dc_trip_points",
+        "dc_settings_a",
+        "dc_voltage_range_v",
         "curve_ref",
         "curve_conditions",
         "curve_time_kind",
@@ -105,7 +109,7 @@ def resolve_device(node, profiles):
     data = fields_for_curve(node.get("data", {}))
     archived = bool(
         data.get("curve_ref")
-        and (data.get("curve_points") or data.get("instantaneous_a"))
+        and (data.get("curve_points") or data.get("instantaneous_a") or data.get("dc_trip_points"))
     )
     source = node.get("data", {})
 

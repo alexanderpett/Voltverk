@@ -175,6 +175,18 @@ LOAD = ActivePowerField("kw", "Aktiv inngangseffekt P (kW)", minimum=0)
 PF = Field("pf", "Effektfaktor cos φ (AC)", positive=True, maximum=1)
 SOCKET_RATING = Field("rating", "Stikkontaktens merkestrøm (A)", positive=True)
 RATING = Field("rating", "Merkestrøm In (A)", positive=True)
+
+
+def electronic_channel_fields(data):
+    """A catalogue channel has a documented preset. Change it in the device picker."""
+    from vern_electronic import channel_details
+
+    fields = () if channel_details(data) else (replace(RATING, label="Kanalstrøm In (A)"),)
+    if data.get("adjustable_ir") or data.get("ir_a") is not None:
+        fields += TRIP_SETTING
+    return fields
+
+
 CABLE = (
     Field("length", "Énveis kabellengde (m)", positive=True),
     Field("area", "Ledertverrsnitt (mm²)", positive=True),
@@ -597,6 +609,9 @@ def review_input_change(kind, before, values, edited):
         return notice.strip()
 
     if kind in ("breaker", "motor_protection", "rcd"):
+        product_fields = values.get("equipment_profile_fields", ())
+        if "description" in changed and "description" in product_fields:
+            values["equipment_profile_fields"] = [k for k in product_fields if k != "description"]
         if any(
             k in edited and values.get(k) != before.get(k)
             for k in ("ir_a", "adjustable_ir")
@@ -612,12 +627,19 @@ def review_input_change(kind, before, values, edited):
             notice = "Innstillingen er endret. Bekreft tilhørende utløserdata."
         if any(
             k in edited and values.get(k) != before.get(k)
-            for k in ("manufacturer", "model", "rating")
+            for k in ("manufacturer", "model", "rating", "order_code")
         ):
             cleared = []
             for k in (
                 *(field.key for field in BOUND),
                 "order_code",
+                "gtin", "etim_class", "etim_release",
+                "dc_trip_max_a", "dc_trip_voltage", "dc_connection_ref",
+                *(("description",) if "description" in product_fields else ()),
+                "catalogue_version", "reference_family", "pole_configuration",
+                "residual_tests", "residual_conditions", "residual_ref",
+                "dc_trip_points", "dc_voltage_range_v", "dc_nominal_v", "dc_channels",
+                "dc_module_max_a", "dc_settings_a", "dc_limit_factor", "dc_switching_capacity_a",
                 "equipment_profile_id",
                 "ir_a",
                 "adjustable_ir",
@@ -1114,7 +1136,19 @@ class Inspector(ttk.Frame):
                 self._data_group("Skjøteledning · utkobling", EXTENSION_FAULT)
         if kind == "rcd":
             self._data_group("Jordfeilbryter", (RATING, *RCD_DATA), True)
-        if kind in ("breaker", "motor_protection"):
+        if gear_type(kind, data) == "electronic_dc":
+            from vern_electronic import channel_details
+
+            channel = self._group("Elektronisk vern DC", True)
+            for name, value in channel_details(data):
+                ttk.Label(channel, text=f"{name} · {value}", wraplength=220).pack(anchor="w")
+            for field in electronic_channel_fields(data):
+                self._field(channel, field, data.get(field.key))
+            ttk.Label(channel, text="Bruk «Velg vern…» for å bytte kanalstrøm og utkoblingsdata.",
+                      wraplength=220).pack(anchor="w", pady=(5, 0))
+            self._data_group("Last og overlastvern", (BASELINE, *PROTECTION))
+            self._data_group("Dokumentert total brytetid DC", DC_TRIP)
+        elif kind in ("breaker", "motor_protection"):
             if gear_type(kind, data) == "rcbo":
                 self._data_group("Jordfeilvern", RCD_DATA)
             self._data_group(

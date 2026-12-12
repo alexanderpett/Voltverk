@@ -20,7 +20,7 @@ LABELS = {
     "delete": "Slett", "rotate_selection": "Roter", "fit": "Tilpass", "find": "Finn",
     "reset_route": "Automatisk", "straighten_route": "Rett linje",
     "equipment": "Velg vern", "cable_table": "Velg kabel", "library": "Produkter",
-    "cable_library": "Kabler", "open_circuit": "Åpne kurs", "connect_spare": "Ledig avgang",
+    "vern_updates": "Verndata", "cable_library": "Kabler", "open_circuit": "Åpne kurs", "connect_spare": "Ledig avgang",
     "motor_starter": "Motorstarter / feeder", "run_checks": "Beregn", "drawing_mode": "Tegning",
     "end_results": "Kursender", "fix": "Vurder tiltak", "current_chart": "Selektivitet",
     "open_arc_study": "Lysbuestudie", "scenarios": "Driftsscenario", "upstream": "Nettdata",
@@ -50,7 +50,7 @@ TABS = {
     "Utstyr": {
         "Kurser": ("open_circuit", "connect_spare", "motor_starter"),
         "Utstyrsvalg": ("equipment", "cable_table"),
-        "Bibliotek": ("library", "cable_library"),
+        "Bibliotek": ("library", "cable_library", "vern_updates"),
     },
     "Kontroll": {
         "Beregning": ("run_checks", "drawing_mode", "end_results", "fix"),
@@ -149,6 +149,11 @@ def _action_icon(canvas, key, pen):
         if key == "cable_table":
             stroke(12, 15, 14, 21)
             stroke(15, 15, 17, 21)
+    elif key == "vern_updates":
+        stroke(2, 7, 6, 3, 16, 3, 20, 7, 20, 10)
+        stroke(15, 6, 20, 10, 23, 5)
+        stroke(21, 16, 17, 20, 7, 20, 3, 16, 3, 13)
+        stroke(0, 17, 3, 13, 8, 17)
     elif key == "open_arc_study":
         stroke(13, 1, 4, 13, 10, 13, 8, 22, 19, 9, 13, 9, 13, 1)
     elif key == "current_chart":

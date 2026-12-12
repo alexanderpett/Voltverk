@@ -50,6 +50,7 @@ project project_options project_history_ui project_sessions protection_picker
 protection_characteristics protection_curves protection_study protective_catalog remedies report report_print result_values special_checks
 shock_protection spare_feeder spreadsheet standard_basis standard_profile_ui table_import
 thermal_withstand time_current upstream ups_operation
+vern_additions vern_clearing_catalog vern_electronic vern_reference vern_exchange vern_store vern_updates vern_etim
 vern_abb_catalog vern_industrial_catalog vern_schneider_catalog vern_siemens_catalog
 """.split())
 PUBLIC_DATA = (
@@ -79,12 +80,12 @@ except Exception:
     ctypes.windll.user32.MessageBoxW(None, traceback.format_exc(), 'Voltverk', 16)
     raise SystemExit(1)
 """
-INSTRUCTIONS = """Voltverk 2026.12.0 for Windows x64
+INSTRUCTIONS = """Voltverk 2026.12.1 for Windows x64
 
 Velg «Pakk ut alle» på ZIP-filen, åpne mappen Voltverk og dobbeltklikk
 Voltverk.exe. Hele mappen kan flyttes samlet. Programmet kjører lokalt.
 
-Ved oppgradering lagrer du åpne tegninger, avslutter Voltverk og pakker ut 2026.12.0
+Ved oppgradering lagrer du åpne tegninger, avslutter Voltverk og pakker ut 2026.12.1
 i en ny mappe. Åpne en eksisterende .voltverk-fil fra Fil-menyen. Last ned og
 ta vare på sikkerhetskopier av eventuelle dokumenter som ligger i den gamle
 programmappen før du fjerner den. Utstyrsbiblioteket følger brukerprofilen.

@@ -57,6 +57,8 @@ IDENTITY = (
     "dc_trip_max_a",
     "dc_trip_voltage",
     "dc_connection_ref",
+    "dc_trip_points",
+    "dc_voltage_range_v",
     "rcd_ma",
     "residual_ma",
     "rcd_type",
@@ -165,6 +167,9 @@ def characteristic_data(data, context):
         reason = "Strømart må være dokumentert for både kurs og vern."
     elif apparatus not in (bus, "AC" if bus.startswith("AC") else "DC"):
         reason = "Vernets oppgitte strømart eller fasetall avviker fra kursen."
+    elif bus == "DC" and data.get("dc_voltage_range_v"):
+        from vern_electronic import voltage_conflict
+        reason = voltage_conflict(data, positive(voltage))
     elif bus in ("AC1", "AC3") and (conflict := operating_voltage_conflict(
         data, context.get("operating_voltage_v", voltage if bus == "AC1" or positive(data.get("poles")) in (3, 4) else None)
     )):
@@ -263,10 +268,15 @@ class Screening:
 
     def _voltage_conflict(self, data):
         system = self.context.get("system")
+        if system == "DC" and data.get("dc_voltage_range_v"):
+            from vern_electronic import voltage_conflict
+            conflict = voltage_conflict(data, positive(self.context.get("voltage_v")))
+            return Result("Avvik", conflict) if conflict else None
         if system not in ("AC1", "AC3"):
-            return ""
+            return None
         voltage = self.pair_voltage if positive(data.get("poles")) in (1, 2) else self.context.get("voltage_v")
-        return operating_voltage_conflict(data, voltage)
+        conflict = operating_voltage_conflict(data, voltage)
+        return Result("For høy spenning", conflict) if conflict else None
 
     def breaking(self, row):
         if self.installed["kind"] == "rcd" or row.get("kind") == "rcd":
@@ -285,7 +295,7 @@ class Screening:
         if former is not None and str(former) != str(data.get("poles")) and not self._confirm_pair(data):
             return Result("Sjekk poltall", "Poltallet avviker fra eller mangler i forhold til montert vern.")
         if conflict := self._voltage_conflict(data):
-            return Result("For høy spenning", conflict)
+            return conflict
         fault = ctx.get("ik_max_a")
         if not ctx.get("ik_max_for_breaking") or not fault:
             return Result("Mangler Ik", "Maksimal prospektiv kortslutningsstrøm med relevant feiltype ved vernets monteringssted mangler.")
@@ -415,8 +425,7 @@ class Screening:
             )
             return (entry, entry, entry, entry)
         if conflict := self._voltage_conflict(data):
-            entry = Result("For høy spenning", conflict)
-            return (entry, entry, entry, entry)
+            return (conflict,) * 4
         application = ("Bekreft hvilke ledere som skal brytes og apparatets polkobling ved bytte mellom 1P og 2P."
                        if self._confirm_pair(data) else "")
         if not row.get("installed") and former.get("poles") and not data.get("poles"):

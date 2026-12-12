@@ -117,6 +117,10 @@ class CircuitDraft:
                   "endpoint_time_limit", "endpoint_time_ref", "endpoint_time_override", "endpoint_time_reason",
                   *STANDARD_FIELDS}
         shared.update(k for k in data if k.startswith("skip_") or k.endswith("_rule_ref"))
+        if "description" in data.get("equipment_profile_fields", ()):
+            # Product text can include a channel current and voltage range.
+            # Keep it with the product, unlike a user-entered course description.
+            shared.discard("description")
         saved = obj.setdefault("inactive_switchgear_data", {})
         returning = saved.pop(variant, {})
         saved[old] = {k: v for k, v in data.items() if k not in shared}

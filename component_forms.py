@@ -191,7 +191,8 @@ def refresh_inheritance(project, obj, inputs, inherited, context):
 # Editable lists, not product defaults. Never add a value to the drawing merely
 # because the user opens a field, a tab or a profile.
 SUGGESTIONS = {
-    "device_class": ("Automatsikring", "Jordfeilautomat", "Effektbryter", "Smeltesikring", "Automatsikring DC"),
+    "device_class": ("Automatsikring", "Jordfeilautomat", "Effektbryter", "Smeltesikring", "Automatsikring DC",
+                     "Elektronisk vern DC"),
     "poles": ("1", "2", "3", "4"),
     "rating": ("6", "10", "13", "16", "20", "25", "32", "40", "50", "63", "80", "100", "125", "160", "250", "400", "630"),
     "residual_ma": ("10", "30", "100", "300", "500"),

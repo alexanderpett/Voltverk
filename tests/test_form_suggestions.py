@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from circuit_editor import CircuitEditor
 from circuit_fields import CircuitFields
-from equipment_library import EquipmentDialog, Library
+from equipment_library import EquipmentDialog, Library, device_class
 from equipment_types import gear_type
 from inspector import Inspector
 from project import new_project
@@ -129,7 +129,17 @@ class FormSuggestions(unittest.TestCase):
         before = deepcopy(self.project)
         picker = self.picker()
         self.assertEqual(picker.filters["device_class"].get(), "Jordfeilautomat")
-        self.assertEqual(set(picker.rows), {"rcbo", "@installed:Q1"})
+        self.assertEqual(len(picker.rows), 234 + 2)
+        self.assertTrue({"rcbo", "@installed:Q1", "ABB-2CSR256140R1164",
+                         "Schneider Electric-A9D32616"}.issubset(picker.rows))
+        self.assertEqual({device_class(r) for r in picker.rows.values()}, {"Jordfeilautomat"})
+        picker.filters["basis"].set("Jordfeilprøver")
+        self.assertEqual(len(picker.rows), 58)
+        self.assertEqual(picker.tree.set("Schneider Electric-A9D32616", "basis"), "Jordfeilprøver")
+        preview = picker.candidate_project(picker.rows["Schneider Electric-A9D32616"])["nodes"][0]
+        self.assertEqual(gear_type(preview["kind"], preview["data"]), "rcbo")
+        self.assertEqual(preview["data"]["residual_ma"], 30)
+        self.assertEqual(preview["data"]["order_code"], "A9D32616")
         picker.reset_filters()
         picker.tree.selection_set("ABB-S203-C6")
         picker.use()
@@ -154,7 +164,9 @@ class FormSuggestions(unittest.TestCase):
         self.node.update(kind="rcd", name="Q1 · Jordfeilbryter",
                          data=dict(device_class="Jordfeilbryter", residual_ma=30))
         picker = self.picker()
-        self.assertEqual(set(picker.rows), {"residual", "@installed:Q1"})
+        self.assertEqual(len(picker.rows), 95 + 2)
+        self.assertTrue({"residual", "@installed:Q1", "Schneider Electric-A9R51240"}.issubset(picker.rows))
+        self.assertEqual({device_class(r) for r in picker.rows.values()}, {"Jordfeilbryter"})
         self.assertFalse(picker.screening.context["chain"])
         self.assertEqual(picker.tree.set("residual", "fit"), "Uavklart")
         picker.reset_filters()

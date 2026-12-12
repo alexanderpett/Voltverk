@@ -1,17 +1,31 @@
 # Produsentgrunnlag for total brytetid
 
-Kontrollert 10. desember 2026 mot det åpne vernbibliotekets 514 artikkelnumre. En anvendbar tid dekker intervallet fra feilen oppstår til vernet har brutt strømmen. Det krever samsvar mellom dokumentet og installert artikkel, utløser, innstilling, polkobling, spenning, frekvens og strøm gjennom vernet. Den prospektive kortslutningsstrømmen ved vernet må ligge innenfor dokumentert bryteevne. En lysbuestrøm ved arbeidsstedet kan være langt lavere. [Artikkelvis kontroll og regneeksempler](lysbue-verndekning.md)
+Første kontroll 10. desember 2026 omfattet 514 artikkelnumre. Den 12. desember ble 437 flere Acti9-artikler kontrollert mot Schneiders bestillingslister og tidsgrunnlag. En anvendbar tid dekker intervallet fra feilen oppstår til vernet har brutt strømmen. Det krever samsvar mellom dokumentet og installert artikkel, utløser, innstilling, polkobling, spenning, frekvens og strøm gjennom vernet. Den prospektive kortslutningsstrømmen ved vernet må ligge innenfor dokumentert bryteevne. En lysbuestrøm ved arbeidsstedet kan være langt lavere. [Artikkelvis kontroll og regneeksempler](lysbue-verndekning.md)
 
-## Schneider Electric Acti9 iC60N og iC60H
+## Schneider Electric Acti9 iC60 og C120
 
-CA908024E, versjon 4.1, trykt side 2, definerer tidene som *total fault current breaking time*. Når kortslutningsstrømmen overstiger magnetterskelen, oppgir produsenten en brytetid under 10 ms. Side 3 angir strømområdene for B og C ved 50/60 Hz AC, med referansetemperatur 30 °C for karakteristikken. For strøm over 20 × In viser produsenten til strømsbegrensningskurver og en tilnærmet beregning fra gjennomsluppet energi og toppstrøm. [Produsentens forklaring, s. 2](https://ckm-content.se.com/ckmContent/sfc/servlet.shepherd/document/download/0691H00000F9sX6QAJ#page=1) · [iC60-figuren, s. 3](https://ckm-content.se.com/ckmContent/sfc/servlet.shepherd/document/download/0691H00000F9sX6QAJ#page=2)
+[CA908024E v4.1, trykt s. 2](https://ckm-content.se.com/ckmContent/sfc/servlet.shepherd/document/download/0691H00000F9sX6QAJ#page=1) definerer tiden som *total fault current breaking time*. Produsenten oppgir under 10 ms når kortslutningsstrømmen overstiger magnetterskelen. Ved mer enn 20 × In viser Schneider til strømbegrensningskurver og en tilnærmet beregning fra gjennomsluppet energi og toppstrøm. Voltverk avgrenser derfor den dokumenterte tidsgrensen til og med 20 × In. [Figurene på s. 3](https://ckm-content.se.com/ckmContent/sfc/servlet.shepherd/document/download/0691H00000F9sX6QAJ#page=2) gjelder IEC/EN 60898-1, vekselstrøm ved 50/60 Hz og referansetemperatur 30 °C.
 
-| Artikkelutførelse | Vedvarende effektivverdi gjennom vernet | Øvre total brytetid i Voltverk |
+| Artikkelutførelse | Vedvarende effektivverdi gjennom vernet | Øvre total brytetid |
 |---|---|---:|
-| Dokumentert iC60N/H med B-karakteristikk | 5 × In < I ≤ 20 × In | 0,010 s |
-| Dokumentert iC60N/H med C-karakteristikk | 10 × In < I ≤ 20 × In | 0,010 s |
+| iC60N/H/L og C120N/H, B | 5 × In < I ≤ 20 × In | 10 ms |
+| iC60N/H/L og C120N/H, C | 10 × In < I ≤ 20 × In | 10 ms |
+| iC60N/H, D | 14,4 × In < I ≤ 20 × In | 10 ms |
+| C120N/H, D | 14 × In < I ≤ 20 × In | 10 ms |
 
-Dette gir et dokumentert strømområde for 94 artikler på 6–63 A, hvorav 50 har tre eller fire poler. Hver kontroll bruker artikkelens bryteevne for den konkrete spenningen og polkoblingen. Når temperaturen ved vernet er kjent, må den ligge innenfor produsentens oppgitte driftsområde fra −35 til +70 °C. Eksempelvis kan et trepolet C63-vern ved 400 V ha en øvre brytetid på 10 ms ved 700 A. Faller strømmen til 610 A i det reduserte lysbuetilfellet, krever det tilfellet et annet tidsgrunnlag. Schneider viser også et termisk eksempel for C20 ved 100 A med brytetid 0,45–6 s. En øvre garantigrense for et helt termisk strømområde kan ikke utledes fra dette enkeltpunktet. [iC60N, bestillingsliste og Icn](https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=8) · [iC60H, bestillingsliste og Icn](https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=11) · [Enkeltpolprøve, VDE 40029044](https://download.se.com/files?p_Doc_Ref=C_Licence_VDE_iC60NH_Ales&p_File_name=VDE_CERTIFICATE_0040029044_60898-1-Ales.pdf#page=2)
+Voltverk bruker den høyeste av figurens øvre terskel og produktets oppgitte toleransegrense. For iC60N/H D gir 12 × In med ±20 % en øvre grense på 14,4 × In. For et D16-vern i disse seriene må strømmen overstige 230,4 A. For et C16-vern er intervallet over 160 A til og med 320 A. En beregnet lysbuestrøm på 170 A kan gi 10 ms, mens et redusert tilfelle på 150 A krever annet tidsgrunnlag. [Grafisk avlesning av den termiske delen](kurveavlesning.md) gir ingen garanti for brytetiden mellom avlesningspunktene.
+
+| Serie og bestillingsliste | Artikler | Utvalg med 1–4 poler | Icn ved dokumentert spenning |
+|---|---:|---|---:|
+| [iC60N, s. 8–9](https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=8) | 171 | B/C 0,5–63 A, D 0,5–40 A | 6 kA |
+| [iC60H, s. 10–11](https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=10) | 168 | B/C 0,5–63 A, D 0,5–40 A | 10 kA |
+| [iC60L, s. 12](https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=12) | 96 | B/C 0,5–40 A | 15 kA |
+| [C120N, s. 18–19](https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=18) | 48 | B/C/D 63, 80, 100 og 125 A | 10 kA |
+| [C120H, s. 20–21](https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=20) | 48 | B/C/D 63, 80, 100 og 125 A | 15 kA |
+
+Dette gir 531 faste vern med et dokumentert strømområde. Av disse har 264 tre eller fire poler. Polkobling, spenning og bryteevne kontrolleres for hvert tilfelle. Ved kjent temperatur kreves −35 til +70 °C for iC60N/H og −30 til +70 °C for C120N/H. For iC60L krever tidsgrensen dokumentert temperatur på 30 °C ved vernet. Den tilstøtende katalogsiden med andre driftsvilkår gjelder MA-utgaven.
+
+For iC60 er bestillingsnumrene også kontrollert mot [VDE 40029044, vedlegg 100A](https://download.se.com/files?p_Doc_Ref=C_Licence_VDE_iC60NH_Ales&p_File_name=VDE_CERTIFICATE_0040029044_60898-1-Ales.pdf#page=7). Kun kombinasjoner som finnes i begge listene er tatt med. Blant annet faller A9F74470, A9F84270, A9F84402, A9F84403 og A9F84404 utenfor. På iC60L angir sifferet 5 i kurveposisjonen K-karakteristikk. For C120 følger artikkelnumrene rad for rad i katalogen, inkludert sprangene i nummerserien for tre- og firepolet C120N med C-karakteristikk.
 
 ## Øvrige undersøkte produktfamilier
 
@@ -24,4 +38,4 @@ Dette gir et dokumentert strømområde for 94 artikler på 6–63 A, hvorav 50 h
 | Eaton FAZ, 48 AC-artikler og 24 DC-artikler | Den europeiske katalogen oppgir *Auslösekennlinien*, magnetterskler og prøvestrømmer. EA-katalogen har egne AC- og DC-karakteristikker for de regionale artiklene. | En øvre tid til fullført bryting ved aktuell strøm mangler i disse kildene. Trefaseberegningen krever et AC-vern. [Eaton FAZ EU, PDF s. 21–22](https://www.eaton.com/content/dam/eaton/products/electrical-circuit-protection/circuit-breakers/faz-xeffect-miniature-circuit-breaker/eaton-xeffect-faz-mcb-catalog-ca003028de-de-de.pdf#page=21) · [Eaton EA, AC-karakteristikk, PDF s. 51](https://www.eaton.com/content/dam/eaton/products/low-voltage-power-distribution-controls-systems/Eaton%20EA%20Low%20Voltage%20Final%20Distribution%20Catalogue.pdf#page=51) |
 | Eaton NZMB1-A63, artikkel 259077 | Datablad og karakteristikk 051 dekker den termomagnetiske utgaven med Ir 50–63 A og justerbar magnetterskel 378–630 A. | For valgt innstilling mangler en uttrykkelig øvre total brytetid ved de undersøkte lysbuestrømmene. [Eaton 259077](https://www.eaton.com/gr/en-gb/skuPage.259077.html) · [Eaton kurve 051, EPS](https://www.eaton.com/content/dam/eaton/products/electrical-circuit-protection/circuit-breakers/molded-case-circuit-breakers/eaton-circuit-breaker-nzm-mccb-characteristic-curve-051.eps) |
 
-For Schneider Electric MicroLogic 5.0 og 2.3 kan de seks registrerte artiklene allerede bruke øvre brytetid i dokumenterte S- og I-områder. Brukeren må angi de installerte innstillingene. Alle 514 artikler, inkludert disse seks, er tatt med i den separate artikkelkontrollen. [Dekning og tidsgrunnlag per artikkel](lysbue-verndekning.md)
+For Schneider Electric MicroLogic 5.0 og 2.3 kan de seks registrerte artiklene allerede bruke øvre brytetid i dokumenterte S- og I-områder. Brukeren må angi de installerte innstillingene. [Dekning og tidsgrunnlag per artikkel](lysbue-verndekning.md)

@@ -205,6 +205,10 @@ def advice_for(key, *, label="", choices=None, numeric=False, kind="", data=None
                       ("5", "10", "15", "20", "25", "30", "40", "50", "63", "80", "100", "125", "160", "250", "400", "630", "1000"))
     elif key == "ambient_temp":
         item = Advice(item.prompt, item.help, ("-20", "0", "20", "25", "30", "35", "40", "45", "50", "55", "60", "70", "80", "90"))
+    elif key == "rating" and data.get("device_class") == "Elektronisk vern DC":
+        item = Advice("Fra valgt utgangskanal", "Bruk «Velg vern…» for å hente dokumenterte kanalinnstillinger. "
+                      "Ved manuell registrering oppgir du strømmen for én kanal.")
+        suggestions = ("0,5", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "12")
     elif key == "rating" and kind == "socket":
         item = Advice("Merkestrøm fra stikkontakten",
                       "Velg eller skriv stikkontaktens merkestrøm fra merkingen. "

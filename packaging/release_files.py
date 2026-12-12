@@ -6,6 +6,9 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_ICONS = ("assets/voltverk-16.png", "assets/voltverk-32.png", "assets/voltverk.ico", "assets/voltverk.svg")
 GUIDE_FILES = (
+    "docs/vernbibliotek.md", "docs/vernformater.md", "docs/elektroniske-vern.md", "docs/iec-referanser.md",
+    "docs/iec-c16.png", "docs/iec-gg16.png", "docs/nye-vern.md", "docs/ovelser.md",
+    "docs/abb-epd.png", "docs/phoenix-cbm.png",
     "docs/symbolbibliotek.png", "docs/motorstarter.md", "docs/motorstarter.png",
     "docs/verndekning.md", "docs/kurveavlesning.md", "docs/kravdekning.md",
     "docs/lysbuegrunnlag.md", "docs/lysbuevisning.png", "docs/lysbue-konstruksjonsdata.png",
@@ -27,6 +30,8 @@ PUBLIC_PROJECTS = (
     "examples/Lysbuestudie-690V.voltverk", "examples/Febdok-referanse-230V-IT.voltverk", "examples/Lysbuestudie-8-cal.voltverk",
 )
 PUBLIC_TESTS = (
+    "tests/test_vern_etim.py", "tests/test_vern_updates.py", "tests/test_additional_profiles.py",
+    "tests/test_electronic_devices.py", "tests/test_iec_references.py",
     "tests/test_app_settings.py", "tests/test_editor_connections.py", "tests/test_form_suggestions.py",
     "tests/test_free_drawing.py", "tests/test_function_glyphs.py", "tests/test_motor_starter.py",
     "tests/test_ribbon.py",

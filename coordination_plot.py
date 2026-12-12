@@ -4,6 +4,7 @@ from math import ceil, floor, log10, sqrt
 
 from native_layout import ui_font
 from time_current import no, positive, scale_limits, tick_label, ticks
+from vern_reference import point_title
 
 # Fill and outline remain distinct on a dense log grid. Each curve also has an identifier.
 PENS = (
@@ -161,6 +162,7 @@ def plot(
     font = ("TkDefaultFont", 8)
     amps, times, visible = [], [], []
     legend, tests = [], []
+    zones = assumed = False
     for idx, (label, curve, data) in enumerate(series):
         if idx in hidden:
             continue
@@ -170,8 +172,15 @@ def plot(
         if model.casefold().startswith("compact "):
             model = model.split(maxsplit=1)[1]
         legend.append(("band", PENS[idx % len(PENS)][0], (), f"{label}  {model}"))
+        if curve.reference_windows:
+            zones = True
+            assumed |= point_title(curve.mcb_tests, curve.system).startswith("Antatt")
+            for lo, hi, start, end in curve.reference_windows:
+                amps.extend((lo, hi))
+                times.extend((start, end))
         if idx == focus:
             tests = curve.mcb_tests
+            test_title = point_title(tests, curve.system)
             for test in tests:
                 amps.append(test.current_a)
                 times.extend(t for t in (test.lower_s, test.upper_s) if t)
@@ -216,8 +225,10 @@ def plot(
     for kind, name in VISUAL_LABELS.items():
         if any(t.kind == kind for _, _, curve, _ in visible for t in curve.transitions):
             legend.append((kind, "#526773", (), name))
+    if zones:
+        legend.append(("transition", "#677484", (), "IEC · referansesone"))
     if tests:
-        legend.append(("test", "#303c46", (), "Typeprøver I1–I5"))
+        legend.append(("test", "#303c46", (), test_title))
     for label, a, color, dash in markers:
         if a:
             quantity = no(a / 1000) + " kA" if label.startswith("Ik") and a >= 1000 else no(a) + " A"
@@ -273,6 +284,12 @@ def plot(
                 last_axis_label = pos
     for idx, label, curve, limits in reversed(visible):
         color, shade, dash = PENS[idx % len(PENS)]
+        for lo, hi, start, end in curve.reference_windows:
+            # Bounded open time slices, with no fabricated samples between tests.
+            polygon = [(x(lo), y(start)), (x(hi), y(start)), (x(hi), y(end)), (x(lo), y(end))]
+            tags = ("iec-reference", label)
+            canvas.create_polygon(polygon, fill="", outline=color, dash=(3, 3), width=1, tags=tags)
+            draw_hatching(canvas, polygon, shade, tags)
         for band in curve.bands:
             if not band.points:
                 continue
@@ -431,7 +448,10 @@ def plot(
         else:
             end = max(top, ys[0] - 13) if test.lower_s else min(bottom, ys[0] + 13)
             canvas.create_line(px, ys[0], px, end, arrow="last", fill=ink, tags="mcb-test")
-        for py in ys:
+        for py in dict.fromkeys(ys):
+            if test.above_threshold:
+                canvas.create_line(px + 4, py, min(px + 22, right), py, arrow="last",
+                                   fill=ink, tags="above-threshold")
             canvas.create_polygon(
                 px,
                 py - 4,
@@ -447,7 +467,7 @@ def plot(
                 tags="mcb-test",
             )
         py = min(ys)
-        dx = max(left + 7, min(right - 12, px + 5))
+        dx = max(left + 7, min(right - 7 * len(test.label) - 6, px + 5))
         dy = max(top + 8, min(bottom - 6, py - 8))
         while any(abs(dx - ox) < 22 and abs(dy - oy) < 12 for ox, oy in test_labels):
             dy += 13
@@ -455,12 +475,18 @@ def plot(
         canvas.create_text(
             dx,
             dy,
-            text=test.label,
+            text=("> " if test.above_threshold and not test.label.startswith(">") else "") + test.label,
             anchor="w",
             font=("TkDefaultFont", 8, "bold"),
             fill=ink,
             tags="mcb-test",
         )
+    if zones:
+        hint = "IEC · kun referanse"
+        if assumed:
+            hint = "Antatt IEC · kun referanse"
+        canvas.create_text(right, top - 13, text=hint, anchor="e", font=font,
+                           fill="#7d4619", tags="iec-notice")
     if current and positive(current):
         px = x(current)
         canvas.create_line(px, top, px, bottom, fill="#172c3b", width=1, dash=(1, 3), tags="probe")

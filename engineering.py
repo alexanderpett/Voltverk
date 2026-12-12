@@ -552,7 +552,20 @@ def _protection_voltage_rows(model, unqualified):
     nominal_at, pair_at = terminal_operating_voltages(model)
     for node in model["nodes"]:
         data = node["data"]
-        if node["kind"] != "breaker" or node["id"] in unqualified or data.get("system") not in ("AC1", "AC3"):
+        if node["kind"] != "breaker" or node["id"] in unqualified:
+            continue
+        if data.get("operating_system") == "DC" and data.get("dc_trip_points"):
+            from vern_electronic import voltage_conflict
+            system = data.get("system")
+            volts = number(data, "voltage")
+            conflict = ("Det elektroniske DC-vernet er koblet til et AC-nett."
+                        if system in ("AC1", "AC3") else
+                        voltage_conflict(data, volts) if system == "DC" else "")
+            if conflict:
+                yield _row(node, "protection_voltage", "Driftsspenning for elektronisk vern", "fail",
+                           conflict, criterion_reference=ref(data, "equipment_ref"))
+            continue
+        if data.get("system") not in ("AC1", "AC3"):
             continue
         limit, reference = ac_operating_limit(data)
         if limit is None:

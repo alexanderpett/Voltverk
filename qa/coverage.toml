@@ -704,6 +704,7 @@ tests = [
     "test_coupled_sources.TestCoupledSources.test_unknown_switch_converter_and_nonphysical_cases",
     "test_coupled_sources.TestCoupledSources.test_finite_guard_and_node_limit",
     "test_coupled_sources.TestCoupledSources.test_disabled_fault_criteria_and_missing_data_are_not_passes",
+    "test_protection_picker.CandidateTests.test_distinct_sources_for_rcbo_residual_dc_and_standard_references",
     "test_protection_picker.CandidateTests.test_parallel_feeds_and_unexpected_oriented_cycle_are_bounded",
 ]
 
@@ -1232,6 +1233,7 @@ state = "automated"
 check = "Kontroller total brytetid per artikkel ved full og redusert lysbuestrøm etter endring av verninnstilling, nettspenning, driftsbilde og prospektiv strøm ved vernet."
 boundary = "514 produktprofiler og syntetiske arbeidssteder. Kontroll av produsentens avgrensede tidsgrunnlag for én strøm av gangen."
 tests = [
+    "test_manufacturer_clearing.ManufacturerClearingTests.test_acti9_product_limits_and_order_list_exceptions",
     "test_manufacturer_clearing.ManufacturerClearingTests.test_overheated_switchboard_explains_missing_time",
     "test_arc_flash_catalog.ArcCatalogueTests.test_temperature_belongs_to_the_breaker_board_in_the_study_and_catalogue",
     "test_arc_flash_catalog.ArcCatalogueTests.test_missing_network_or_breaker_duty_never_uses_site_or_project_as_fallback",
@@ -1348,4 +1350,54 @@ tests = [
     "test_motor_starter.TestMotorDrawer.test_copy_and_partial_selection_are_independent",
     "test_motor_starter.TestMotorDrawer.test_limits_unknowns_and_rejected_assemblies",
     "test_motor_starter.TestMotorDrawerUI.test_create_edit_switch_profile_cancel_and_undo",
+]
+
+[[cases]]
+id = "STRESS-VERN-SYNC"
+role = "stress"
+state = "automated"
+check = "Kontroller ETIM-utkast, filformat, preview, installasjon, konflikter, gjenoppretting og bevaring av eksisterende vern."
+boundary = "Syntetiske endringer i lokal database. Installerte vern beholder lagrede data. Kurveendringer kan ikke arve en verifisert brytetid."
+tests = [
+    "test_vern_updates.CatalogueUpdates.test_current_github_zip_is_a_noop",
+    "test_vern_updates.CatalogueUpdates.test_atomic_install_pins_existing_equipment_and_protects_local_profiles",
+    "test_vern_updates.CatalogueUpdates.test_no_collision_even_if_local_save_after_preview",
+    "test_vern_updates.CatalogueUpdates.test_rejects_forged_or_malformed_records",
+    "test_vern_updates.CatalogueUpdates.test_rejects_reused_identifiers_and_untrusted_trip_models",
+    "test_vern_updates.CatalogueUpdates.test_no_expanded_icu_or_repeated_article_in_arc_report",
+    "test_vern_updates.CatalogueUpdates.test_changed_curve_cannot_reuse_a_reviewed_clearing_time",
+    "test_vern_updates.CatalogueUpdates.test_preview_search_install_and_return_to_bundled",
+    "test_vern_etim.EtimDraft.test_c16_is_a_draft_and_keeps_two_voltage_ratings_separate",
+    "test_vern_etim.EtimDraft.test_filter_by_identity_and_release_preserves_distinct_gtins",
+    "test_vern_etim.EtimDraft.test_residual_milliamperes_and_no_guessed_device_or_current",
+    "test_vern_etim.EtimDraft.test_rejects_conflicts_invalid_numbers_unsupported_and_oversized_input",
+    "test_vern_etim.EtimDraft.test_cli_no_overwrite_and_no_output_in_catalogue",
+]
+
+[[cases]]
+id = "STRESS-VERN-CURVES"
+role = "stress"
+state = "automated"
+check = "Kontroller IEC-prøvegrenser, jordfeilprøver, elektroniske utkoblingstider, visning og utstyrsbytter."
+boundary = "Kontrollerer angitte prøver og vilkår. Skal ikke overføre dem til garantert total brytetid for lysbue."
+tests = [
+    "test_iec_references.ReferenceGates.test_full_reference_catalogue_has_only_visual_intervals",
+    "test_iec_references.ReferenceGates.test_gg_fuse_conventional_and_short_time_gates",
+    "test_iec_references.ReferenceGates.test_c16_cold_screening_omits_warm_current_from_hatching",
+    "test_iec_references.ReferenceGates.test_sparse_mcb_is_hypothetical_and_cannot_override_other_products",
+    "test_iec_references.ReferenceViewer.test_fuse_and_c16_viewer_displays_gates_without_interpolating",
+    "test_iec_references.ReferenceViewer.test_dc_thresholds_and_typical_values_remain_discrete",
+    "test_additional_profiles.ResidualDevices.test_unique_articles_and_limits",
+    "test_additional_profiles.ResidualDevices.test_abb_breaking_capacities_and_cold_trip_only",
+    "test_additional_profiles.ResidualDevices.test_k_release_has_its_own_reference_temperature",
+    "test_additional_profiles.ResidualDevices.test_idpn_single_protected_pole",
+    "test_additional_profiles.ResidualDevices.test_iid_separate_residual_table",
+    "test_electronic_devices.ElectronicProtection.test_every_channel_has_specific_identity_and_no_clearing_assumption",
+    "test_electronic_devices.ElectronicProtection.test_cbm_eight_channels_use_per_output_current_not_total_module_current",
+    "test_electronic_devices.ElectronicProtection.test_epd24_entry_advanced_and_single_output_have_different_limits",
+    "test_electronic_devices.ElectronicProtection.test_mismatch_malformed_points_and_unrecorded_setting_are_not_plotted",
+    "test_electronic_devices.ElectronicProtection.test_switching_profile_discards_stale_dc_and_external_times",
+    "test_electronic_devices.ElectronicInstallation.test_active_terminal_voltage_mismatch_in_picker_and_installed_device",
+    "test_electronic_devices.ElectronicInstallation.test_manual_article_change_invalidates_channel_and_product_evidence",
+    "test_electronic_devices.ElectronicInstallation.test_channel_selection_form_save_reopen_and_change_type",
 ]

@@ -3,6 +3,9 @@
 from coordination_tables import eu_faz_profiles
 from manufacturer_curves import SCHNEIDER_CURVES, SCHNEIDER_THERMAL
 from vern_abb_catalog import abb_profiles
+from vern_clearing_catalog import clearing_profiles
+from vern_electronic import electronic_profiles
+from vern_additions import additional_profiles as residual_profiles
 from vern_industrial_catalog import industrial_profiles
 from vern_schneider_catalog import schneider_profiles
 from vern_siemens_catalog import siemens_profiles
@@ -347,4 +350,7 @@ def additional_profiles():
         *schneider_profiles(),
         *_schneider_micrologic(),
         _nsx630n(),
+        *clearing_profiles(),
+        *electronic_profiles(),
+        *residual_profiles(),
     ]

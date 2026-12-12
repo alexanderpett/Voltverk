@@ -14,23 +14,49 @@ class ManufacturerClearingTests(TestCase):
 
     def test_article_coverage_and_open_magnetic_threshold(self):
         documented = [d for d in self.devices.values() if clearing_source(d)]
-        self.assertEqual(len(documented), 94)
+        self.assertEqual(len(documented), 531)
         multipole = [d for d in documented if d["poles"] >= 3]
-        self.assertEqual(len(multipole), 50)
-        for device in multipole:
+        self.assertEqual(len(multipole), 264)
+        for device in documented:
             with self.subTest(article=device["order_code"]):
+                poles = device["poles"]
+                fault = "LN" if poles == 1 else "LL" if poles == 2 else "3P"
+                reference = dict(self.ac3, board_temperature_c=30)
+                if poles < 3:
+                    reference.update(system="AC1", voltage_v=230 if poles == 1 else 400)
                 amps = device["rating"]
-                pickup = (5 if device["characteristic"] == "B" else 10) * amps
-                bounds, = clearing_domains(device, self.ac3)
+                d_limit = 14 if device["order_code"].startswith("A9N") else 14.4
+                pickup = round({"B": 5, "C": 10, "D": d_limit}[device["characteristic"]] * amps, 4)
+                bounds, = clearing_domains(device, reference, fault)
                 self.assertEqual((bounds.low_a, bounds.high_a), (nextafter(pickup, inf), 20 * amps))
                 for current in (bounds.low_a, bounds.high_a):
-                    result = assess_fault(device, self.ac3, current, "3P", .01)
+                    result = assess_fault(device, reference, current, fault, .01)
                     self.assertEqual((result.time_kind, result.upper_s, result.requirement),
                                      ("total_clearing", .01, "met"))
                     self.assertTrue(result.reference.endswith("#page=1"))
                     self.assertEqual(result.pickup_a, pickup)
                 for outside in (pickup, nextafter(20 * amps, inf)):
-                    self.assertNotEqual(assess_fault(device, self.ac3, outside, "3P").time_kind, "total_clearing")
+                    self.assertNotEqual(assess_fault(device, reference, outside, fault).time_kind, "total_clearing")
+
+    def test_acti9_product_limits_and_order_list_exceptions(self):
+        for absent in ("A9F74470", "A9F84270", "A9F84402", "A9F84403", "A9F84404",
+                       "A9F95316", "A9N18366", "A9N18368"):
+            self.assertNotIn(absent, self.devices)
+        ic60l = self.devices["A9F94316"]
+        self.assertFalse(clearing_domains(ic60l, self.ac3))
+        self.assertIn("30 °C", assess_fault(ic60l, self.ac3, 170, "3P").reason)
+        for temperature in (25, 30, 35):
+            context = dict(self.ac3, board_temperature_c=temperature, prospective_max_a=15000)
+            self.assertEqual(bool(clearing_domains(ic60l, context)), temperature == 30)
+            self.assertFalse(clearing_domains(ic60l, dict(context, voltage_v=690)))
+        d16 = self.devices["A9F75316"]
+        self.assertNotEqual(assess_fault(d16, self.ac3, 230.4, "3P").time_kind, "total_clearing")
+        self.assertEqual(assess_fault(d16, self.ac3, 231, "3P").upper_s, .010)
+        d125 = self.devices["A9N18389"]
+        self.assertEqual(assess_fault(d125, self.ac3, 2500, "3P").upper_s, .010)
+        for change in ({"board_temperature_c": -31}, {"prospective_max_a": 10001}):
+            self.assertFalse(clearing_domains(d125, {**self.ac3, **change}))
+        self.assertTrue(clearing_domains(d125, dict(self.ac3, board_temperature_c=-30, prospective_max_a=10000)))
 
     def test_reduced_current_installed_settings_and_prospective_duty(self):
         original = self.devices["A9F84363"]

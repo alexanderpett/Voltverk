@@ -45,3 +45,7 @@
 "Bånd, innstillinger og valg av utstyr" = ["test_app_settings", "test_ribbon", "test_form_suggestions"]
 
 "Motorstarter og kontaktoravgang" = ["test_motor_starter"]
+
+"Utveksling og oppdatering av verndata" = ["test_vern_updates", "test_vern_etim"]
+
+"IEC, jordfeilprøver og elektroniske vern" = ["test_iec_references", "test_additional_profiles", "test_electronic_devices"]

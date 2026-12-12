@@ -143,12 +143,16 @@ def _catalogs(review, project):
             review.index_choice(key, "cable", maker, row.get("order_code") or row.get("article_number"), row.get("gtin"))
     for row in available_profiles():
         data = row["data"]
+        if data.get("reference_family"):
+            continue
         kind = stored_gear_kind(row["kind"], data)
         if kind not in ("breaker", "motor_protection", "rcd"):
             continue
         key = "device:" + row["id"]
         label = " · ".join(filter(None, ("Voltverk", data.get("manufacturer"), row["name"], data.get("order_code"))))
         review.add_choice(key, kind, "local", label, row)
+        if data.get("dc_channels", 1) > 1:
+            continue  # A shared SKU does not identify the active channel setting.
         review.index_choice(key, kind, data.get("manufacturer"), data.get("order_code"), data.get("gtin"))
 
 

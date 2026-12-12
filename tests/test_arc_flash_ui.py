@@ -76,7 +76,12 @@ class ArcFlashDesktop(unittest.TestCase):
             import csv
             with path.open(encoding="utf-8-sig", newline="") as file:
                 rows = list(csv.DictReader(file, delimiter=";"))
-            self.assertEqual(len(rows), 514)
+            self.assertEqual(len(rows), 1185)
+            self.assertEqual(len({r["Artikkelnummer"] for r in rows}), len(rows))
+            self.assertTrue(all(r["Artikkelnummer"] for r in rows))
+            c120 = next(r for r in rows if r["Artikkelnummer"] == "A9N18389")
+            self.assertIn("CA908024E", c120["Kilde til tidsgrunnlag i katalogen"])
+            self.assertEqual(c120["Kilde til anvendt brytetid"], "")
             row = next(r for r in rows if r["Innstillingsgrunnlag"] == "Montert i dette feltet")
             self.assertEqual(row["Oppstrøms vern"], "Q2")
             self.assertEqual(row["Arbeidssted"], "Tavlefelt B")
