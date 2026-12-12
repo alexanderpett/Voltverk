@@ -1,9 +1,9 @@
 ![Voltverk – elektriske fordelingsnett](docs/bilder/voltverk.jpg)
 
 <p align="center">
-  <a href="https://github.com/alexanderpett/Voltverk/releases/tag/v2026.12.3"><strong>Prøv 2026.12.3 for Windows</strong></a> ·
+  <a href="https://github.com/alexanderpett/Voltverk/releases/tag/v2026.12.4"><strong>Prøv 2026.12.4 for Windows</strong></a> ·
   <a href="https://github.com/alexanderpett/Voltverk/releases/latest">Stabil utgave</a> ·
-  <a href="https://github.com/alexanderpett/Voltverk/blob/v2026.12.3/Brukerveiledning.md">Brukerveiledning</a> ·
+  <a href="https://github.com/alexanderpett/Voltverk/blob/v2026.12.4/Brukerveiledning.md">Brukerveiledning</a> ·
   <a href="https://github.com/alexanderpett/Voltverk/tree/verndata">Vernbibliotek</a> ·
   <a href="https://github.com/alexanderpett/Voltverk/issues/new/choose">Meld en feil</a>
 </p>
@@ -20,20 +20,20 @@ Tegn enlinjeskjemaer, beregn fordelingsnett og dokumenter kursene lokalt på PC-
 
 Åpne **Lysbuestudie-8-cal.voltverk** og velg **Hendelsesenergi** over tegningen. Bytt til **Felt B frakoblet** og sammenlign med **Alle driftsbilder**.
 
-| [Strømforsyning og DC-nett](https://github.com/alexanderpett/Voltverk/blob/v2026.12.3/docs/dc-nett.md) | [Rapport og utskrift](https://github.com/alexanderpett/Voltverk/blob/v2026.12.3/docs/rapportgrunnlag.md) |
+| [Strømforsyning og DC-nett](https://github.com/alexanderpett/Voltverk/blob/v2026.12.4/docs/dc-nett.md) | [Rapport og utskrift](https://github.com/alexanderpett/Voltverk/blob/v2026.12.4/docs/rapportgrunnlag.md) |
 | :--- | :--- |
 | [![To parallelle strømforsyninger med Un 24 V og Uinn 25 V](docs/bilder/dc-nett.png)](docs/bilder/dc-nett.png) | [<img src="docs/bilder/rapport.png" alt="Rapporten er merket som utkast. Vis funn åpner listen over mangler." width="315">](docs/bilder/rapport.png) |
 | Angi nominell og innstilt spenning hver for seg. Velg jording, midtleder og antall parallelle PSU-er. | Med <kbd>Ctrl</kbd> + <kbd>P</kbd> ser du om grunnlaget er komplett. Velg **Vis funn…** for å finne berørte kurser. |
 
 ## Strøm–tid for 24 V DC
 
-| [ABB EPD24-E4](https://github.com/alexanderpett/Voltverk/blob/v2026.12.3/docs/abb-epd24-innstillinger.md) | [Phoenix Contact CBM E8](https://github.com/alexanderpett/Voltverk/blob/v2026.12.3/docs/phoenix-innstillinger.md) |
+| [ABB EPD24-E4](https://github.com/alexanderpett/Voltverk/blob/v2026.12.4/docs/abb-epd24-innstillinger.md) | [Phoenix Contact CBM E8](https://github.com/alexanderpett/Voltverk/blob/v2026.12.4/docs/phoenix-innstillinger.md) |
 | :--- | :--- |
 | [![Kanalinnstillinger og tidsstyrte trinn for ABB EPD24-E4](docs/bilder/abb-epd.png)](docs/bilder/abb-epd.png) | [![Terskler og tidsområde for Phoenix Contact CBM E8](docs/bilder/phoenix-cbm.png)](docs/bilder/phoenix-cbm.png) |
 
-[Utforsk produktdata](https://github.com/alexanderpett/Voltverk/tree/verndata) · [Koble til GitHub Copilot](https://github.com/alexanderpett/Voltverk/blob/v2026.12.3/docs/copilot.md) · [Se alle eksemplene](https://github.com/alexanderpett/Voltverk/tree/v2026.12.3/examples)
+[Utforsk produktdata](https://github.com/alexanderpett/Voltverk/tree/verndata) · [Koble til GitHub Copilot](https://github.com/alexanderpett/Voltverk/blob/v2026.12.4/docs/copilot.md) · [Se alle eksemplene](https://github.com/alexanderpett/Voltverk/tree/v2026.12.4/examples)
 
-Bildene viser syntetiske øvingsanlegg i forhåndsutgaven **2026.12.3**. Endringer i beregningene venter på faglig gjennomgang. Se [faggrunnlaget](https://github.com/alexanderpett/Voltverk/blob/v2026.12.3/Faggrunnlag.html) før du vurderer et virkelig anlegg.
+Bildene viser syntetiske øvingsanlegg i forhåndsutgaven **2026.12.4**. Endringer i beregningene venter på faglig gjennomgang. Se [faggrunnlaget](https://github.com/alexanderpett/Voltverk/blob/v2026.12.4/Faggrunnlag.html) før du vurderer et virkelig anlegg.
 
 <details>
 <summary>Prøv stabil utgave med A/B-fordeling</summary>
