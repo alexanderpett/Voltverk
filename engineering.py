@@ -5,6 +5,7 @@ from math import isfinite
 
 from ac_fault import analyze_ac, analyze_loops
 from engine import analyze, fmt, number, protection_current, ref
+from standard_basis import FIELDS as STANDARD_FIELDS, apply_effective, installation_bases, project_basis
 
 SWITCHES = {"source", "switch", "contactor", "breaker", "motor_protection", "bus_tie"}
 CONVERTERS = {"vfd", "ups", "inverter", "transformer"}
@@ -14,15 +15,16 @@ INHERITED = (
     "voltage",
     "frequency",
     "earthing",
-    "standard",
     "drop_limit",
     "drop_ref",
     "time_limit",
     "time_rule_ref",
+    "endpoint_time_limit",
+    "endpoint_time_ref",
+    "endpoint_time_override",
+    "endpoint_time_reason",
     "ambient_temp",
     "installation",
-    "i2_factor",
-    "i2_rule_ref",
 )
 
 
@@ -197,6 +199,9 @@ def _active(project, coupled=None):
                         "Aktiv matevei",
                         "skipped" if off else "pending",
                         reason,
+                        study_topology="coupled" if roots and (
+                            len(roots) > 1 or len(subset) >= len(group)
+                        ) else "unavailable",
                     )
                 )
         else:
@@ -314,6 +319,12 @@ def _basis(project, nodes, edges):
         for obj in objects:
             if (scope, obj["id"]) not in local:
                 on(obj, base, scope)
+    assigned = installation_bases(project)
+    project_default = project_basis(project)
+    for key, resolved in local.items():
+        normative = assigned.get(key, project_default)
+        src = {k: v for k, v in resolved.get("_sources", {}).items() if k not in STANDARD_FIELDS}
+        local[key] = {**apply_effective(resolved, normative), "_sources": {**src, **normative["_sources"]}}
     return local
 
 
@@ -406,12 +417,15 @@ def _prepared(project, nodes, edges, basis):
             aliases[alias] = i
             output_id[i] = alias
             out = {
+                "source_type": n["kind"],
                 "system": d.get("output_system"),
                 "voltage": d.get("output_voltage"),
                 "frequency": d.get("output_frequency"),
             }
             if n["kind"] == "transformer" and out["frequency"] in (None, ""):
                 out["frequency"] = b.get("frequency")
+            if n["kind"] == "transformer" and ref(d, "output_earthing"):
+                out["earthing"] = ref(d, "output_earthing")
             # Supplied secondary fault parameters refer exclusively to output.
             out.update(
                 {k: v for k, v in d.items() if k.startswith(("ac_", "dc_", "loop_"))}
@@ -461,7 +475,7 @@ def _prepared(project, nodes, edges, basis):
             **{k: v for k, v in b.items() if k != "_sources"},
             **{k: v for k, v in d.items() if v not in (None, "")},
         }
-        model["nodes"].append(dict(n, kind=kind, data=data))
+        model["nodes"].append(dict(n, kind=kind, data=apply_effective(data, b)))
     # A cable can be chosen before either end has a defined supply or installation.
     # Re-rate its frozen product on the active feed without changing the project file.
     route_at = {}
@@ -484,7 +498,7 @@ def _prepared(project, nodes, edges, basis):
                     data = dict(data)
                     for key in ("iz", "neutral_iz", "rho", "x_ohm_km", "dc_rho_max", "time", "ac_r_cold", "ac_r_hot"):
                         data.pop(key, None)
-        d = {**active, **data}
+        d = apply_effective({**active, **data}, active)
         model["edges"].append(
             dict(e, source=output_id.get(e["source"], e["source"]), data=d)
         )
@@ -528,7 +542,31 @@ def _documented_source_values(nodes, rows):
                 )
 
 
-def _verify_external_times(project, model, rows):
+def _protection_voltage_rows(model, unqualified):
+    from endpoint_protection import terminal_operating_voltages
+    from fault_trip_evidence import ac_operating_limit, operating_voltage_conflict
+
+    nominal_at, pair_at = terminal_operating_voltages(model)
+    for node in model["nodes"]:
+        data = node["data"]
+        if node["kind"] != "breaker" or node["id"] in unqualified or data.get("system") not in ("AC1", "AC3"):
+            continue
+        limit, reference = ac_operating_limit(data)
+        if limit is None:
+            continue
+        volts = (pair_at if number(data, "poles") in (1, 2) else nominal_at).get(node["id"])
+        conflict = operating_voltage_conflict(data, volts)
+        status = "fail" if conflict else "pass" if volts is not None else "pending"
+        detail = conflict or (
+            f"Driftsspenning {fmt(volts)} V AC. Dokumentert maksimum {fmt(limit)} V AC. {reference}"
+            if volts is not None else
+            f"Bekreft driftsspenningen mellom vernets ledere. Dokumentert maksimum {fmt(limit)} V AC. {reference}"
+        )
+        yield _row(node, "protection_voltage", "Maksimal driftsspenning for vern", status, detail,
+                   actual=volts, limit=limit, unit="V", criterion_reference=reference)
+
+
+def _verify_external_times(project, model, rows, voltage_failures):
     # External reports certify a particular device and operating condition.
     # A single point must match that same fault at the cable end. A documented
     # envelope is separately identified as externally assessed.
@@ -550,12 +588,17 @@ def _verify_external_times(project, model, rows):
         if r["key"] != "time" or r["status"] not in ("pass", "fail"):
             continue
         e = by_edge.get(r["id"])
-        if e is None or not number(e["data"], "time"):
+        if e is None:
             continue
         d = e["data"]
         here = e["source"]
         while here in incoming and nodes[here]["kind"] != "breaker":
             here = incoming[here]
+        if here in voltage_failures:
+            r.update(status="pending", actual=None, detail=voltage_failures[here]["detail"])
+            continue
+        if not number(d, "time"):
+            continue
         expected = ref(d, "time_device_id")
         fault_kind = ref(d, "time_fault_kind")
         actual_current = available.get((e["id"], fault_kind))
@@ -586,7 +629,7 @@ def _verify_external_times(project, model, rows):
             )
 
 
-def _certified_envelopes(project, model, rows, basis):
+def _certified_envelopes(project, model, rows, basis, voltage_failures):
     """Apply an independently documented upper TOTAL time across a continuous RMS range.
 
     The early symmetrical current itself is insufficient for generator and
@@ -637,10 +680,14 @@ def _certified_envelopes(project, model, rows, basis):
             device["kind"] != "breaker"
             or i != ref(d, "time_device_id")
             or i != ref(b, "bound_device_id")
+            or b.get("bound_invalidated_by")
         ):
             pending(
                 "Knytt kabelens tidskontroll og verndokumentet til det aktive seriekoblede vernet."
             )
+            continue
+        if i in voltage_failures:
+            pending(voltage_failures[i]["detail"])
             continue
         if (
             not all(
@@ -834,14 +881,21 @@ def evaluate(project):
             )
         model["nodes"] = [n for n in model["nodes"] if n["id"] not in blocked]
         model["edges"] = [e for e in model["edges"] if e["source"] not in blocked]
+    voltage_rows = list(_protection_voltage_rows(model, unqualified))
+    voltage_failures = {r["id"]: r for r in voltage_rows if r["status"] == "fail"}
     rows.extend(conversion)
+    rows.extend(voltage_rows)
     rows.extend(analyze(model))
     rows.extend(analyze_ac(model))
     rows.extend(analyze_loops(model))
     from phase_loads import apply_phase_results
-    rows = apply_phase_results(model, rows)
-    _verify_external_times(project, model, rows)
-    rows = _certified_envelopes(project, model, rows, basis)
+    from endpoint_protection import endpoint_rows, missing_endpoint_rows, scope_fault_rows
+    from dc_endpoint import dc_endpoint_rows
+    rows = scope_fault_rows(model, apply_phase_results(model, rows))
+    _verify_external_times(project, model, rows, voltage_failures)
+    rows = _certified_envelopes(project, model, rows, basis, voltage_failures)
+    rows.extend(endpoint_rows(project, model, rows, basis, voltage_failures))
+    rows.extend(dc_endpoint_rows(project, model, rows, basis))
     _documented_source_values(nodes, rows)
     for r in rows:
         if r["scope"] == "node" and r["id"] in aliases:
@@ -863,15 +917,18 @@ def evaluate(project):
                     "Arv er deaktivert på mateveien. Oppgi lokalt spenningssystem og nominell spenning.",
                 )
             )
+    from shock_protection import shock_rows
     from special_checks import supplemental
 
     rows.extend(supplemental(dict(project, nodes=nodes, edges=edges), rows, basis))
     for node in nodes:
         data = node["data"]
         documented = data.get("operating_system")
-        if node["kind"] not in ("breaker", "motor_protection") or documented not in ("AC", "DC"):
+        if node["kind"] not in ("breaker", "motor_protection"):
             continue
         system = basis[("node", node["id"])].get("system")
+        if documented not in ("AC", "DC"):
+            continue
         actual = {"AC1": "AC", "AC3": "AC", "DC": "DC"}.get(system)
         source = ref(data, "equipment_ref") or ref(data, "curve_ref")
         qualified = actual and source and node["id"] not in blocked and node["id"] not in unqualified
@@ -880,6 +937,10 @@ def evaluate(project):
                   + (source or "Oppgi produktkilde."))
         rows.append(_row(node, "protection_system", "Spenningsart for valgt vernprofil",
                          status, detail, actual=actual, limit=documented))
+    rows.extend(shock_rows(project, nodes, edges, basis, rows))
+    rows.extend(missing_endpoint_rows(project, rows))
+    from thermal_withstand import assess_rows
+    assess_rows(project, model, rows, basis, aliases)
     auxiliary = {n["id"]: n for n in nodes if "_ups_owner" in n}
     for row in rows:
         if row["scope"] == "node" and row["id"] in auxiliary:
@@ -924,12 +985,25 @@ def evaluate(project):
             else cfg.get("_sources", {}).get("standard", "")
         )
         r["criterion_reference"] = (
-            ref(d, r["key"] + "_rule_ref")
+            r.get("criterion_reference") or ref(d, r["key"] + "_rule_ref")
             or ref(cfg, r["key"] + "_rule_ref")
             or ref(d, r["key"] + "_ref")
             or ref(cfg, r["key"] + "_ref")
             or (ref(d, "equipment_ref") if r["key"] == "protection_system" else "")
         )
+        r["standard_profile"] = cfg.get("standard_profile", "")
+        if cfg.get("standard_conflict"):
+            r["standard_conflict"] = cfg["standard_conflict"]
+        if r["key"] in ("i2", "protection"):
+            if cfg.get("criterion_conflict"):
+                r["criterion_conflict"] = cfg["criterion_conflict"]
+            if cfg.get("criterion_scope") and r.get("criterion_reference") in (
+                    cfg.get("i2_rule_ref"), "IEC 60364-4-43:2023, 431.4.2 (2)"):
+                r["criterion_scope"] = cfg["criterion_scope"]
+            if r.get("criterion_reference"):
+                explicit_first = r["key"] == "protection" and (
+                    ref(d, "protection_rule_ref") or ref(d, "protection_ref"))
+                r["criterion_source"] = r["id"] if explicit_first else cfg.get("_sources", {}).get("i2_rule_ref", "")
         if (
             r["key"] in ("load", "fault", "loop_fault")
             and r["status"] == "pass"

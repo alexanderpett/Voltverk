@@ -1,0 +1,265 @@
+{
+  "version": 2,
+  "name": "Referanseøving · 690/230 V IT · 60 Hz",
+  "nodes": [
+    {
+      "id": "G690",
+      "kind": "source",
+      "name": "Forsyning 690 V IT",
+      "x": 470,
+      "y": 80,
+      "data": {
+        "tag": "G690",
+        "source_type": "network",
+        "system": "AC3",
+        "voltage": 690.0,
+        "frequency": 60,
+        "earthing": "IT",
+        "network_neutral": "none",
+        "network_secondary": "D",
+        "ac_fault_ref": "Febdok-avlest 3P maks. · cmax 1,10 antatt i øvingen",
+        "ac_fault_mode": "single_source",
+        "ac_source_un": 690.0,
+        "ac_cmax": 1.1,
+        "ac_r_min": 0.004612724782262379,
+        "ac_x_min": 0.010569080237358024,
+        "source_studies": {
+          "3P": {
+            "reference": "Febdok-avlest 3P maks. · cmax 1,10 antatt i øvingen",
+            "voltage": 690.0,
+            "max": {
+              "mode": "ik",
+              "c": 1.1,
+              "ik": 38.0,
+              "pf": 0.4
+            },
+            "min": {
+              "mode": "rx"
+            }
+          },
+          "LL": {
+            "reference": "Febdok-avlest LL min. · cmin 0,95 antatt i øvingen",
+            "voltage": 690.0,
+            "max": {
+              "mode": "rx"
+            },
+            "min": {
+              "mode": "ik",
+              "c": 0.95,
+              "ik": 21.4,
+              "pf": 0.38
+            }
+          }
+        },
+        "loop_kind": "LL",
+        "loop_u": 690.0,
+        "loop_source_ref": "Febdok-avlest LL min. · cmin 0,95 antatt i øvingen",
+        "loop_source_un": 690.0,
+        "loop_source_system": "AC3",
+        "loop_cmin": 0.95,
+        "loop_r_max": 0.011639719626168225,
+        "loop_x_max": 0.028333114104074113
+      }
+    },
+    {
+      "id": "Q2500",
+      "kind": "breaker",
+      "name": "Hovedvern 2 500 A",
+      "x": 470,
+      "y": 185,
+      "data": {
+        "tag": "Q2500",
+        "rating": 2500,
+        "poles": 3
+      }
+    },
+    {
+      "id": "Q63",
+      "kind": "breaker",
+      "name": "Transformatoravgang 63 A",
+      "x": 470,
+      "y": 280,
+      "data": {
+        "tag": "Q63",
+        "rating": 63,
+        "poles": 3
+      }
+    },
+    {
+      "id": "TR1",
+      "kind": "transformer",
+      "name": "100 kVA · 690/230 V · Dy11",
+      "x": 470,
+      "y": 380,
+      "data": {
+        "tag": "TR1",
+        "rated_kva": 100,
+        "transformer_group": "Dy11",
+        "transformer_uk_pct": 3,
+        "transformer_ur_pct": 1,
+        "transformer_ref": "Avleste merkedata fra referanseøving",
+        "output_system": "AC3",
+        "output_voltage": 230,
+        "output_frequency": 60,
+        "output_earthing": "IT",
+        "output_network_neutral": "none",
+        "output_network_secondary": "Y",
+        "output_ref": "Nominell sekundærspenning. Stasjonært spenningsfall foran kursen er uavklart.",
+        "loop_kind": "LL",
+        "loop_u": 230,
+        "loop_cmin": 0.95,
+        "loop_r_max": 0.01187330218068536,
+        "loop_x_max": 0.033072882769156264,
+        "loop_source_un": 230,
+        "loop_source_system": "AC3",
+        "loop_source_ref": "Syntetisk minimumsekvivalent. Primær LL-ekvivalent omregnet med (230/690)² + to lederimpedanser fra uk og ur."
+      }
+    },
+    {
+      "id": "Q16",
+      "kind": "breaker",
+      "name": "Referansevern · 16 A · 2P",
+      "x": 470,
+      "y": 490,
+      "data": {
+        "tag": "Q16",
+        "phase": "L1-L2",
+        "rating": 16,
+        "poles": 2,
+        "characteristic": "C",
+        "operating_system": "AC",
+        "manufacturer": "ABB",
+        "model": "S200M C (avlest familie)",
+        "description": "Avlest produktfamilie. Full typekode og produksjonskurve mangler."
+      }
+    },
+    {
+      "id": "L1",
+      "kind": "load",
+      "name": "Last · 2 kW · L1–L2",
+      "x": 470,
+      "y": 635,
+      "data": {
+        "tag": "L1",
+        "kw": 2,
+        "pf": 1
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "F1",
+      "source": "G690",
+      "target": "Q2500",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "F2",
+      "source": "Q2500",
+      "target": "Q63",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "F3",
+      "source": "Q63",
+      "target": "TR1",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "F4",
+      "source": "TR1",
+      "target": "Q16",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "W1",
+      "source": "Q16",
+      "target": "L1",
+      "data": {
+        "kind": "cable",
+        "phase": "L1-L2",
+        "length": 150,
+        "ambient_temp": 35,
+        "installation": "E",
+        "cable_grouping": "8 kretser",
+        "description": "BFOU-katalograd som stedfortreder for BFOU M. Annen oppgitt faktor 0,70.",
+        "cable_basis": {
+          "name": "BFOU 2x2.5/6 0,6/1 kV",
+          "family": "BFOU",
+          "cores": 2.0,
+          "equal_working_cores": 2.0,
+          "voltage": "0,6/1 kV",
+          "usage": "unrated",
+          "method": "B4",
+          "installation": "E",
+          "temperature": 35.0,
+          "grouping": "8 kretser",
+          "rating_status": "no_table",
+          "rating_reason": "Valgt forlegning eller gruppering mangler tabellgrunnlag for denne kabelen.",
+          "r20": 7.56,
+          "r90": 9.64,
+          "x50": 0.107,
+          "x60": 0.129,
+          "material": "Fortinnet Cu",
+          "area": 2.5,
+          "reference": "Draka Oil & Gas 2016, s. 62. https://www.powerandcables.com/wp-content/uploads/2017/02/Prysmian-Draka-Cables-NEK-606-BFOU-RFOU.pdf",
+          "conditions": "Valgt forlegning eller gruppering mangler tabellgrunnlag for denne kabelen. Resistivt spenningsfall bruker tabellens R90; AC-tillegg må vurderes.",
+          "rho": 0.0241,
+          "x_ohm_km": 0.129
+        },
+        "ampacity_ref": "Draka Oil & Gas 2016, s. 62. https://www.powerandcables.com/wp-content/uploads/2017/02/Prysmian-Draka-Cables-NEK-606-BFOU-RFOU.pdf",
+        "area": 2.5,
+        "local_only_settings": [
+          "ambient_temp",
+          "installation"
+        ],
+        "rho": 0.0241,
+        "x_ohm_km": 0.129,
+        "cable_product": {
+          "name": "BFOU 2x2.5/6 0,6/1 kV",
+          "family": "BFOU",
+          "cores": 2.0,
+          "equal_working_cores": 2.0,
+          "voltage": "0,6/1 kV",
+          "usage": "power",
+          "method": "B4",
+          "r20": 7.56,
+          "r90": 9.64,
+          "x50": 0.107,
+          "x60": 0.129,
+          "material": "Fortinnet Cu",
+          "area": 2.5,
+          "ampacity": 26.0,
+          "factor": 1.0,
+          "reference": "Draka Oil & Gas 2016, s. 62. https://www.powerandcables.com/wp-content/uploads/2017/02/Prysmian-Draka-Cables-NEK-606-BFOU-RFOU.pdf",
+          "conditions": "Fast installasjon, 45 °C omgivelse og 90 °C leder. Basis B.4."
+        },
+        "cable_context": {
+          "system": "AC3",
+          "frequency": 60,
+          "phase": "L1-L2",
+          "network_neutral": "none"
+        },
+        "loop_kind": "LL",
+        "loop_r_cold": 15.12,
+        "loop_r_hot": 19.28,
+        "loop_x": 0.258,
+        "loop_ref": "Øvingsantakelse: to like ledere med Draka R20/R90 og X ved 60 Hz. AC-motstandstillegg uavklart."
+      }
+    }
+  ],
+  "settings": {
+    "defaults": {
+      "standard_profile": "custom",
+      "standard": "NEK 400:2022"
+    }
+  }
+}

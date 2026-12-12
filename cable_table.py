@@ -9,12 +9,13 @@ from copy import deepcopy
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from engineering import evaluate as analyze, resolve_settings
+from engineering import resolve_settings
 from field_guidance import guided_input
 from cable_catalog import (
     standard_rows,
     ambient_value,
     conductor_limit,
+    apply_operating_impedance,
     rating_issue,
     configure,
     read_company,
@@ -197,13 +198,15 @@ def product_key(row):
 
 
 def apply_neutral(data, old, row, electrical):
+    from phase_loads import LINE_PAIRS, PHASES
+
     old_row = old.get("cable_basis", {})
     changed = product_key(old_row) != product_key(row)
     phase = data.get("phase") or electrical.get("phase")
     no_n = (electrical.get("system") == "DC" or electrical.get("network_neutral") == "none"
-            or electrical.get("system") == "AC1" and electrical.get("network_pair") == "LL"
+            or phase in ("LL", *LINE_PAIRS) or electrical.get("network_pair") == "LL"
             or row.get("usage") in ("data", "instrument") or row.get("neutral_model") == "none")
-    one_phase = phase in ("LN", "L1-N", "L2-N", "L3-N") or electrical.get("system") == "AC1"
+    one_phase = phase in ("LN", *PHASES) or electrical.get("system") == "AC1"
     cores = row.get("equal_working_cores", 0)
     same = row.get("neutral_model") == "same" or (
         row.get("neutral_model") is None and cores >= (2 if one_phase else 4))
@@ -268,6 +271,12 @@ def apply_profile(edge_data, row, electrical=None):
     if replaced:
         for key in DEPENDENT:
             result.pop(key, None)
+    if not same_product:
+        # A measured loop and declared return geometry belong to the installed
+        # conductor. Reusing them for another candidate can give a false pass.
+        for k in ("loop_r_cold", "loop_r_hot", "loop_x", "loop_ref", "dc_return_path",
+                  "adiabatic_k", "adiabatic_ref", "let_through_i2t"):
+            result.pop(k, None)
     apply_neutral(result, edge_data, row, electrical or {})
     if product_key(row) != product_key(edge_data.get("cable_product")):
         result.pop("cable_product", None)
@@ -345,6 +354,8 @@ def cable_network(project, edge):
 
 
 def select_installed_cable(data, raw, electrical):
+    from phase_loads import LINE_PAIRS, PHASES
+
     raw = normalized(raw)
     route = course_installation(data)
     method = raw.get("method")
@@ -378,7 +389,9 @@ def select_installed_cable(data, raw, electrical):
         issue = "Oppgi dokumentreferanse for den egendefinerte korreksjonsfaktoren i kursdata."
     else:
         issue = ""
-    if wire and electrical.get("system") in ("DC", "AC1"):
+    phase = data.get("phase") or electrical.get("phase")
+    if wire and (electrical.get("system") in ("DC", "AC1")
+                 or phase in ("LN", "LL", *PHASES, *LINE_PAIRS)):
         issue = "PVC-tabellen gjelder tre belastede AC-ledere."
     unsupported = (wire and (setting not in (WIRE_A1, WIRE_B1) or grouping not in WIRE_GROUPS)
                    or method == "B4" and factor is None and (setting not in (GENERAL, CUSTOM)
@@ -395,6 +408,8 @@ def select_installed_cable(data, raw, electrical):
         row = {k: v for k, v in raw.items() if k not in ("ampacity", "factor", "x_ohm_km")}
         row.update(usage="unrated", rating_status="no_table", rating_reason=issue,
                    conditions=issue, installation=setting, grouping=grouping, temperature=ambient)
+        if method == "B4":
+            apply_operating_impedance(row, hz)
     else:
         row = configure(raw, installation=CUSTOM if factor is not None and method == "B4" else setting,
                         temperature=ambient, grouping=grouping, hz=hz or 0, manual_factor=factor, manual_ref=reason)
@@ -634,7 +649,11 @@ def _library(master, project=None, edge=None, *, ambient=None):
     ttk.Label(dims, textvariable=total).pack(side="right", padx=4)
     holder = ttk.Frame(body)
     holder.grid(row=2, sticky="nsew")
-    fields = ("name", "area", "voltage", "ampacity", "source")
+    columns = [("name", "Variant", 315), ("area", "mm²", 58)]
+    if not manager:
+        columns.extend([("fit", "Kabelreferanse", 126), ("overload", "Overlastvern", 108)])
+    columns.extend([("voltage", "U₀/U", 86), ("ampacity", "Tabellstrøm [A]", 116), ("source", "Katalog", 80)])
+    fields = [c[0] for c in columns]
     tree = ttk.Treeview(
         holder, columns=fields, show="headings", height=7, selectmode="browse"
     )
@@ -645,11 +664,7 @@ def _library(master, project=None, edge=None, *, ambient=None):
     scroll.pack(side="right", fill="y")
     tree.configure(yscrollcommand=scroll.set)
     tree.pack(side="left", expand=True, fill="both")
-    for key, label, width in zip(
-        fields,
-        ("Variant", "mm²", "U₀/U", "Tabellverdi for strømføringsevne (A)", "Katalog"),
-        (320, 65, 100, 115, 80),
-    ):
+    for key, label, width in columns:
         tree.heading(key, text=label)
         minimum = max(ui_font(tree, "Treeview.Heading").measure(label) + 16, 175 if key == "name" else 40)
         tree.column(key, width=max(width, minimum), minwidth=minimum, stretch=key == "name")
@@ -668,6 +683,21 @@ def _library(master, project=None, edge=None, *, ambient=None):
         bar.pack(side="right", fill="y")
         text.pack(fill="both", expand=True)
         return text
+    screening = None
+    if not manager:
+        from cable_screening import CableScreening
+        screening = CableScreening(project, edge, electrical)
+        assessment = detail_pane("Vurdering i kursen")
+        comparison = ttk.Frame(assessment.master, padding=(6, 4))
+        comparison.pack(side="top", fill="x", before=assessment.master.winfo_children()[0])
+        suggested = tk.StringVar(win)
+        btn_min = ttk.Button(comparison, text="Vis minste kandidat", command=lambda: reveal_minimum())
+        btn_min.pack(side="right", padx=4)
+        hint_min = ttk.Label(comparison, textvariable=suggested, justify="left", foreground="#28505d")
+        hint_min.pack(side="left", fill="x", expand=True)
+        wrap_at_width(hint_min, comparison, .72, 10)
+        tree.tag_configure("below", foreground="#923c25")
+        tree.tag_configure("unresolved", foreground="#53646e")
     preview = detail_pane("Strømføringsevne og forlegning")
     impedance = detail_pane("Kabeldata og impedans")
     actions = ttk.Frame(body)
@@ -685,14 +715,67 @@ def _library(master, project=None, edge=None, *, ambient=None):
         return rows[int(sel[0])] if sel else (None, None, None)
 
     variants = {(r["name"],r.get("family"),r.get("area"),r["reference"]):r for r in standard}
-    def proposed():
-        source, _, row = selection()
-        if not row:
-            return None
+    def raw_row(source, row):
         if source == "Prosjekt":
             product = edge_data.get("cable_product") or {}
-            row = product if product_key(product) == product_key(row) else variants.get(product_key(row), row)
-        return select_installed_cable(edge_data, row, electrical)
+            return product if product_key(product) == product_key(row) else variants.get(product_key(row), row)
+        return row
+
+    def proposed():
+        source, _, row = selection()
+        return select_installed_cable(edge_data, raw_row(source, row), electrical) if row else None
+
+    # The cable, upstream source and installation are fixed for this dialog. Only the
+    # selected variant needs a full calculation; catalogue rows use the quick screen.
+    indications, minimum, coordinated_minimum, selection_results = {}, {}, {}, {}
+    if screening:
+        for src, catalog in (("Prosjekt", project_rows), ("Bedrift", company), ("Standard", standard)):
+            for idx, item in enumerate(catalog):
+                candidate = raw_row(src, item)
+                key = (src, idx)
+                try:
+                    after = select_installed_cable(edge_data, candidate, electrical)
+                    fit = screening.indication(candidate, after)
+                except (ValueError, KeyError):
+                    indications[key] = None
+                    continue
+                indications[key] = fit
+                if fit.sufficient_cable_reference and fit.group is not None and fit.area is not None:
+                    prior = minimum.get(fit.group)
+                    if prior is None or fit.area < prior[0]:
+                        minimum[fit.group] = (fit.area, key)
+                    if fit.qualifies and fit.overload_label == "Innen krav":
+                        previous = coordinated_minimum.get(fit.group)
+                        if previous is None or fit.area < previous[0]:
+                            coordinated_minimum[fit.group] = (fit.area, key)
+
+    def review(source, idx, after):
+        key = (source, idx)
+        fit = indications.get(key)
+        if not fit:
+            return "Uavklart. Grunnlaget for denne kabelvarianten er ufullstendig."
+        lines = [f"{fit.label} · {fit.detail}", f"Overlastbeskyttelse · {fit.overload_label}"]
+        if key not in selection_results:
+            selection_results[key] = list(screening.selection_checks(after))
+        if selection_results[key]:
+            lines.append("Beregning med valgt kabel")
+            lines.append("\n".join(f"{label} · {text}" for label, text in selection_results[key]))
+        return "\n\n".join(lines)
+
+    def reveal_minimum():
+        source, idx, _ = selection()
+        fit = indications.get((source, idx))
+        best = (coordinated_minimum.get(fit.group) or minimum.get(fit.group)) if fit else None
+        if not best:
+            return
+        target = next((str(i) for i, (src, j, _) in enumerate(rows) if (src, j) == best[1]), "")
+        if target:
+            if not tree.exists(target):
+                reset_filters()
+            tree.selection_set(target)
+            tree.see(target)
+            tree.focus(target)
+            update()
 
     def update(*_):
         source, idx, row = selection()
@@ -700,6 +783,7 @@ def _library(master, project=None, edge=None, *, ambient=None):
         ready = False
         rating_text.set("")
         technical = ""
+        evaluation = "Velg en kabelvariant for å se vurderingen i denne kursen."
         if row:
             tech_fields = ("family","usage","voltage","material","cores","area","r20","r90","x50","x60",
                            "rho","x_ohm_km","reference")
@@ -738,24 +822,36 @@ def _library(master, project=None, edge=None, *, ambient=None):
                     ]
                     if removed:
                         notes += "\nTømmes ved bytte: " + ", ".join(removed) + "."
-                    prospective = dict(
-                        project,
-                        edges=[
-                            dict(e, data=after) if e["id"] == edge["id"] else e
-                            for e in project["edges"]
-                        ],
-                    )
-                    for check in analyze(prospective):
-                        if (
-                            check["scope"] == "edge"
-                            and check["id"] == edge["id"]
-                            and check["key"] in ("ampacity", "protection")
-                            and not (picked.get("rating_reason") and picked["rating_reason"] in check["detail"])
-                        ):
-                            notes += "\n" + check["title"] + " · " + check["detail"]
                 ready = True
+                if screening:
+                    try:
+                        evaluation = review(source, idx, after)
+                    except (ValueError, KeyError) as exc:
+                        evaluation = f"Vurderingen er uavklart. {exc}"
             except (ValueError, KeyError) as exc:
-                notes = str(exc)
+                evaluation = notes = str(exc)
+        if screening:
+            fit = indications.get((source, idx))
+            geometric = minimum.get(fit.group) if fit else None
+            coordinated = coordinated_minimum.get(fit.group) if fit else None
+            best = coordinated or geometric
+            if geometric:
+                text = f"Minste tverrsnitt ved ideell kilde er {_fmt(geometric[0])} mm²."
+                if coordinated:
+                    text += f" Minste som også oppfyller overlastkravene er {_fmt(coordinated[0])} mm²."
+                else:
+                    state = indications[geometric[1]].overload_label.lower()
+                    text += f" Overlastbeskyttelse for denne kabelreferansen er {state}."
+                suggested.set(text)
+            elif row:
+                suggested.set("Ingen sammenlignbar kandidat med dokumentert tilstrekkelig kabelreferanse.")
+            else:
+                suggested.set("")
+            btn_min.state(["!disabled" if best and best[1] != (source, idx) else "disabled"])
+            assessment.configure(state="normal")
+            assessment.delete("1.0", "end")
+            assessment.insert("1.0", evaluation)
+            assessment.configure(state="disabled")
         impedance.configure(state="normal")
         impedance.delete("1.0", "end")
         impedance.insert("1.0", technical)
@@ -787,7 +883,7 @@ def _library(master, project=None, edge=None, *, ambient=None):
         tree.delete(*tree.get_children())
         words = q.get().casefold().replace("×", "x").replace(",", ".").split()
         selected = None
-        for i, (src, _, r) in enumerate(rows):
+        for i, (src, idx, r) in enumerate(rows):
             if any(var.get() != "Alle" and (k not in r or var.get() != _fmt(r[k]))
                    for var, k in ((conductor_filter,"cores"),(area_filter,"area"))):
                 continue
@@ -804,17 +900,23 @@ def _library(master, project=None, edge=None, *, ambient=None):
                 r.get("family") or "Egendefinert",
             ) or not all(w in text for w in words):
                 continue
+            values = [r["name"], _fmt(r["area"]) if "area" in r else "—"]
+            tags = ()
+            if screening:
+                effect = indications.get((src, idx))
+                label = effect.label if effect else "Uavklart"
+                values.extend((label, effect.overload_label if effect else "Uavklart"))
+                if label.startswith("Under ") or label == "Ingen margin" or effect and effect.overload_label == "Avvik":
+                    tags = ("below",)
+                elif label == "Uavklart":
+                    tags = ("unresolved",)
+            values.extend((r.get("voltage", "—"), _fmt(r["ampacity"]) if "ampacity" in r else "—", src))
             tree.insert(
                 "",
                 "end",
                 iid=str(i),
-                values=(
-                    r["name"],
-                    _fmt(r["area"]) if "area" in r else "—",
-                    r.get("voltage", "—"),
-                    _fmt(r["ampacity"]) if "ampacity" in r else "—",
-                    src,
-                ),
+                values=values,
+                tags=tags,
             )
             if seek and (r == seek or selected is None and product_key(r) == product_key(seek)):
                 selected = str(i)

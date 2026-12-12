@@ -16,7 +16,9 @@ SYSTEM_NAMES = {"AC 3~": "AC3", "AC 1~": "AC1", "DC": "DC"}
 
 
 def new_project(name="Nytt prosjekt"):
-    return {"version": 2, "name": name, "nodes": [], "edges": [], "settings": {}}
+    from standard_basis import DEFAULT_PROFILE
+    return {"version": 2, "name": name, "nodes": [], "edges": [],
+            "settings": {"defaults": {"standard_profile": DEFAULT_PROFILE}}}
 
 
 def _node(uid, kind, name, x, y, data=None):
@@ -25,6 +27,24 @@ def _node(uid, kind, name, x, y, data=None):
 
 def _edge(uid, start, end, kind, data=None):
     return {"id": uid, "source": start, "target": end, "data": {"kind": kind, **(data or {})}}
+
+
+def start_supply(project, layout):
+    """Populate an explicitly chosen initial drawing without inventing electrical ratings."""
+    if project["nodes"] or project["edges"]:
+        raise ValueError("Startoppsettet krever en tom tegning.")
+    labels = {"network": "Foranliggende nett", "generator": "Generator",
+              "dc": "DC-kilde", "transformer": "Foranliggende nett"}
+    data = {"source_type": "network" if layout == "transformer" else layout}
+    if layout == "dc":
+        data["system"] = "DC"
+    objects = [_node("G1", "source", labels[layout], 250, 80, data)]
+    if layout == "transformer":
+        objects.append(_node("TR1", "transformer", "Transformator", 250, 215))
+    objects.append(_node("T1", "board", "Første fordeling", 250, 80 + len(objects) * 135))
+    project["nodes"] = objects
+    project["edges"] = [dict(_edge(f"e{i}", a["id"], b["id"], "cable"), name=f"W{i}")
+                        for i, (a, b) in enumerate(zip(objects, objects[1:]), 1)]
 
 
 def example_project():

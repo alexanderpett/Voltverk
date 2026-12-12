@@ -21,6 +21,25 @@ python main.py
 
 Dobbeltklikk på et objekt eller en forbindelse for å åpne kursen. F5 beregner gjeldende driftsscenario. Ctrl+P åpner rapportdialogen. Se [brukerveiledningen](Brukerveiledning.md) og [faggrunnlaget](Faggrunnlag.html) for beregningsforutsetninger, datagrunnlag og dekningsgrenser.
 
+Nye prosjekter starter med **NEK 400:2026 og IEC 60364**. Åpne **Fil → Åpne beregningseksempel… → Offshore-og-boligkvarter.voltverk** for å prøve forskjellige standarder i samme anlegg. Dobbeltklikk på boligfordelingen TB og åpne **Normgrunnlag**. Den innkommende kabelen W2 følger offshoreprosjektets grunnlag, mens den utgående kabelen W3 arver boligfordelingens valg. [Velg standarder for en anleggsdel](Brukerveiledning.md#velg-standarder-for-en-anleggsdel)
+
+**Kortslutning ved kursenden.** Trykk F5 og velg **Kursender…** for å se Ik min, vernets respons og tidskrav per kabel og feiltype. Rapportdialogen kan ta med samme oversikt. [Slik leser du endepunktskontrollen](Brukerveiledning.md#kontroller-kortslutning-ved-kursenden)
+
+## Les strøm–tid-diagrammet
+
+Velg **Fil → Åpne beregningseksempel…**. To korte eksempler viser hvordan du leser ulike vern.
+
+- **NSX630N.voltverk** har Schneider ComPacT NSX630N med MicroLogic 2.3. Marker Q3 og åpne **Kontroll → Strøm–tid og selektivitet…**. Trykk **Bare valgt**. Sett avlesningsstrømmen til 5 000 A med Ir på 630 A og Isd på 3 150 A. Korttidstrinnet har 20 ms ikke-utløsningstid og 80 ms maksimal brytetid. Ved 3 150 A befinner avlesningen seg i selve terskelområdet. [Se diagrammet](docs/nsx630n.png)
+- **Automatsikring-C16.voltverk** har en trepolet C16. I strøm–tid-vinduet viser kabelvernet begge overbelastningsvilkår for W1. I₂ er 23,2 A og den valgte IEC-grensen er 34,8 A. Velg **Prøvestrømmer I1–I5** for å se verndataene. Tabellen angir prøvestrøm, tidsvilkår og starttilstand for hver prøve. I₂ prøves med varmt vern etter I₁. [Se C16-eksemplet](docs/automatsikring-C16.png)
+
+I vernvelgeren kan du filtrere på **Kurvegrunnlag**. Hver katalograd viser om produktet har innstillingsmodell, produsentkurve, prøvepunkter, terskler eller merkedata. [Dekning per fabrikant og produktgruppe](docs/verndekning.md) · [Kilder og metode for kurveavlesning](docs/kurveavlesning.md)
+
+## Prøv vernkoordinering på tre effektbrytere
+
+Velg **Fil → Åpne beregningseksempel… → Selektivitet.voltverk**. Marker Q3 i tegningen og velg **Kontroll → Strøm–tid og selektivitet…**. Sett avlesningsstrømmen til **10 000 A**. Q2 har da tidligste oppstrøms tid 0,14 s og Q3 har seneste nedstrøms tid 0,08 s. Velg Q2 under **Juster vern** og endre korttidsforsinkelsen tsd fra 0,2 s til 0 s. Tidsmarginen går fra +0,06 s til −0,06 s. **Avbryt** lar deg gjenta forsøket med de opprinnelige innstillingene.
+
+[Vernvalg med kursens dimensjoneringsgrunnlag](docs/vernvalg.png) · [Strøm–tid-diagram med tre vern og selektivitetstabell](docs/vernkoordinering.png)
+
 ## Prinsipper for utviklingen
 
 - **Tegningen kommer først.** En ukjent verdi skal kunne stå åpen. Separate kilder, omløp og avgreninger skal kunne tegnes slik de er bygget. Beregningsmotoren angir hvilke driftstilfeller den kan løse.
@@ -31,6 +50,10 @@ Dobbeltklikk på et objekt eller en forbindelse for å åpne kursen. F5 beregner
 - **Samme prosjekt på tvers av fag og tid.** Registrer revisjon når et grunnlag skal fryses, og sammenlign etter videre redigering. Bruk en felles prosjektkatalog når andre skal følge de lagrede endringene.
 
 ## Tester og bygg
+
+[Kampanje og funnlogg](qa/funn.md) viser kontroller som avdekket feil i beregning, tegning og rapportering. Hver kjøring på Windows og Linux publiserer et komplett testinventar, kontrollmatrise og resultater for 600 IT-kursvarianter, 387 nett- og vernvarianter og 330 likestrømsvarianter. [Arbeidskø og kommandoer](qa/kampanje.md)
+
+Spor testingen fram mot 3.0 i [testmatrisen og oppsettet for testagentene](qa/README.md). [Sammenligningen med Febdok](docs/febdok-referanse.md) viser forutsetninger, målte avvik og åpne punkter. [Dekning av normkrav](docs/kravdekning.md) beskriver hva verifikasjonene omfatter for NEK 400, IEC 60364 og offshoreinstallasjoner.
 
 ```sh
 python -m unittest discover -s tests

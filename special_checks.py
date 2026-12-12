@@ -10,6 +10,7 @@ import re
 from collections import defaultdict
 
 from engine import fmt, number, ref
+from phase_loads import LINE_PAIRS, PHASES
 
 
 def _result(obj, key, title, status, detail, *, actual=None, limit=None, unit="", **values):
@@ -47,28 +48,11 @@ def _earthing(obj):
                   if document else f"Angi dokumentreferanse for vurdering av {EARTH[role]}.")
         yield _result(obj, key, f"{role} · dokumentasjon", "pass" if document else "pending",
                       detail, actual=document or None, limit="Dokumentert vurdering")
-    if "source" not in obj or not any(k in data for k in ("pe_area","pe_k","pe_i2t","pe_thermal_ref")):
-        return
-    area = number(data, "pe_area")
-    k = number(data, "pe_k")
-    energy = number(data, "pe_i2t")
-    document = ref(data, "pe_thermal_ref")
-    if "PE" not in roles or not all((area, k, energy, document)):
-        yield _result(obj, "pe_adiabatic", "PE · adiabatisk holdfasthet", "pending",
-                      "Angi PE-funksjon, PE-tverrsnitt, material-/temperaturfaktor k, største "
-                      "gjennomslupne I²t og grunnlag for feilområdet, vernet og kabelens temperaturgrenser.")
-        return
-    ks = k * area
-    maximum = ks * ks
-    if not math.isfinite(maximum) or maximum <= 0:
-        yield _result(obj, "pe_adiabatic", "PE · adiabatisk holdfasthet", "pending",
-                      "Inndata overskrider beregningsområdet.")
-        return
-    yield _result(obj, "pe_adiabatic", "PE · adiabatisk holdfasthet",
-                  "pass" if energy <= maximum else "fail",
-                  f"Største gjennomslupne energi {fmt(energy)} A²s. (kS)² = "
-                  f"({fmt(k)} × {fmt(area)} mm²)² = {fmt(maximum)} A²s. Grunnlag: {document}.",
-                  actual=energy, limit=maximum, unit="A²s")
+    if "source" in obj and data.get("kind") != "wire" and (
+        "PE" in roles or any(k in data for k in ("pe_area", "pe_k", "pe_i2t", "pe_thermal_ref"))
+    ):
+        from thermal_withstand import PE, material_row
+        yield material_row(obj, PE)
 
 
 def _motor(node, nodes, incoming, topology):
@@ -102,6 +86,11 @@ def _motor(node, nodes, incoming, topology):
         upstream = nodes[current]
         if upstream["kind"] == "vfd":
             return pending("Frekvensomformer i mateveien. Bekreft motor–omformer–vernkombinasjon og temperaturbeskyttelse separat.")
+        if upstream["kind"] in ("inverter", "ups"):
+            return pending("Vekselretter eller UPS i mateveien. Dokumenter motorens beskyttelse for den aktive driftsformen separat.")
+        if upstream["kind"] == "transformer" and device is None:
+            return pending("Intet aktivt motorvern funnet på transformatorens sekundærside. "
+                           "Vurder eventuell beskyttelse fra primærsiden separat.")
         if device is None and upstream["kind"] in ("motor_protection", "breaker"):
             device = current
     te = number(data, "ex_te_s")
@@ -150,7 +139,7 @@ def _extension_drop(node, resolved, incoming, index, topology, *, combined=False
     upstream = base["total_drop_pct"]
     system = resolved.get("system")
     volts = number(resolved, "voltage")
-    if base.get("phase_connection") in ("L1-N","L2-N","L3-N") and system=="AC3":
+    if base.get("phase_connection") in (*PHASES, *LINE_PAIRS) and system == "AC3":
         system, volts = "AC1", number(base,"nominal_voltage")
     if system not in ("DC", "AC1", "AC3") or not volts or not isinstance(upstream, (int, float)) or not math.isfinite(upstream):
         return pending("Angi nominell spenning og system på den aktive matingen.")
@@ -320,8 +309,12 @@ def _extension_fault(node, resolved, incoming, index, topology, nodes):
     proposed = number(data, "ext_length", zero=True)
     if data.get("ext_length") not in (None, "") and proposed is None:
         return pending("Foreslått lengde må være et endelig, ikke-negativt tall.")
-    status = ("fail" if not feasible else "calculated" if proposed is None else
-              "pass" if proposed <= maximum or math.isclose(proposed, maximum, rel_tol=1e-13) else "fail")
+    assumptions = ref(station, "dc_model_assumptions")
+    if assumptions:
+        status = "calculated" if proposed is None else "pending"
+    else:
+        status = ("fail" if not feasible else "calculated" if proposed is None else
+                  "pass" if proposed <= maximum or math.isclose(proposed, maximum, rel_tol=1e-13) else "fail")
     display = math.floor(math.nextafter(maximum, math.inf) * 100) / 100 if maximum < 1e15 else maximum
     info = (f"Maks. {fmt(display)} m ved {_section_text(data, area)} etter Ik,min-kriteriet. " if feasible else
             "Strømterskelen nås ikke ved selve kontakten. Ingen lengde tilfredsstiller kriteriet. ")
@@ -329,9 +322,9 @@ def _extension_fault(node, resolved, incoming, index, topology, nodes):
              f"{fmt(r0, 6)} + j{fmt(x0, 6)} Ω ({station.get('source_reference', '')}). "
              f"Varm forlengelsessløyfe {fmt(r_km, 5)} + j{fmt(x_km, 5)} Ω/km ({cable_ref}). "
              f"{device}: garantert øvre total brytetid {fmt(trip_s, 4)} s fra {fmt(trip_a)} A "
-             f"i hele aktuelt feilstrømområde ({doc}), tillatt {fmt(time_limit, 4)} s ({rule}). "
-             "Gjelder metallisk feil med dokumentert returvei. Strømføringsevne, "
-             "temperaturholdfasthet og kontaktkrav vurderes separat.")
+             f"i hele aktuelt feilstrømområde ({doc}), tillatt {fmt(time_limit, 4)} s ({rule}). ")
+    info += assumptions or "Gjelder metallisk feil med dokumentert returvei."
+    info += " Strømføringsevne, temperaturholdfasthet og kontaktkrav vurderes separat."
     return _result(node, "extension", title, status, info, actual=proposed, limit=maximum, unit="m",
                    max_length_m=maximum, ext_area_mm2=area, criterion="minimum_fault_current",
                    criterion_label="Ik,min", min_loop_voltage_v=voltage, fault_kind=wanted,
@@ -357,7 +350,7 @@ def _selected_extension(node, resolved, incoming, index, topology, nodes):
     max_drop, max_fault = drop["max_length_m"], fault["max_length_m"]
     smallest = min(max_drop, max_fault)
     governs = "ΔU" if max_drop <= max_fault else "Ik,min"
-    status = "fail" if "fail" in statuses else "pass" if "pass" in statuses else "calculated"
+    status = next(status for status in ("fail", "pending", "pass", "calculated") if status in statuses)
     return _result(node, "extension", title, status, f"Dimensjonerende kriterium: {governs}. " + text,
                    actual=drop["actual"], limit=smallest, unit="m", max_length_m=smallest,
                    max_voltage_drop_m=max_drop, max_fault_m=max_fault, ext_area_mm2=drop["ext_area_mm2"],
@@ -376,6 +369,23 @@ def _extension(node, resolved, incoming, index, topology, nodes):
     if count is not None:
         row["ext_cores"] = int(count)
     return row
+
+
+def _nek_small_wiring(edge, settings):
+    """Flag possible national limits while the circuit uses the general IEC rule."""
+    area = number(edge["data"], "area")
+    if (edge["data"].get("kind") == "wire" or area is None or area > 4
+            or not settings.get("criterion_scope")):
+        return None
+    if not re.search(r"(?:^|[;\n])\s*NEK\s+400\b", ref(settings, "standard"), re.IGNORECASE):
+        return None
+    return _result(
+        edge, "nek_small_wiring", "NEK 400 · overbelastning for små tverrsnitt", "pending",
+        "Avklar særkrav i valgt NEK 400-utgave ut fra ledermateriale, isolasjon, "
+        "forlegning og anleggsdelens dokumenterte bruk. Kontroller eventuell grense "
+        "for vernets merkestrøm og bruk en egen I₂-grense med kravreferanse der den gjelder.",
+        actual=area, unit="mm²",
+    )
 
 
 def supplemental(project, rows, settings_map):
@@ -397,6 +407,9 @@ def supplemental(project, rows, settings_map):
         scope = "edge" if "source" in obj else "node"
         settings = settings_map.get((scope, obj["id"]), {})
         results = list(_earthing(obj))
+        if scope == "edge":
+            if row := _nek_small_wiring(obj, settings):
+                results.append(row)
         if obj.get("kind") == "motor":
             motor = _motor(obj, nodes, incoming, topology)
             if motor:

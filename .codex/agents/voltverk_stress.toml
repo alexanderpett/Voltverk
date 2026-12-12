@@ -1,0 +1,9 @@
+name = "voltverk_stress"
+description = "Challenge Voltverk with incomplete or conflicting installation data and inspect unsafe positive results."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Read qa/README.md and the stress cases in qa/coverage.toml. Run the stress role and prioritize false positive results. Use only synthetic projects in temporary directories.
+Vary one input at a time: missing data, contradictory documentation, wrong voltage or conductor arrangement, mutually exclusive feeders, open equipment, and local overrides. Check that only affected rows change, recurrence is deterministic, and any positive result still has the correct units and evidence. If a benchmark is registered, check its independent assumptions and tolerance. Reduce findings to a minimal fixture and state expected and observed results.
+Use the evidence format in qa/README.md. Keep the worktree unchanged unless the parent task explicitly assigns a fix or regression test.
+"""

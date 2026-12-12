@@ -10,7 +10,9 @@ from engineering import evaluate, state_of
 from native_layout import place_dialog, wrap_at_width
 from equipment_types import LOAD_TYPES, NAMES, source_caption, ups_input_offsets
 from diagram_symbols import SYMBOL_KINDS, draw_symbol_tk, equipment_symbol
-from result_values import quantity, requirement
+from report import rule_lines
+from result_values import quantity
+from standard_basis import FIELDS as STANDARD_FIELDS
 
 NAVY = "#163341"
 PAPER = "#edf4f5"
@@ -43,7 +45,7 @@ def _load_specific_keys(data):
     shared = {
         "tag", "description", "course_no", "terminal_ref", "kw", "pf", "phase",
         "feedthrough_kw", "feedthrough_pf", "system", "voltage", "frequency",
-        "earthing", "standard", "design_basis", "inherit_settings", "local_only_settings",
+        "earthing", "design_basis", "inherit_settings", "local_only_settings", *STANDARD_FIELDS,
     }
     product_fields = set(data.get("equipment_profile_fields", []))
     if data.get("equipment_profile_id") and not product_fields:
@@ -53,7 +55,7 @@ def _load_specific_keys(data):
     specific = product_fields.difference(shared)
     specific.update(("equipment_profile_id", "equipment_profile_fields", "rating",
                      "skip_extension", "extension_rule_ref"))
-    specific.update(key for key in data if key.startswith(("ext_", "start_")))
+    specific.update(key for key in data if key.startswith(("ext_", "start_", "shock_")))
     return specific.intersection(data)
 
 
@@ -122,14 +124,14 @@ class CircuitDraft:
             return f"Utstyrsdata for {NAMES[previous].lower()} er bevart under den lasttypen."
         return ""
 
-    def apply_fields(self, key, patch, name, *, source_prepared=False):
+    def apply_fields(self, key, patch, name, *, source_prepared=False, confirm_shock=False):
         from inspector import review_input_change
 
         obj = self.items[key]
         old = obj["data"]
         changed = {k: v for k, v in patch.items() if v != old.get(k)}
         note = ""
-        if changed:
+        if changed or confirm_shock:
             updated = deepcopy(old)
             for k, v in changed.items():
                 if v is None:
@@ -150,6 +152,17 @@ class CircuitDraft:
                 prefix, _, caption = name.partition(" · ")
                 if re.fullmatch(r"G[1-9][0-9]*", prefix) and caption == source_caption(old):
                     name = f"{prefix} · {source_caption(updated)}"
+            if confirm_shock and updated.get("shock_method") == "ads":
+                from shock_protection import ads_binding
+
+                scope, ident = key
+                group = "edges" if scope == "edge" else "nodes"
+                model = {**self.project, group: [dict(obj, data=updated) if item is obj else item
+                                                  for item in self.project[group]]}
+                binding = ads_binding(model, scope, ident)
+                if not binding:
+                    raise ValueError("Jordfeilstudien kan knyttes til kursen når mateveien er avklart og aktiv.")
+                updated["shock_ads_binding"] = binding
             self.change_data(key, updated)
         # Older edges can lack a name. Browsing must preserve that distinction.
         if name != obj.get("name", ""):
@@ -576,6 +589,7 @@ class CircuitEditor(tk.Toplevel):
         self.title("Kursdata · Lesetilgang" if read_only else "Kursdata · Voltverk")
         place_dialog(self, master, (1120, 790), (740, 490))
         self.session = CircuitDraft(project)
+        self.endpoint_return = None
         self.key = selection
         self.answer = None
         self.results = None
@@ -675,6 +689,59 @@ class CircuitEditor(tk.Toplevel):
         selected = self.book.select()
         return self.book.tab(selected, "text") if selected else ""
 
+    def _endpoint_navigation(self):
+        from circuit_fields import ENDPOINT_TAB
+        from engineering import active_edges
+
+        page = self.fields.pages.get(ENDPOINT_TAB)
+        if page:
+            upstream = {e["target"]: e for e in active_edges(self.session.project)}
+            link = next((e for e in upstream.values() if e["id"] == self.key[1]), None)
+            node = self.session.items.get(("node", link["source"])) if link else None
+            seen = set()
+            while node and node["id"] not in seen:
+                seen.add(node["id"])
+                if node["kind"] in ("ups", "inverter", "vfd", "transformer"):
+                    break
+                previous = upstream.get(node["id"])
+                if not previous:
+                    if node["kind"] in ("board", "source"):
+                        source_key = ("node", node["id"])
+                        label = node["data"].get("tag") or node.get("name") or node["id"]
+                        ttk.Button(page, text=f"Kildens kortslutningsdata · {label}",
+                                   command=lambda: self._open_endpoint_source(source_key)).pack(
+                                       before=page.view, anchor="w", padx=8, pady=(4, 0))
+                    break
+                node = self.session.items.get(("node", previous["source"]))
+        elif self.fields.is_upstream and self.endpoint_return:
+            page = self.fields.pages.get("Kortslutningsdata")
+            if page:
+                ttk.Button(page, text="Tilbake til kabelens kursende", command=self._return_from_source).pack(
+                    before=page.view, anchor="w", padx=8, pady=(4, 0))
+
+    def _open_endpoint_source(self, key):
+        from phase_loads import LINE_PAIRS, PHASES
+        from upstream import TYPES, compatible_faults
+        original = self.key
+        phase = self.fields.variables.get("phase")
+        pairing = self.fields.fields["phase"].read(phase.get()) if phase is not None else ""
+        self.endpoint_return = original
+        if not self.navigate(key):
+            self.endpoint_return = None
+            return
+        self._select_tab("Kortslutningsdata")
+        panel = self.fields.fault_inputs
+        fault = "LN" if pairing in ("LN", *PHASES) else "LL" if pairing in ("LL", *LINE_PAIRS) else ""
+        if panel and fault in compatible_faults(panel.network):
+            panel.kind_var.set(TYPES[fault])
+            panel.switch_kind()
+
+    def _return_from_source(self):
+        from circuit_fields import ENDPOINT_TAB
+        if self.endpoint_return and self.navigate(self.endpoint_return):
+            self.endpoint_return = None
+            self._select_tab(ENDPOINT_TAB)
+
     def _select_tab(self, title):
         for tab in self.book.tabs():
             if self.book.tab(tab, "text") == title:
@@ -738,16 +805,19 @@ class CircuitEditor(tk.Toplevel):
                 child.destroy()
 
             def action(title, callback):
-                ttk.Button(self.actions, text=title, command=callback).pack(
-                    side="left", padx=(4, 0)
-                )
+                button = ttk.Button(self.actions, text=title, command=callback)
+                button.pack(side="left", padx=(4, 0))
+                return button
 
+            coordination = None
             if self.key[0] == "edge":
                 if obj["data"].get("kind", "cable") == "cable":
                     action("Velg kabel…", self.pick_cable)
+                    action("Bekreft I²t-grunnlag…", self.confirm_energy)
             else:
                 if obj["kind"] in ("breaker", "motor_protection"):
                     action("Velg vern…", self.pick_equipment)
+                    coordination = action("Strøm–tid / selektivitet…", self.adjust_protection)
                 else:
                     action("Utstyrsbibliotek…", self.pick_equipment)
             action("Flere felt…", self.advanced)
@@ -762,12 +832,20 @@ class CircuitEditor(tk.Toplevel):
             self.fields = CircuitFields(
                 self.book, self.session.project, self.key, results=self.results
             )
+            self._endpoint_navigation()
             if self.fields.is_upstream:
                 for key in ("source_type", "network_profile", "system", "earthing", "network_neutral",
                             "network_ground", "network_secondary", "network_pair", "voltage"):
                     control = self.fields.widgets.get(key)
                     if control is not None:
                         control.bind("<<ComboboxSelected>>", self._network_selection, add=True)
+            from native_layout import ScrollableForm
+            from standard_profile_ui import ProfileEditor
+            self.norm_page = ScrollableForm(self.book, horizontal=False)
+            self.book.add(self.norm_page, text="Normgrunnlag")
+            self.norms = ProfileEditor(self.norm_page.content, self.session.project, self.key)
+            self.norms.pack(fill="x")
+            self.norm_page.bind_fields()
             self._result_tab()
             self._changed_indicator = False
 
@@ -787,6 +865,8 @@ class CircuitEditor(tk.Toplevel):
                 from project_history_ui import disable_inputs
                 for frame in (self.identity, self.actions, self.body):
                     disable_inputs(frame)
+                if coordination is not None:
+                    coordination.state(["!disabled"])
                 self._note("Lesetilgang · Viser de lagrede kursdataene som gjaldt ved åpning.")
             else:
                 self._note(self.pending_message)
@@ -846,17 +926,19 @@ class CircuitEditor(tk.Toplevel):
 
     def commit_fields(self):
         try:
-            patch = self.fields.values()
+            patch = {**self.fields.values(), **self.norms.changes()}
             previous = self.obj["data"].get("tag", "")
             if self.tag.get() != previous:
                 patch = dict(patch, tag=self.tag.get().strip() or None)
-            dirty = self.name.get() != self.obj.get("name", "") or any(
+            dirty = self.fields.confirm_shock or self.name.get() != self.obj.get("name", "") or any(
                 self.obj["data"].get(k) != v for k, v in patch.items()
             )
             if dirty:
                 self.pending_message = self.session.apply_fields(
-                    self.key, patch, self.name.get(), source_prepared=self.fields.is_upstream
+                    self.key, patch, self.name.get(), source_prepared=self.fields.is_upstream,
+                    confirm_shock=self.fields.confirm_shock,
                 )
+                self.fields.confirm_shock = False
                 self.results = None
             return True
         except ValueError as err:
@@ -935,7 +1017,7 @@ class CircuitEditor(tk.Toplevel):
             ids = self.tree.selection()
             if ids:
                 row = self.rows[int(ids[0])]
-                self.detail.configure(text=row["detail"] + "\n" + requirement(row))
+                self.detail.configure(text="\n".join([row["detail"], *rule_lines(row)]))
 
         self.tree.bind("<<TreeviewSelect>>", detail)
         if self.rows:
@@ -956,6 +1038,10 @@ class CircuitEditor(tk.Toplevel):
                 else:
                     self.book.select(0)
             return
+        if self._tab() == "Normgrunnlag":
+            if self.commit_fields() and self.results is None:
+                self.render("Normgrunnlag")
+            return
         if self._tab() != "Kontroller":
             return
         if not self.commit_fields():
@@ -969,6 +1055,41 @@ class CircuitEditor(tk.Toplevel):
             self.results = None
             self.render("Kontroller")
         return "break"
+
+    def confirm_energy(self):
+        from tkinter import messagebox
+        from engine import fmt
+        from thermal_withstand import FIELDS, bind_energy
+
+        if self.read_only or not self.commit_fields():
+            return
+        self._evaluate()
+        checks = [row for row in self.results if row["scope"] == "edge" and row["id"] == self.key[1]
+                  and row["key"] in FIELDS and row["status"] != "skipped"]
+        available = [row for row in checks if row.get("available_energy_binding")]
+        if not available:
+            messagebox.showinfo("I²t-grunnlag", "\n\n".join(row["title"] + "\n" + row["detail"] for row in checks)
+                                or "Mangler grunnlag for dette kabelstrekket.", parent=self)
+            return
+        for row in available:
+            b = row["available_energy_binding"]
+            labels = {"rating": "In", "ir_a": "Ir", "tr_s": "tr", "isd_a": "Isd", "short_delay_s": "tsd",
+                      "short_i2t": "I²t", "ii_a": "Ii", "magnetic_setting_a": "Im"}
+            settings = ", ".join(f"{labels[k]} = {v}" for k, v in b["settings"].items())
+            ranges = "\n".join(f"{kind}: {fmt(bound['min_a'])}–{fmt(bound['max_a'])} A ved {fmt(bound['voltage_v'])} V"
+                               for kind, bound in b["ranges"].items())
+            supply = (f"{b['system']} {fmt(b['voltage_v'])} V"
+                      + (f" / {fmt(b['frequency_hz'])} Hz" if b.get("frequency_hz") else ""))
+            conditions = "polkobling, polaritet og tidskonstant L/R" if b["system"] == "DC" else "polkobling"
+            prompt = (f"{row['title']} · {b['device']} ({b['model']})\n"
+                      f"{b['case']} · {supply}\n"
+                      f"{settings}\n{ranges}\n\nGrunnlag: {b['energy_ref']}\n"
+                      f"Dekker øvre total I²t = {fmt(b['energy'])} A²s alle feilområdene ovenfor, med denne "
+                      f"verninnstillingen og dokumentert {conditions}, ved total brytetid ≤ 5 s og de oppgitte temperaturgrensene?")
+            if messagebox.askyesno("Bekreft I²t-grunnlag", prompt, parent=self, default="no"):
+                bind_energy(self.obj["data"], row)
+        self.results = None
+        self.render("Kontroller")
 
     def advanced(self):
         if not self.commit_fields():
@@ -1065,8 +1186,29 @@ class CircuitEditor(tk.Toplevel):
 
         self._picker(choose)
 
+    def adopt_protection_draft(self, project):
+        if project is None or self.read_only or project == self.session.project:
+            return False
+        # Keep the course dialog's original checkpoint for its outer OK/Cancel.
+        original = self.session.original
+        self.session = CircuitDraft(project)
+        self.session.original = original
+        self.strip.draft = self.session
+        return True
+
+    def adjust_protection(self):
+        from equipment_library import available_profiles
+        from time_current import edit_coordination
+        if self.read_only:
+            return edit_coordination(self, self.session.project, self.key, available_profiles(), read_only=True)
+        self._picker(lambda: self.adopt_protection_draft(
+            edit_coordination(self, self.session.project, self.key, available_profiles(), self.results)))
+
     def pick_equipment(self):
-        from equipment_library import apply_equipment, choose_equipment
+        from equipment_library import apply_equipment, choose_equipment, choose_protection
+        if self.obj["kind"] in ("breaker", "motor_protection"):
+            self._picker(lambda: self.adopt_protection_draft(choose_protection(self, self.session.project, self.obj)))
+            return
 
         def choose():
             amps = next(
@@ -1105,12 +1247,14 @@ class CircuitEditor(tk.Toplevel):
         return "break"
 
 
-def edit_circuit(master, project, selection, *, read_only=False):
+def edit_circuit(master, project, selection, *, read_only=False, tab=""):
     """Return the new native project after OK, or None for Cancel / no changes."""
     if not selection:
         return None
     previous = master.grab_current()
     window = CircuitEditor(master, project, selection, read_only=read_only)
+    if tab:
+        window._select_tab(tab)
     window.grab_set()
     window.focus_set()
     master.wait_window(window)

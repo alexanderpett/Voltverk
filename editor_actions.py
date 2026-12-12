@@ -405,6 +405,8 @@ class EditorMixin:
         menu = tk.Menu(self.root, tearoff=False)
         if iid and len(self.selected_items) == 1:
             menu.add_command(label="Åpne kurs…", command=self.open_circuit)
+            if self.item().get("kind") in ("load", "motor", "lamp", "socket"):
+                menu.add_command(label="Koble last til ledig avgang…", command=self.connect_spare)
             menu.add_separator()
         for text, fn in (
             ("Kopier", self.editor_copy),

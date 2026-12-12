@@ -1,0 +1,208 @@
+{
+  "version": 2,
+  "name": "Øvingsanlegg · offshore og boligkvarter",
+  "nodes": [
+    {
+      "id": "T1",
+      "kind": "board",
+      "name": "Hovedfordeling",
+      "x": 360,
+      "y": 80,
+      "data": {
+        "tag": "T1",
+        "system": "AC3",
+        "voltage": 400,
+        "frequency": 50,
+        "earthing": "TN-S",
+        "capacity": 125,
+        "existing_a": 0
+      }
+    },
+    {
+      "id": "Q1",
+      "kind": "breaker",
+      "name": "Prosessavgang",
+      "x": 150,
+      "y": 195,
+      "data": {
+        "tag": "Q1",
+        "manufacturer": "Siemens",
+        "model": "5SL6 3P C16 · 5SL6316-7",
+        "order_code": "5SL6316-7",
+        "device_class": "Automatsikring",
+        "rating": 16.0,
+        "poles": 3,
+        "characteristic": "C",
+        "operating_system": "AC",
+        "product_standard": "IEC/EN 60898-1",
+        "icn_standard": "IEC/EN 60898-1",
+        "icn_ka": 6,
+        "icn_voltage": "400 V AC, 50/60 Hz",
+        "equipment_ref": "https://cache.industry.siemens.com/dl/files/638/109750638/att_1102893/v1/03_Leitungsschutzschalter_LV10_042022_DE_202204291518002943.pdf#page=16",
+        "icn_ref": "https://cache.industry.siemens.com/dl/files/638/109750638/att_1102893/v1/03_Leitungsschutzschalter_LV10_042022_DE_202204291518002943.pdf#page=16"
+      }
+    },
+    {
+      "id": "L1",
+      "kind": "load",
+      "name": "Prosesslast",
+      "x": 150,
+      "y": 360,
+      "data": {
+        "tag": "L1",
+        "kw": 6.0,
+        "pf": 0.9
+      }
+    },
+    {
+      "id": "Q2",
+      "kind": "breaker",
+      "name": "Mating til boligkvarter",
+      "x": 550,
+      "y": 195,
+      "data": {
+        "tag": "Q2",
+        "manufacturer": "Siemens",
+        "model": "5SL6 3P C16 · 5SL6316-7",
+        "order_code": "5SL6316-7",
+        "device_class": "Automatsikring",
+        "rating": 16.0,
+        "poles": 3,
+        "characteristic": "C",
+        "operating_system": "AC",
+        "product_standard": "IEC/EN 60898-1",
+        "icn_standard": "IEC/EN 60898-1",
+        "icn_ka": 6,
+        "icn_voltage": "400 V AC, 50/60 Hz",
+        "equipment_ref": "https://cache.industry.siemens.com/dl/files/638/109750638/att_1102893/v1/03_Leitungsschutzschalter_LV10_042022_DE_202204291518002943.pdf#page=16",
+        "icn_ref": "https://cache.industry.siemens.com/dl/files/638/109750638/att_1102893/v1/03_Leitungsschutzschalter_LV10_042022_DE_202204291518002943.pdf#page=16"
+      }
+    },
+    {
+      "id": "TB",
+      "kind": "board",
+      "name": "Boligfordeling",
+      "x": 550,
+      "y": 360,
+      "data": {
+        "tag": "TB",
+        "capacity": 40,
+        "existing_a": 0,
+        "standard_profile": "quarters"
+      }
+    },
+    {
+      "id": "Q3",
+      "kind": "breaker",
+      "name": "Avgang i boligkvarter",
+      "x": 550,
+      "y": 475,
+      "data": {
+        "tag": "Q3",
+        "manufacturer": "Siemens",
+        "model": "5SL6 3P C16 · 5SL6316-7",
+        "order_code": "5SL6316-7",
+        "device_class": "Automatsikring",
+        "rating": 16.0,
+        "poles": 3,
+        "characteristic": "C",
+        "operating_system": "AC",
+        "product_standard": "IEC/EN 60898-1",
+        "icn_standard": "IEC/EN 60898-1",
+        "icn_ka": 6,
+        "icn_voltage": "400 V AC, 50/60 Hz",
+        "equipment_ref": "https://cache.industry.siemens.com/dl/files/638/109750638/att_1102893/v1/03_Leitungsschutzschalter_LV10_042022_DE_202204291518002943.pdf#page=16",
+        "icn_ref": "https://cache.industry.siemens.com/dl/files/638/109750638/att_1102893/v1/03_Leitungsschutzschalter_LV10_042022_DE_202204291518002943.pdf#page=16"
+      }
+    },
+    {
+      "id": "L2",
+      "kind": "load",
+      "name": "Ventilasjon i boligkvarter",
+      "x": 550,
+      "y": 590,
+      "data": {
+        "tag": "L2",
+        "kw": 3.0,
+        "pf": 0.9
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "F1",
+      "name": "Samleskinne",
+      "source": "T1",
+      "target": "Q1",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "W1",
+      "name": "Prosesskurs",
+      "source": "Q1",
+      "target": "L1",
+      "data": {
+        "kind": "cable",
+        "length": 25,
+        "area": 6,
+        "iz": 32,
+        "rho": 0.0225
+      }
+    },
+    {
+      "id": "F2",
+      "name": "Samleskinne",
+      "source": "T1",
+      "target": "Q2",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "W2",
+      "name": "Tilførsel til boligkvarter",
+      "source": "Q2",
+      "target": "TB",
+      "data": {
+        "kind": "cable",
+        "length": 40,
+        "area": 6,
+        "iz": 32,
+        "rho": 0.0225
+      }
+    },
+    {
+      "id": "F3",
+      "name": "Samleskinne",
+      "source": "TB",
+      "target": "Q3",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "W3",
+      "name": "Ventilasjonskurs i boligkvarter",
+      "source": "Q3",
+      "target": "L2",
+      "data": {
+        "kind": "cable",
+        "length": 15,
+        "area": 6,
+        "iz": 32,
+        "rho": 0.0225
+      }
+    }
+  ],
+  "settings": {
+    "defaults": {
+      "standard_profile": "offshore"
+    },
+    "import_notes": [
+      "Syntetisk øving i valg av prosjekteringsgrunnlag. Den innkommende kabelen W2 tilhører offshoredelen. Boligfordelingen TB har eget grunnlag som arves av Q3, W3 og L2.",
+      "Last, kabellengder og korrigert strømføringsevne er forutsatt i øvingen. Kortslutningsgrunnlag og områdeklassifisering er åpne."
+    ]
+  }
+}

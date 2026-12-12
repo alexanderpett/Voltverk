@@ -18,6 +18,44 @@ STATUS = {
     "calculated": "Beregnet",
 }
 
+RULE_COLUMNS = ("Standardgrunnlag", "Grunnlag valgt på", "Kravreferanse",
+                "Krav fastsatt på", "Konflikt i standardgrunnlag", "Konflikt i krav", "Regelens virkeområde")
+COVERAGE_NOTE = ("Standardgrunnlaget angir hvilke standarder som er valgt for anleggsdelen. "
+                 "Hvert kontrollresultat gjelder det viste kravet og de oppgitte driftsforholdene. "
+                 "Øvrige normkrav må vurderes særskilt.")
+
+
+def standard_name(data):
+    if data.get("standard_profile") == "none":
+        return "Uten standardgrunnlag"
+    if data.get("standard_profile") == "conflict":
+        return "Uavklart standardgrunnlag"
+    return data.get("standard") or "Ikke angitt"
+
+
+def rule_values(row):
+    """Keep the selected standards, the actual criterion and their origins distinct."""
+    return (standard_name(row), row.get("standard_source") or "",
+            row.get("criterion_reference") or "", row.get("criterion_source") or "",
+            row.get("standard_conflict") or "", row.get("criterion_conflict") or "",
+            row.get("criterion_scope") or "")
+
+
+def rule_lines(row):
+    standard, origin, criterion, criterion_origin, conflict, rule_conflict, scope = rule_values(row)
+    lines = [f"Standardgrunnlag · {standard}" + (f" ({origin})" if origin else "")]
+    if criterion:
+        lines.append(f"Krav · {criterion}" + (f" ({criterion_origin})" if criterion_origin else ""))
+    elif row.get("status") in ("pass", "fail"):
+        lines.append("Kravreferanse ikke angitt")
+    if conflict:
+        lines.append(f"Konflikt · {conflict}")
+    if rule_conflict:
+        lines.append(f"Kravkonflikt · {rule_conflict}")
+    if scope:
+        lines.append(str(scope))
+    return lines
+
 
 def esc(value):
     return escape(str(value), quote=True)
@@ -164,6 +202,8 @@ def schematic(project):
 
 
 def write_report(path, project, rows):
+    from standard_basis import project_basis
+
     nodes = {n["id"]: n["name"] or n["id"] for n in project["nodes"]}
     edges = {
         e["id"]: e.get("name") or nodes[e["source"]] + " → " + nodes[e["target"]]
@@ -172,8 +212,9 @@ def write_report(path, project, rows):
     body = []
     for r in rows:
         name = (edges if r["scope"] == "edge" else nodes).get(r["id"], r["id"])
+        basis = "<br>".join(esc(line) for line in rule_lines(r))
         body.append(
-            f'<tr><td>{esc(name)}</td><td>{esc(r["title"])}</td><td class="{esc(r["status"])}">'
+            f'<tr><td>{esc(name)}</td><td>{esc(r["title"])}<br>{basis}</td><td class="{esc(r["status"])}">'
             f"{esc(STATUS[r['status']])}</td><td>{esc(r['detail'])}</td></tr>"
         )
     title = esc(project["name"])
@@ -184,7 +225,7 @@ def write_report(path, project, rows):
         f"""<!doctype html><html lang="nb"><meta charset="utf-8"><title>{title} · Beregningsrapport</title>
 <style>{style}</style><header><button onclick="window.print()">Skriv ut / PDF</button><p>Voltverk · Beregningsrapport</p><h1>{title}</h1><p>{created}</p></header>
 <h2>Enlinjeskjema</h2>{schematic(project)}
-<h2>Kontrollresultater</h2><table><thead><tr><th>Objekt</th><th>Kontroll</th><th>Status</th><th>Grunnlag og resultat</th></tr></thead>
+<h2>Kontrollresultater</h2><p>Prosjektets standardgrunnlag · {esc(standard_name(project_basis(project)))}</p><p>{esc(COVERAGE_NOTE)}</p><table><thead><tr><th>Objekt</th><th>Kontroll og kravgrunnlag</th><th>Status</th><th>Grunnlag og resultat</th></tr></thead>
 <tbody>{"".join(body)}</tbody></table><h2>Forutsetninger</h2>
 <p>Stasjonær radiell drift ved nominell spenning. Trefaselast antas balansert. Eksisterende tavlestrøm må være oppgitt uten de tegnede lastene. En intern forbindelse har null impedans. Strømføringsevnen gjelder oppgitt kabel og installasjonsforhold. Tidskontrollen trenger dokumentert total brytetid eller et gyldig DC-utløsepunkt. Resultatene gjelder kriteriene i tabellen. Helhetlig normverifikasjon, selektivitet, jordfeil og dynamisk kildeanalyse krever ytterligere underlag.</p>
 <details><summary>Prosjektdata ved beregningstidspunktet</summary><pre>{raw}</pre></details></html>""",

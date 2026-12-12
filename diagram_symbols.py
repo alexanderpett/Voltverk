@@ -9,6 +9,7 @@ from math import cos, pi, sin
 from typing import NamedTuple
 
 from equipment_types import source_kind
+from phase_loads import LINE_PAIRS, PHASES
 
 
 class Label(NamedTuple):
@@ -53,7 +54,7 @@ def motor_supply_mark(data):
     phase = data.get("phase")
     if phase == "ABC":
         return "3~" if system in (None, "", "AC3") else ""
-    if phase in ("L1-N", "L2-N", "L3-N", "LN"):
+    if phase in ("LN", "LL", *PHASES, *LINE_PAIRS):
         return "1~" if system in (None, "", "AC1", "AC3") else ""
     return {"AC1": "1~", "AC3": "3~", "DC": "DC"}.get(system, "")
 

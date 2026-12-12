@@ -193,17 +193,19 @@ def _rated_configuration(
         factor=factor,
         frequency="DC" if not hz else f"{hz} Hz",
     )
-    # The manufacturer's maximum conductor resistance at 90°C is the
-    # resistive model for longitudinal drop. It is not a minimum AC fault impedance.
-    if "r90" in row:
+    row.pop("x_ohm_km", None)
+    return apply_operating_impedance(row, hz)
+
+
+def apply_operating_impedance(row, hz):
+    """Use catalogued R90 for operating drop and X at the active frequency."""
+    if row.get("r90") and row.get("area"):
         row["rho"] = row["r90"] * row["area"] / 1000
         row["conditions"] += (
             " Resistivt spenningsfall bruker tabellens R90; AC-tillegg må vurderes."
         )
-    if hz and f"x{hz}" in row:
+    if hz and row.get(f"x{hz}") is not None:
         row["x_ohm_km"] = row[f"x{hz}"]
-    else:
-        row.pop("x_ohm_km", None)
     return row
 
 
@@ -310,11 +312,7 @@ def configure(row, *, installation=GENERAL, temperature=45, grouping=SINGLE, hz=
     row.update(usage="unrated", temperature=t, rating_status=status, rating_reason=reason,
                conditions=reason, installation=installation, grouping=grouping,
                frequency=f"{hz:g} Hz" if hz else "DC")
-    if row.get("r90") and row.get("area"):
-        row["rho"] = row["r90"] * row["area"] / 1000
-    if hz and row.get(f"x{hz}") is not None:
-        row["x_ohm_km"] = row[f"x{hz}"]
-    return row
+    return apply_operating_impedance(row, hz)
 
 
 def company_file():

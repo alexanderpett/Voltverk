@@ -228,6 +228,7 @@ class App(HistoryMixin, EditorMixin):
             "Rediger",
             [
                 ("Åpne kurs…", self.open_circuit, "Enter"),
+                ("Koble last til ledig avgang…", self.connect_spare),
                 None,
                 ("Angre", self.undo, "Ctrl+Z"),
                 ("Gjør om", self.redo, "Ctrl+Y"),
@@ -257,7 +258,7 @@ class App(HistoryMixin, EditorMixin):
                 ("Prosjektets beregningsgrunnlag…", self.basis),
                 ("Driftsscenario…", self.scenarios),
                 ("Foranliggende nett…", self.upstream),
-                ("Strøm–tid-diagram…", self.current_chart),
+                ("Strøm–tid og selektivitet…", self.current_chart),
                 ("Vurder tiltak…", self.fix),
                 ("Velg kabel fra tabell…", self.cable_table),
                 ("Eksporter rapport…", self.report),
@@ -270,7 +271,7 @@ class App(HistoryMixin, EditorMixin):
                 ("Brukerveiledning", self.guide),
                 ("Faggrunnlag", lambda: webbrowser.open((BASE / "Faggrunnlag.html").as_uri())),
                 ("Importmerknader", self.import_notes),
-                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.5 · PC-utgave\nProsjektformat 2", parent=self.root)),
+                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.6.0-rc.8 · PC-utgave\nProsjektformat 2", parent=self.root)),
             ],
         )
         menu(
@@ -461,6 +462,7 @@ class App(HistoryMixin, EditorMixin):
         bar = tk.Frame(dock, bg=WHITE)
         bar.pack(fill="x", padx=9, pady=5)
         light_label(bar, "Kontrollresultater").pack(side="left")
+        ttk.Button(bar, text="Kursender…", command=self.end_results).pack(side="left", padx=6)
         filt = ttk.Combobox(
             bar,
             state="readonly",
@@ -503,8 +505,10 @@ class App(HistoryMixin, EditorMixin):
         self.inspector = Inspector(shell, self.apply, self.note)
         self.inspector.set_tooltips(self.help_bubbles.get())
         self.inspector.on_cable_table = self.cable_table
+        self.inspector.on_coordination = self.current_chart
         self.inspector.on_equipment = self.equipment
         self.inspector.on_upstream = self.upstream
+        self.inspector.on_norm_basis = lambda: self.open_circuit("Normgrunnlag")
         self.property_width = 305
         if self.show_properties.get():
             shell.add(self.inspector, width=self.property_width, minsize=255, stretch="never")
@@ -766,7 +770,12 @@ class App(HistoryMixin, EditorMixin):
         self.update_all()
         self.note("Symbol plassert. Trekk en forbindelse, eller legg inn egenskaper når du er klar.")
 
-    def connect(self, source, target):
+    def connect_spare(self):
+        from spare_feeder import choose_spare
+
+        choose_spare(self)
+
+    def connect(self, source, target, *, length_m=None):
         if not self.inspector.flush():
             return
         if source == target:
@@ -788,12 +797,15 @@ class App(HistoryMixin, EditorMixin):
         e = dict(
             id=identity("e"), name=prefix + str(i), source=source, target=target, data={"kind": kind}
         )
+        if kind == "cable" and length_m is not None:
+            e["data"]["length"] = length_m
         if self.record() is False:
             return False
         self.project["edges"].append(e)
         self.selection = ("edge", e["id"])
         self.update_all()
         self.note("Forbindelse opprettet. Kabeldata kan fylles inn senere.")
+        return e
 
     def move(self, node_id, x, y):
         if not self.inspector.flush():
@@ -871,13 +883,8 @@ class App(HistoryMixin, EditorMixin):
     def new(self):
         if not self.can_leave():
             return
-        name = simpledialog.askstring(
-            "Nytt prosjekt", "Prosjektnavn", initialvalue="Ny installasjon", parent=self.root
-        )
-        if name and name.strip():
-            p = new_project()
-            p["name"] = name.strip()
-            self.switch(p)
+        from project_options import create_project
+        create_project(self)
 
     def rename_project(self):
         if not self.inspector.flush():
@@ -979,16 +986,13 @@ class App(HistoryMixin, EditorMixin):
         if self.record() is False:
             return False
         target_cfg = self.project["settings"]
+        from standard_basis import boundary_settings
+
         incoming = {e["target"] for e in other["edges"]}
         for uid in ids:
-            b = {
-                **(
-                    ocfg.get("defaults", {})
-                    if uid not in incoming or source_nodes[uid]["kind"] == "source"
-                    else {}
-                ),
-                **ocfg.get("branches", {}).get(uid, {}),
-            }
+            b = ocfg.get("branches", {}).get(uid, {})
+            if uid not in incoming or source_nodes[uid]["kind"] == "source":
+                b = boundary_settings(ocfg.get("defaults", {}), b)
             if b:
                 target_cfg.setdefault("branches", {})[ids[uid]] = copy.deepcopy(b)
         for case, states in ocfg.get("scenarios", {}).items():
@@ -1062,6 +1066,10 @@ class App(HistoryMixin, EditorMixin):
             f"{len(self.results)} kontroller · {fail} avvik · {pending} mangler grunnlag. Velg en rad for detaljer."
         )
         return True
+
+    def end_results(self):
+        from endpoint_report import open_end_results
+        return open_end_results(self)
 
     def calculate(self):
         return evaluate(self.project)
@@ -1156,6 +1164,8 @@ class App(HistoryMixin, EditorMixin):
                 self.error(err)
 
     def export_csv(self):
+        from report import RULE_COLUMNS, rule_values
+
         if not self.run_checks():
             return
         path = filedialog.asksaveasfilename(
@@ -1175,6 +1185,7 @@ class App(HistoryMixin, EditorMixin):
                             "Grunnlag",
                             "Verdi",
                             "Grense",
+                            *RULE_COLUMNS,
                         ]
                     )
                     for r in self.results:
@@ -1188,6 +1199,7 @@ class App(HistoryMixin, EditorMixin):
                             requirement(r),
                             quantity(r, "actual"),
                             quantity(r, "limit"),
+                            *rule_values(r),
                         ]
                         w.writerow(
                             [
@@ -1214,17 +1226,23 @@ class App(HistoryMixin, EditorMixin):
 
         manage_cables(self.root)
 
-    def open_circuit(self):
+    def open_circuit(self, tab=""):
         if len(self.selected_items) != 1:
             self.note("Velg ett symbol eller én forbindelse for å åpne kursen.")
             return
         if not self.inspector.flush():
             return
         from circuit_editor import edit_circuit
-        from project import validate_project
 
-        updated = edit_circuit(self.root, self.project, self.selection, read_only=True) if self.is_reader() else edit_circuit(self.root, self.project, self.selection)
-        if updated is None or updated == self.project:
+        options = {"read_only": True} if self.is_reader() else {}
+        if tab:
+            options["tab"] = tab
+        updated = edit_circuit(self.root, self.project, self.selection, **options)
+        self.adopt_course_changes(updated)
+
+    def adopt_course_changes(self, updated):
+        from project import validate_project
+        if updated is None or updated == self.project or self.is_reader():
             return
         try:
             validate_project(updated)
@@ -1243,15 +1261,13 @@ class App(HistoryMixin, EditorMixin):
             return
         if not self.inspector.flush():
             return
-        import sqlite3
-        from equipment_library import Library, supplied_profiles
-        from time_current import open_circuit_chart
+        from equipment_library import available_profiles
+        from time_current import edit_coordination
 
-        try:
-            profiles = Library().all()
-        except (OSError, sqlite3.Error):
-            profiles = supplied_profiles()
-        return open_circuit_chart(self.root, self.project, self.selection, profiles, self.results or None)
+        self.adopt_course_changes(edit_coordination(
+            self.root, self.project, self.selection, available_profiles(), self.results or None,
+            read_only=self.is_reader(),
+        ))
 
     def equipment(self):
         if not self.inspector.flush():
@@ -1260,7 +1276,13 @@ class App(HistoryMixin, EditorMixin):
         if not obj or self.selection[0] != "node":
             self.library()
             return
-        from equipment_library import choose_equipment, apply_equipment
+        from equipment_library import choose_equipment, apply_equipment, choose_protection
+
+        if obj["kind"] in ("breaker", "motor_protection"):
+            if self.is_reader():
+                return self.current_chart()
+            self.adopt_course_changes(choose_protection(self.root, self.project, obj))
+            return
 
         current = next(
             (

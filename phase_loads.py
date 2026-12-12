@@ -1,33 +1,27 @@
-"""Fundamental-frequency phase and neutral currents on a radial 3P+N feeder.
+"""Fundamental-frequency phase and neutral currents on a radial AC3 feeder.
 
-Constant currents at the nominal phase voltage; sinusoidal lagging loads.
-Voltage drops use the longitudinal component relative to each source-phase
-phasor. The return path of an unbalanced four-wire feeder is shared. No
-harmonic currents or neutral current through earth are inferred.
+Loads draw constant current at nominal voltage. Voltage drops are projected
+along the voltage phasor of the receiving conductor pair. The model does
+not infer harmonic currents, earth return, or a neutral on an IT circuit.
 """
 
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
-from math import isfinite, sqrt
+from math import hypot, isfinite, sqrt
 
 from cable_catalog import rating_issue
 from engine import Checks, fmt, number, protection_current, ref
 
 PHASES = ("L1-N", "L2-N", "L3-N")
+LINE_PAIRS = ("L1-L2", "L2-L3", "L3-L1")
 ANGLES = (1 + 0j, complex(-0.5, -sqrt(3) / 2), complex(-0.5, sqrt(3) / 2))
+PAIR_PHASES = dict(zip(LINE_PAIRS, ((0, 1), (1, 2), (2, 0))))
+PAIR_ANGLES = {pair: (ANGLES[a] - ANGLES[b]) / sqrt(3) for pair, (a, b) in PAIR_PHASES.items()}
 ALL = "ABC"
 
 
-def path_phase(parent, selected):
-    if selected in (None, ""):
-        return parent
-    if selected not in (*PHASES, ALL) or (parent != ALL and parent != selected):
-        return "LN"
-    return selected
-
-
 def nominal_phase_voltage(d):
-    if d.get("system") != "AC3":
+    if d.get("system") != "AC3" or d.get("network_neutral") == "none":
         return None
     if d.get("network_neutral") not in ("N", "PEN") and d.get(
         "neutral_available"
@@ -47,12 +41,14 @@ def nominal_phase_voltage(d):
 @dataclass
 class NetworkDemand:
     amps: list = field(default_factory=lambda: [0j, 0j, 0j])
+    power_kva: complex = 0j
     unknown: set = field(default_factory=set)
     baseline_unknown: set = field(default_factory=set)
 
     def merge(self, other):
         for p in range(3):
             self.amps[p] += other.amps[p]
+        self.power_kva += other.power_kva
         self.unknown |= other.unknown
         self.baseline_unknown |= other.baseline_unknown
 
@@ -65,13 +61,23 @@ class NetworkDemand:
             self.unknown.add("aktiv inngangseffekt")
         if not pf or pf > 1:
             self.unknown.add("induktiv effektfaktor")
-        if not volts or kw is None or not pf or pf > 1 or allocation == "LN":
+        if kw is None or not pf or pf > 1:
             return
-        positions = range(3) if allocation == ALL else [PHASES.index(allocation)]
-        nominal = ll / sqrt(3) if allocation == ALL and ll else volts
-        k = kw * 1000 / nominal / len(positions)
-        for p in positions:
-            self.amps[p] += ANGLES[p] * complex(k, -k * sqrt((1 - pf) * (1 + pf)) / pf)
+        power_kva = kw * complex(1, sqrt((1 - pf) * (1 + pf)) / pf)
+        self.power_kva += power_kva
+        phase_current = power_kva.conjugate() * 1000
+        if allocation in LINE_PAIRS and ll:
+            a, b = PAIR_PHASES[allocation]
+            current = PAIR_ANGLES[allocation] * phase_current / ll
+            self.amps[a] += current
+            self.amps[b] -= current
+        elif allocation == ALL and ll:
+            current = phase_current / (sqrt(3) * ll)
+            for p, angle in enumerate(ANGLES):
+                self.amps[p] += angle * current
+        elif allocation in PHASES and volts:
+            p = PHASES.index(allocation)
+            self.amps[p] += ANGLES[p] * phase_current / volts
 
     def baseline(self, node):
         d = node["data"]
@@ -87,10 +93,8 @@ class NetworkDemand:
         )
 
     def finish(self):
-        if not all(
-            isfinite(v.real) and isfinite(v.imag) and isfinite(abs(v))
-            for v in self.amps
-        ):
+        phasors = (*self.amps, sum(self.amps), self.power_kva)
+        if not all(isfinite(hypot(v.real, v.imag)) for v in phasors):
             self.unknown.add("lastdata innenfor beregningsområdet")
 
     @property
@@ -112,7 +116,7 @@ def _fmt_currents(currents):
     return ", ".join(f"{phase} {fmt(amps, 3)} A" for phase, amps in currents.items())
 
 
-def _current_rows(result, node, wanted, volts, demand):
+def _current_rows(result, node, wanted, volts, ll, demand):
     kind = node["kind"]
     scope = {
         "board": ("capacity", "Tavlekapasitet per fase"),
@@ -125,7 +129,7 @@ def _current_rows(result, node, wanted, volts, demand):
     key, title = scope[kind]
     currents = demand.currents()
     fields = dict(phase_connection=wanted, modeled_phase_currents_a=currents)
-    if volts is not None:
+    if volts is not None and wanted not in LINE_PAIRS:
         fields["nominal_ln_voltage"] = volts
     detail = ("Tegnet last · " + _fmt_currents(currents) + ". ") if currents else ""
     if demand.missing:
@@ -139,12 +143,8 @@ def _current_rows(result, node, wanted, volts, demand):
         )
         return
     highest = max(currents[k] for k in ("L1", "L2", "L3"))
-    # Sum complex powers referred to their own phase voltages. For unbalanced
-    # loads this is the vector apparent power |ΣS|; ampacity still uses max Ip.
-    power = sum(volts * angle * current.conjugate()
-                for angle, current in zip(ANGLES, demand.amps)) / 1000
-    fields.update(active_kw=power.real, apparent_kva=abs(power),
-                  power_basis="|Σ(Ufase · I* )|")
+    fields.update(active_kw=demand.power_kva.real, apparent_kva=abs(demand.power_kva),
+                  power_basis="|ΣS|")
     fields.update(
         actual=highest,
         current_a=highest,
@@ -152,7 +152,12 @@ def _current_rows(result, node, wanted, volts, demand):
         neutral_a=currents["N"],
         unit="A",
     )
-    detail += f"Største fasestrøm {fmt(highest, 3)} A; Ufase = {fmt(volts, 3)} V. Grunnharmonisk."
+    if wanted in LINE_PAIRS or volts is None:
+        fields["nominal_ll_voltage"] = ll
+        voltage_note = f"U L–L = {fmt(ll, 3)} V"
+    else:
+        voltage_note = f"Ufase = {fmt(volts, 3)} V"
+    detail += f"Største fasestrøm {fmt(highest, 3)} A ved {voltage_note}. Grunnharmonisk."
     limit = (
         protection_current(node["data"])
         if kind == "breaker"
@@ -163,6 +168,11 @@ def _current_rows(result, node, wanted, volts, demand):
             p = PHASES.index(wanted)
             fields["equivalent_pf"] = min(
                 1.0, max(0.0, (demand.amps[p] / ANGLES[p]).real / highest)
+            )
+        if wanted in LINE_PAIRS and highest:
+            a, _ = PAIR_PHASES[wanted]
+            fields["equivalent_pf"] = min(
+                1.0, max(0.0, (demand.amps[a] / PAIR_ANGLES[wanted]).real / highest)
             )
         result.put(node, key, title, "calculated", detail, **fields)
     elif not limit:
@@ -187,13 +197,23 @@ def _current_rows(result, node, wanted, volts, demand):
         )
 
 
-def _segment(data, demand, selected):
-    """Three signed longitudinal drops in V; None denotes missing cable data."""
-    if data.get("kind") == "wire":
-        return (0.0, 0.0, 0.0)
-    if demand.missing:
+def _projection(length, per_m_r, per_km_x, current):
+    if per_km_x is None and abs(current.imag) > hypot(current.real, current.imag) * 1e-12:
         return None
-    amps = demand.amps
+    drop = length * (per_m_r * current.real - (per_km_x or 0) / 1000 * current.imag)
+    return drop if isfinite(drop) else None
+
+
+def _segment(data, demand, selected, has_neutral):
+    """Longitudinal contributions in V for each conductor pair available here."""
+    keys = {
+        ALL: (*LINE_PAIRS, *PHASES) if has_neutral else LINE_PAIRS,
+        **{pair: (pair,) for pair in (*LINE_PAIRS, *PHASES)},
+    }.get(selected, ())
+    if data.get("kind") == "wire":
+        return dict.fromkeys(keys, 0.0)
+    if demand.missing:
+        return {}
     length = number(data, "length")
     area, rho, x = (
         number(data, "area"),
@@ -201,77 +221,66 @@ def _segment(data, demand, selected):
         number(data, "x_ohm_km", zero=True),
     )
     if not (length and area and rho):
-        return None
+        return {}
+    amps = demand.amps
+    values = {}
+    for pair in LINE_PAIRS:
+        if pair in keys:
+            a, b = PAIR_PHASES[pair]
+            values[pair] = _projection(length, rho / area, x, (amps[a] - amps[b]) / PAIR_ANGLES[pair])
+    if not has_neutral:
+        return values
     neutral_current = sum(amps)
     neutral_used = abs(neutral_current) > max(map(abs, amps)) * 1e-14
     same = data.get("neutral_same") in (True, "yes", "true")
     narea = area if same else number(data, "neutral_area")
     nrho = rho if same else number(data, "neutral_rho")
     nx = x if same else number(data, "neutral_x_ohm_km", zero=True)
-    if neutral_used and not (narea and nrho):
-        return None
-    values = []
-    for k in range(3):
-        if selected in PHASES and k != PHASES.index(selected):
-            values.append(None)
+    for k, phase in enumerate(PHASES):
+        if phase not in keys:
             continue
-        relative = amps[k] / ANGLES[k]
-        nrelative = neutral_current / ANGLES[k]
-        # A purely real projected current needs no X for this particular phase.
-        if x is None and abs(relative.imag) > abs(relative) * 1e-12:
-            values.append(None)
-            continue
-        drop = length * (rho / area * relative.real - (x or 0) / 1000 * relative.imag)
+        drop = _projection(length, rho / area, x, amps[k] / ANGLES[k])
         if neutral_used:
-            if nx is None and abs(nrelative.imag) > abs(nrelative) * 1e-12:
-                values.append(None)
+            if not (narea and nrho) or drop is None:
                 continue
-            drop += length * (
-                nrho / narea * nrelative.real - (nx or 0) / 1000 * nrelative.imag
-            )
-        values.append(drop if isfinite(drop) else None)
-    return tuple(values)
+            extra = _projection(length, nrho / narea, nx, neutral_current / ANGLES[k])
+            drop = drop + extra if extra is not None and isfinite(drop + extra) else None
+        values[phase] = drop
+    return values
 
 
-def _drop_rows(result, edge, wanted, segment, total, volts):
+def _drop_rows(result, edge, wanted, segment, total, volts, ll):
     data = edge["data"]
     wire = data.get("kind") == "wire"
     key = "connection" if wire else "drop"
-    title = "Intern faseforbindelse" if wire else "Spenningsfall i fase–N-sløyfen"
-    phases = [PHASES.index(wanted)] if wanted in PHASES else list(range(3))
-    valid = (
-        wanted != "LN"
-        and volts
-        and total is not None
-        and all(total[k] is not None for k in phases)
-    )
-    segvals = {
-        PHASES[k]: segment[k] for k in phases if segment and segment[k] is not None
-    }
-    totals = {PHASES[k]: total[k] for k in phases if total and total[k] is not None}
+    pairs = ((*PHASES, *LINE_PAIRS) if volts else LINE_PAIRS) if wanted == ALL else (wanted,)
+    nominal = {pair: ll if pair in LINE_PAIRS else volts for pair in pairs}
+    title = "Intern faseforbindelse" if wire else "Spenningsfall på mateveien"
+    totals = {pair: total[pair] for pair in pairs if total.get(pair) is not None and nominal[pair]}
+    segvals = {pair: segment[pair] for pair in pairs if segment.get(pair) is not None and nominal[pair]}
     fields = dict(
         phase_connection=wanted,
         per_phase_segment_v=segvals,
         per_phase_total_v=totals,
-        nominal_voltage=volts,
+        nominal_voltage=nominal[pairs[0]] if len(set(nominal.values())) == 1 else None,
         unit="%",
     )
-    if segment and len(segvals) == len(phases) and volts:
-        local = max(segvals.values())
-        fields.update(segment_drop_v=local, segment_drop_pct=100 * local / volts)
+    if len(segvals) == len(pairs):
+        local = max(segvals, key=lambda pair: segvals[pair] / nominal[pair])
+        fields.update(segment_drop_v=segvals[local], segment_drop_pct=100 * (segvals[local] / nominal[local]))
     note = (
         f"Strekning {fmt(fields['segment_drop_v'], 4)} V. "
         if "segment_drop_v" in fields
         else ""
     )
-    if not valid:
+    if len(totals) != len(pairs):
         result.put(
             edge,
             key,
             title,
             "skipped" if wire else "pending",
             note
-            + "Samlet ΔU krever fasevalg, last og fase-/nøytralimpedans langs hele mateveien.",
+            + "Samlet ΔU krever fasevalg, last og dokumentert lederimpedans langs hele mateveien.",
             **fields,
         )
         if not wire and data.get("drop_override") not in (None, ""):
@@ -283,21 +292,20 @@ def _drop_rows(result, edge, wanted, segment, total, volts):
                 "Samlet spenningsfall er uavklart.",
             )
         return
-    lead = max(phases, key=lambda k: total[k])
-    dv = total[lead]
-    pct = 100 * dv / volts
-    # Fields on reported segment + sum refer to the same governing phase.
+    lead = max(totals, key=lambda pair: totals[pair] / nominal[pair])
+    dv = totals[lead]
+    volts = nominal[lead]
+    pct = 100 * (dv / volts)
     fields.update(
-        total_drop_v=dv, total_drop_pct=pct, actual=pct, governing_phase=PHASES[lead]
+        total_drop_v=dv, total_drop_pct=pct, actual=pct, governing_phase=lead,
+        end_voltage_v=volts - dv, nominal_voltage=volts,
+        segment_drop_v=segvals[lead], segment_drop_pct=100 * (segvals[lead] / volts),
     )
-    if segment and segment[lead] is not None:
-        fields.update(
-            segment_drop_v=segment[lead], segment_drop_pct=100 * segment[lead] / volts
-        )
     note = (
-        f"{PHASES[lead]}, referanse {fmt(volts, 3)} V. Strekning {fmt(fields['segment_drop_v'], 4)} V "
+        f"{lead}, referanse {fmt(volts, 3)} V. Strekning {fmt(fields['segment_drop_v'], 4)} V "
         f"({fmt(fields['segment_drop_pct'], 4)} %), samlet {fmt(dv, 4)} V ({fmt(pct, 4)} %). "
-        "Langsgående spenningsfall med felles nøytralleder."
+        + ("Langsgående spenningsfall mellom faselederne." if lead in LINE_PAIRS
+           else "Langsgående spenningsfall med felles nøytralleder.")
     )
     if wire:
         result.put(edge, key, title, "skipped", note, **fields)
@@ -339,43 +347,42 @@ def _drop_rows(result, edge, wanted, segment, total, volts):
         )
 
 
-def _add(a, b):
-    if a is None or b is None:
-        return None
-    return tuple(
-        x + y if x is not None and y is not None and isfinite(x + y) else None
-        for x, y in zip(a, b)
-    )
+def _add(parent, segment):
+    total = {}
+    for k, drop in segment.items():
+        upstream = parent.get(k)
+        if drop is not None and upstream is not None and isfinite(upstream + drop):
+            total[k] = upstream + drop
+    return total
 
 
-def _solve_scope(children, nodes, incoming, source, order, result, row_phases):
+def _solve_scope(children, nodes, incoming, source, order, result, row_phases, branch_routes):
     d = source["data"]
     volts = nominal_phase_voltage(d)
     ll = number(d, "voltage")
-    phase = {}
+    phase, has_neutral = {}, {}
     for i in order:
         edge = incoming.get(i)
-        prior = (
-            path_phase(phase[edge["source"]], edge["data"].get("phase"))
-            if edge
-            else ALL
+        allocation, neutral = branch_routes.get(edge["id"], (ALL, "")) if edge else (
+            ref(d, "phase") or ALL, ref(d, "network_neutral")
         )
-        phase[i] = path_phase(prior, nodes[i]["data"].get("phase"))
-        row_phases["node", i] = phase[i]
+        phase[i] = allocation
+        has_neutral[i] = bool(volts) and neutral != "none"
+        row_phases["node", i] = allocation
         if edge:
-            row_phases["edge", edge["id"]] = phase[i]
+            row_phases["edge", edge["id"]] = allocation
     flows = {}
     for i in reversed(order):
         n = nodes[i]
         data = n["data"]
         allocation = phase[i]
         flow = NetworkDemand()
-        if volts is None:
-            flow.unknown.add(
-                "dokumentert AC3 L–N-spenning og tilgjengelig nøytralleder på matingen"
-            )
-        if allocation == "LN":
-            flow.unknown.add("entydig fasetilkobling (L1/L2/L3–N)")
+        if ll is None:
+            flow.unknown.add("nominell L–L-spenning på matingen")
+        if allocation in PHASES and not has_neutral[i]:
+            flow.unknown.add("dokumentert AC3 L–N-spenning og tilgjengelig nøytralleder på mateveien")
+        if allocation not in (ALL, *PHASES, *LINE_PAIRS):
+            flow.unknown.add("bekreftet fasetilkobling med navngitt fase eller fasepar")
         if n["kind"] == "load":
             flow.own_load(data, allocation, volts, ll)
         elif data.get("feedthrough_kw") not in (None, ""):
@@ -385,20 +392,21 @@ def _solve_scope(children, nodes, incoming, source, order, result, row_phases):
                 volts,
                 ll,
             )
-        local_currents = flow.currents()
+        flow.finish()
+        local_currents = flow.currents() if n["kind"] == "load" else {}
         flow.baseline(n)
         for e in children[i]:
             flow.merge(flows[e["target"]])
         flow.finish()
         flows[i] = flow
-        _current_rows(result, n, allocation, volts, flow)
+        _current_rows(result, n, allocation, volts if has_neutral[i] else None, ll, flow)
         if n["kind"] == "load" and local_currents and result.results:
             record = result.results[-1]
             record["local_current_a"] = max(
                 local_currents[k] for k in ("L1", "L2", "L3")
             )
             record["detail"] += f" Egenlast {fmt(record['local_current_a'], 4)} A."
-    total = {source["id"]: (0.0, 0.0, 0.0)}
+    total = {source["id"]: dict.fromkeys((*PHASES, *LINE_PAIRS), 0.0)}
     breakers = {source["id"]: None}
     for i in order:
         n = nodes[i]
@@ -409,9 +417,9 @@ def _solve_scope(children, nodes, incoming, source, order, result, row_phases):
             data = e["data"]
             flow = flows[j]
             breakers[j] = breaker
-            seg = _segment(data, flow, allocation)
+            seg = _segment(data, flow, allocation, has_neutral[j])
             total[j] = _add(total[i], seg)
-            _drop_rows(result, e, allocation, seg, total[j], volts)
+            _drop_rows(result, e, allocation, seg, total[j], volts if has_neutral[j] else None, ll)
             if data.get("kind") == "wire":
                 continue
             currents = flow.currents()
@@ -419,7 +427,19 @@ def _solve_scope(children, nodes, incoming, source, order, result, row_phases):
             # Reuse phase-conductor cable verification; neutral ampacity is a
             # separate criterion because a smaller return conductor is possible.
             before = len(result.results)
-            result.cable_rating(e, amps, breaker, flow.missing)
+            # Use the protective device's actual pole connection for product tests.
+            device_phase = phase[breaker["id"]] if breaker else allocation
+            poles = number(breaker["data"], "poles") if breaker else None
+            device_system, product_voltage = d.get("system"), ll
+            if poles in (1, 2) and device_system == "AC3":
+                if allocation in (*PHASES, "LN"):
+                    device_system, product_voltage = "AC1", volts if has_neutral[j] else None
+                elif allocation in ("LL", *LINE_PAIRS):
+                    device_system, product_voltage = "AC1", ll
+                elif device_phase not in PHASES:
+                    device_system, product_voltage = None, None
+            result.cable_rating(e, amps, breaker, flow.missing, system=device_system, voltage=product_voltage,
+                                frequency=number(d, "frequency"))
             for row in result.results[before:]:
                 if row["key"] in ("ampacity", "protection"):
                     row.update(
@@ -432,7 +452,7 @@ def _solve_scope(children, nodes, incoming, source, order, result, row_phases):
                         row["detail"] = (
                             f"Største fasestrøm {fmt(amps, 3)} A. " + row["detail"]
                         )
-            if currents:
+            if currents and has_neutral[j] and allocation not in LINE_PAIRS:
                 issue, thermal_note = rating_issue(data)
                 neutral_iz = None if issue else number(data, "neutral_iz")
                 ni = currents["N"]
@@ -463,13 +483,18 @@ def _solve_scope(children, nodes, incoming, source, order, result, row_phases):
 
 
 def apply_phase_results(model, rows):
-    """Replace balanced checks only in electrical sections containing LN assignments."""
+    """Replace balanced checks in AC3 sections with an unbalanced conductor assignment."""
     nodes = {n["id"]: n for n in model["nodes"]}
     children = defaultdict(list)
     incoming = {}
     for e in model["edges"]:
         children[e["source"]].append(e)
         incoming[e["target"]] = e
+    from endpoint_protection import endpoint_routes
+    branch_routes = {
+        e["id"]: (wiring, neutral) for e, source, _, wiring, neutral in endpoint_routes(model)
+        if source["data"].get("system") == "AC3"
+    }
     result = Checks(model)
     row_phases = {}
     unsupported = {
@@ -478,7 +503,7 @@ def apply_phase_results(model, rows):
         if r["scope"] == "node" and r["key"] == "topology" and r["status"] == "pending"
     }
     for i, root in nodes.items():
-        if i in incoming:
+        if i in incoming or root["data"].get("system") != "AC3":
             continue
         order = []
         queue = deque([i])
@@ -486,14 +511,11 @@ def apply_phase_results(model, rows):
             here = queue.popleft()
             order.append(here)
             queue.extend(e["target"] for e in children[here])
-        if any(
-            nodes[k]["data"].get("phase") not in (None, "", ALL)
-            or k in incoming
-            and incoming[k]["data"].get("phase") not in (None, "", ALL)
-            for k in order
+        if root["data"].get("phase") not in (None, "", ALL) or any(
+            k in incoming and branch_routes.get(incoming[k]["id"], (ALL, ""))[0] != ALL for k in order
         ):
             if not any(k in unsupported for k in order):
-                _solve_scope(children, nodes, incoming, root, order, result, row_phases)
+                _solve_scope(children, nodes, incoming, root, order, result, row_phases, branch_routes)
     if not row_phases:
         return rows
     changed = {
@@ -507,26 +529,5 @@ def apply_phase_results(model, rows):
         "i2",
         "adiabatic",
     }
-    updated = []
-    for row in rows:
-        group = (row["scope"], row["id"])
-        if group not in row_phases:
-            updated.append(row)
-            continue
-        if row["key"] in changed:
-            continue
-        single = row_phases[group] != ALL
-        if single and (row["key"] == "ac_fault" or row.get("fault_type") == "LL"):
-            updated.append(
-                dict(
-                    scope=row["scope"],
-                    id=row["id"],
-                    key=row["key"],
-                    title=row["title"],
-                    status="skipped",
-                    detail="Feiltypen krever flere faseledere enn L–N-avgreningen.",
-                )
-            )
-        else:
-            updated.append(row)
-    return updated + result.results
+    return [row for row in rows if (row["scope"], row["id"]) not in row_phases
+            or row["key"] not in changed] + result.results

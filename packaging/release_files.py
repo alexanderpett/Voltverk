@@ -5,11 +5,33 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_ICONS = ("assets/voltverk-16.png", "assets/voltverk-32.png", "assets/voltverk.ico", "assets/voltverk.svg")
-PUBLIC_PROJECTS = ("examples/AB-fordeling.voltverk",)
+GUIDE_FILES = (
+    "docs/verndekning.md", "docs/kurveavlesning.md", "docs/kravdekning.md",
+    "docs/febdok-referanse.md", "qa/README.md", "qa/coverage.toml", "qa/run.py",
+    ".codex/agents/voltverk_drawing.toml", ".codex/agents/voltverk_stress.toml",
+    ".codex/agents/voltverk_standards.toml", ".codex/agents/voltverk_mapper.toml",
+    ".codex/agents/voltverk_repair.toml", ".codex/agents/voltverk_verify.toml",
+    "qa/inventory.py", "qa/stress_sweep.py", "qa/fault_sweep.py", "qa/dc_sweep.py", "qa/kampanje.md",
+    "qa/testomraader.toml", "qa/funn.md",
+    "docs/vernkoordinering.png", "docs/vernvalg.png", "docs/automatsikring-C16.png", "docs/kabelvern-C16-avvik.png", "docs/nsx630n.png",
+)
+PUBLIC_PROJECTS = (
+    "examples/AB-fordeling.voltverk", "examples/Selektivitet.voltverk",
+    "examples/Automatsikring-C16.voltverk", "examples/NSX630N.voltverk",
+    "examples/Offshore-og-boligkvarter.voltverk",
+    "examples/Febdok-referanse-230V-IT.voltverk",
+)
 PUBLIC_TESTS = (
     "tests/test_engine.py",
+    "tests/test_abb_s202.py",
+    "tests/test_schneider_ic60_2p.py",
+    "tests/test_dc_endpoint.py",
+    "tests/test_endpoint_cable.py",
+    "tests/test_endpoint_protection.py",
+    "tests/test_fault_trip_evidence.py",
     "tests/test_ac_fault.py",
     "tests/test_special_checks.py",
+    "tests/test_cable_screening.py",
     "tests/test_cable_table.py",
     "tests/test_circuit_editor.py",
     "tests/test_circuit_fields.py",
@@ -24,6 +46,24 @@ PUBLIC_TESTS = (
     "tests/test_mcp_revisions.py",
     "tests/test_ups_operation.py",
     "tests/test_upstream_course.py",
+    "tests/test_coordination_exports.py",
+    "tests/test_coordination_tables.py",
+    "tests/test_coordination_ui.py",
+    "tests/test_conductor_curve.py",
+    "tests/test_thermal_withstand.py",
+    "tests/test_mcb_characteristic.py",
+    "tests/test_manufacturer_curves.py",
+    "tests/test_nsx630.py",
+    "tests/test_protection_characteristics.py",
+    "tests/test_protection_curves.py",
+    "tests/test_protection_study.py",
+    "tests/test_selectivity_example.py",
+    "tests/test_standard_scope_acceptance.py",
+    "tests/test_febdok_reference.py",
+    "tests/test_installation_workflows.py",
+    "tests/test_spare_feeder.py",
+    "tests/test_shock_protection.py",
+    "tests/test_norm_stress.py",
 )
 
 
@@ -40,6 +80,7 @@ def app_files(root=ROOT):
             "fonts/DejaVuSans-Bold.ttf",
             "fonts/LICENSE.txt",
             *APPLICATION_ICONS,
+            *GUIDE_FILES,
             *PUBLIC_PROJECTS,
             *PUBLIC_TESTS,
         )
