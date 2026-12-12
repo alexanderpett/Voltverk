@@ -9,7 +9,8 @@ from dataclasses import dataclass, replace
 from math import isfinite
 from tkinter import ttk
 
-from component_forms import CONTEXT_CHOICES, inactive_fields, inherited_network
+from component_forms import (CONTEXT_CHOICES, SUGGESTIONS, inactive_fields, inherited_network,
+                             refresh_inheritance, show_required, switch_state_field)
 from cable_table import FIELDS as TABLE_FIELDS
 from cable_table import IMPEDANCE
 from equipment_types import NAMES, gear_type
@@ -447,7 +448,7 @@ CONVERTS = {"ups", "transformer", "vfd", "inverter"}
 STATE = Field(
     "state",
     "Normalstilling",
-    choices=(("", "Standard"), ("closed", "Lukket"), ("open", "Åpen")),
+    choices=(("", "Standard"), ("closed", "Lukket"), ("open", "Åpen"), ("unknown", "Uavklart")),
 )
 CRITERIA = {
     "capacity": "Tavlekapasitet",
@@ -807,6 +808,7 @@ class Inspector(ttk.Frame):
         return body
 
     def _reference_field(self, field, current):
+        field = switch_state_field(field, self.obj.get("kind"))
         options = reference_options(field.key, self._last_project, self.obj, current)
         return replace(field, choices=options) if options is not None else field
 
@@ -824,6 +826,7 @@ class Inspector(ttk.Frame):
         variable = tk.StringVar(self, value=display)
         entry = guided_input(
             row, variable, field.key, label=field.label, choices=options, numeric=field.numeric,
+            suggestions=SUGGESTIONS.get(field.key, ()),
             effective=self._input_context, data=self.obj["data"], kind=self.obj.get("kind", "edge"),
             hover_enabled=lambda: self._tooltips_enabled, width=14,
         )
@@ -857,6 +860,8 @@ class Inspector(ttk.Frame):
             if key in self._field_rows:
                 self._show_row(self._field_rows[key], key not in inactive, fill="x")
         self._inactive = inactive
+        refresh_inheritance(self._last_project, self.obj, self._fields, self._inherited_network, self._input_context)
+        show_required(self._fields, kind, self.obj["data"], self._input_context, inactive)
         for frame, keys in self._context_groups.items():
             self._show_row(frame.master, not keys <= inactive, fill="x", pady=(5, 1))
         for key, widget in self._criteria_rows.items():
@@ -867,6 +872,9 @@ class Inspector(ttk.Frame):
             self._edited.add(key)
             if key in CONTEXT_CHOICES:
                 self._refresh_context()
+            else:
+                show_required(self._fields, self.obj.get("kind", "edge"), self.obj["data"],
+                              self._input_context, self._inactive)
             self._mark()
 
     def set_tooltips(self, enabled):
@@ -1033,7 +1041,7 @@ class Inspector(ttk.Frame):
             self._action(
                 self.body,
                 "Velg vern…"
-                if kind in ("breaker", "motor_protection")
+                if kind in ("breaker", "motor_protection", "rcd")
                 else "Velg utstyr…",
                 self.on_equipment,
             )
@@ -1276,7 +1284,7 @@ class Inspector(ttk.Frame):
         if kind == "source":
             self._upstream()
             return
-        if kind in ("breaker", "motor_protection") and self.on_equipment:
+        if kind in ("breaker", "motor_protection", "rcd") and self.on_equipment:
             self.on_equipment()
             return
         if self.on_circuit_editor:
@@ -1333,6 +1341,7 @@ class Inspector(ttk.Frame):
                 entry = guided_input(tab, var, f.key, label=f.label, numeric=f.numeric,
                                      choices=[v for _, v in f.choices] if f.choices else None,
                                      data=self.obj["data"], effective=self._input_context,
+                                     suggestions=SUGGESTIONS.get(f.key, ()),
                                      kind=kind, hover_enabled=lambda: self._tooltips_enabled)
                 entry.grid(row=i, column=1, sticky="ew", pady=4, padx=3)
                 edited[f.key] = (f, var, f.display(original))
@@ -1348,9 +1357,14 @@ class Inspector(ttk.Frame):
                 for widget in controls:
                     widget.grid_remove() if key in inactive else widget.grid()
 
-        for key in CONTEXT_CHOICES:
-            if key in edited:
-                edited[key][1].trace_add("write", show_applicable)
+            show_missing()
+
+        def show_missing(*_):
+            inputs = {k: (f, var, widgets[k][1]) for k, (f, var, _) in edited.items()}
+            show_required(inputs, kind, self.obj["data"], self._inherited_network, inactive)
+
+        for key, (_, variable, _) in edited.items():
+            variable.trace_add("write", show_applicable if key in CONTEXT_CHOICES else show_missing)
         show_applicable()
         message = tk.StringVar(win)
         bar = ttk.Frame(win, padding=8)

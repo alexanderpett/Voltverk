@@ -1,6 +1,7 @@
 """Selection, graph fragments, and project-tree commands for the native editor."""
 
 import json
+import re
 import tkinter as tk
 from collections import defaultdict
 from copy import deepcopy
@@ -22,6 +23,45 @@ SEARCH_ALIASES = {
     "transformer": ("trafo",),
     "ups": ("avbruddsfri strømforsyning",),
 }
+
+
+def shift_route(edge, dx, dy):
+    if edge.get("waypoints"):
+        edge["waypoints"] = [[x + dx, y + dy] for x, y in edge["waypoints"]]
+
+
+def next_course_number(project, board_id):
+    """Continue the local outgoing numbering, including its prefix and padding."""
+    children = defaultdict(list)
+    for edge in project["edges"]:
+        children[edge["source"]].append(edge)
+    nodes = {n["id"]: n for n in project["nodes"]}
+    series = {}
+    pending = [board_id]
+    visited = set()
+    while pending:
+        owner = pending.pop()
+        if owner in visited:
+            continue
+        visited.add(owner)
+        for edge in children[owner]:
+            node = nodes[edge["target"]]
+            if node.get("terminal_group") == "in":
+                pending.append(node["id"])
+                continue
+            value = (edge["data"].get("course_no") or node["data"].get("course_no")
+                     or node["data"].get("tag") or node["name"].split(" · ")[0])
+            match = re.fullmatch(r"(.*?)([0-9]{1,12})", str(value).strip())
+            if match:
+                prefix, digits = match.groups()
+                if not any(obj["data"].get("course_no") for obj in (edge, node)) and not prefix.startswith("-"):
+                    continue
+                series.setdefault(prefix, []).append(digits)
+    if not series:
+        return "-F01"
+    prefix = max(series, key=lambda group: len(series[group]))
+    digits = max(series[prefix], key=int)
+    return prefix + str(int(digits) + 1).zfill(len(digits))
 
 
 def graph_fragment(project, selection):
@@ -84,6 +124,7 @@ def paste_fragment(project, fragment, offset=(50, 50)):
     for n in p["nodes"]:
         n.update(id=ids[n["id"]], x=n["x"] + offset[0], y=n["y"] + offset[1])
     for e in p["edges"]:
+        shift_route(e, *offset)
         e.update(id="e-" + uuid4().hex[:12], source=ids[e["source"]], target=ids[e["target"]])
     for name, states in cases.items():
         project["settings"].setdefault("scenarios", {}).setdefault(name, {}).update(
@@ -253,11 +294,13 @@ class EditorMixin:
         self.objects.configure(selectmode="extended")
         self.objects.bind("<<TreeviewSelect>>", self.editor_tree_selected)
         self.objects.bind("<Button-3>", self.editor_object_menu)
+        self.drawing.bind("<Button-3>", self.drawing_menu)
         self.objects.bind("<Double-Button-1>", self.editor_open_tree)
         for surface in (self.objects, self.drawing):
             surface.bind("<Return>", lambda _e: (self.open_circuit(), "break")[1])
             surface.bind("<KP_Enter>", lambda _e: (self.open_circuit(), "break")[1])
         for seq, action in (
+            ("<Control-x>", self.editor_cut),
             ("<Control-c>", self.editor_copy),
             ("<Control-a>", self.editor_select_all),
         ):
@@ -325,15 +368,17 @@ class EditorMixin:
                 view = self.objects.yview()
                 self.objects.delete(*self.objects.get_children())
                 for parent, iid, label in rows:
-                    self.objects.insert(parent, "end", iid=iid, text=label, open=iid not in closed)
+                    tags = ("connection",) if iid.startswith("edge:") else ()
+                    self.objects.insert(parent, "end", iid=iid, text=label, open=iid not in closed, tags=tags)
                 if view:
                     self.objects.yview_moveto(view[0])
             depths = {}
-            font = ui_font(self.objects, "Treeview")
+            font = ui_font(self.objects, "Project.Treeview")
+            indent = int(ttk.Style(self.objects).lookup("Project.Treeview", "indent") or 20)
             width = 145
             for parent, iid, text in rows:
                 depths[iid] = depths.get(parent, -1) + 1
-                width = max(width, 38 + depths[iid] * 20 + font.measure(text))
+                width = max(width, 38 + depths[iid] * indent + font.measure(text))
             self.objects.column("#0", width=width, minwidth=width)
             self._tree_rows = rows
         self.editor_sync_tree()
@@ -409,6 +454,7 @@ class EditorMixin:
                 menu.add_command(label="Koble last til ledig avgang…", command=self.connect_spare)
             menu.add_separator()
         for text, fn in (
+            ("Klipp ut", self.editor_cut),
             ("Kopier", self.editor_copy),
             ("Lim inn", self.editor_paste),
             ("Dupliser utvalg", self.editor_duplicate),
@@ -424,6 +470,42 @@ class EditorMixin:
             menu.grab_release()
         return "break"
 
+    def drawing_menu(self, event):
+        if self.drawing._wire_start:
+            return self.drawing._escape(event)
+        hit = self.drawing._hit(event.x, event.y)
+        if hit:
+            key = ("edge" if hit[0] in ("edge", "bend") else "node", hit[1])
+            if key not in self.selected_items and not self.select(key):
+                return "break"
+        anchor = self.drawing._world(event.x, event.y)
+        if getattr(self, "_drawing_popup", None):
+            self._drawing_popup.destroy()
+        menu = self._drawing_popup = tk.Menu(self.root, tearoff=False)
+        if hit and len(self.selected_items) == 1:
+            menu.add_command(label="Åpne kurs…", command=self.open_circuit)
+        if self.selected_items:
+            menu.add_command(label="Kopier", command=self.editor_copy, accelerator="Ctrl+C")
+        if not self.is_reader():
+            if self.selected_items:
+                menu.add_command(label="Klipp ut", command=self.editor_cut, accelerator="Ctrl+X")
+                if any(kind == "node" for kind, _ in self.selected_items):
+                    menu.add_command(label="Roter 90°", command=self.rotate_selection, accelerator="R")
+                elif len(self.selected_items) == 1:
+                    menu.add_command(label="Rett linje", command=self.drawing.straighten_route)
+                    menu.add_command(label="Automatisk linjeføring", command=self.drawing.reset_route)
+            menu.add_command(label="Lim inn her", command=lambda: self.editor_paste(anchor))
+        menu.add_command(label="Tilpass tegning", command=self.drawing.fit, accelerator="F")
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            menu.grab_release()
+        return "break"
+
+    def editor_cut(self):
+        if not self.is_reader() and self.editor_copy():
+            self.editor_delete(cutting=True)
+
     def editor_copy(self):
         if not self.inspector.flush() or not self.selected_items:
             return
@@ -436,12 +518,19 @@ class EditorMixin:
             self.note("Utklippstavlen er utilgjengelig.")
             return
         self.note(f"Kopierte {len(fragment['nodes'])} symboler og {len(fragment['edges'])} forbindelser.")
+        return True
 
-    def _insert_fragment(self, fragment):
+    def _insert_fragment(self, fragment, anchor=None):
         # Stage through a temporary model so a rejected clipboard never changes undo history.
         model = new_project()
         items = paste_fragment(model, fragment, (0, 0))
-        dx, dy = adjacent_paste_offset(self.project["nodes"], model["nodes"])
+        if anchor is None:
+            dx, dy = adjacent_paste_offset(self.project["nodes"], model["nodes"])
+        else:
+            dx, dy = (self.drawing._snap(v) - min(n[axis] for n in model["nodes"])
+                      for axis, v in zip(("x", "y"), anchor))
+        for edge in model["edges"]:
+            shift_route(edge, dx, dy)
         for node in model["nodes"]:
             node["x"] += dx
             node["y"] += dy
@@ -459,13 +548,13 @@ class EditorMixin:
         self.update_all()
         self.drawing.reveal(self.selection)
 
-    def editor_paste(self):
+    def editor_paste(self, anchor=None):
         if not self.inspector.flush():
             return
         try:
             text = self.root.clipboard_get()
             fragment = json.loads(text)
-            if self._insert_fragment(fragment) is False:
+            if self._insert_fragment(fragment, anchor) is False:
                 return
         except (tk.TclError, ValueError, TypeError, OverflowError, RecursionError):
             self.note("Utklippstavlen inneholder ikke et gyldig Voltverk-utvalg.")
@@ -487,11 +576,16 @@ class EditorMixin:
         if updates:
             if self.record() is False:
                 return False
+            offsets = {n["id"]: (x - n["x"], y - n["y"]) for n, (x, y) in updates}
+            for edge in self.project["edges"]:
+                delta = offsets.get(edge["source"])
+                if delta and delta == offsets.get(edge["target"]):
+                    shift_route(edge, *delta)
             for n, (x, y) in updates:
                 n.update(x=x, y=y)
             self.update_all()
 
-    def editor_delete(self):
+    def editor_delete(self, *, cutting=False):
         if not self.selected_items or not self.inspector.flush():
             return
         nodes = {uid for kind, uid in self.selected_items if kind == "node"}
@@ -499,7 +593,7 @@ class EditorMixin:
         edges.update(
             e["id"] for e in self.project["edges"] if e["source"] in nodes or e["target"] in nodes
         )
-        if not messagebox.askyesno(
+        if not cutting and not messagebox.askyesno(
             "Slett utvalg",
             f"Slette {len(nodes)} symboler og {len(edges)} forbindelser?",
             parent=self.root,
@@ -509,6 +603,11 @@ class EditorMixin:
             return False
         self.project["nodes"] = [n for n in self.project["nodes"] if n["id"] not in nodes]
         self.project["edges"] = [e for e in self.project["edges"] if e["id"] not in edges]
+        for obj in self.project["nodes"] + self.project["edges"]:
+            if obj["data"].get("starter_contactor_id") in nodes:
+                obj["data"].pop("starter_contactor_id")
+        for uid in nodes:
+            self.project["settings"].get("branches", {}).pop(uid, None)
         for states in self.project.get("settings", {}).get("scenarios", {}).values():
             for uid in nodes:
                 states.pop(uid, None)

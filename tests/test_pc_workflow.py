@@ -244,6 +244,7 @@ class DesktopCircuitWorkflow(unittest.TestCase):
         create.invoke()
         self.assertEqual(self.app.project["settings"]["defaults"], {
             "standard_profile": "custom", "standard": "IEC 61892-2:2019",
+            "system": "AC3", "earthing": "IT", "voltage": 230, "frequency": 50,
         })
 
     def test_circuit_norm_scope_and_reset_follow_the_drawn_branch(self):

@@ -11,9 +11,9 @@ from pathlib import Path
 from html import escape
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
-from report import COVERAGE_NOTE, STATUS, drawing_routes, rule_lines, standard_name, symbol_leads
+from report import COVERAGE_NOTE, STATUS, drawing_routes, export_symbol, implicit_joint, rule_lines, standard_name
 from equipment_types import component_caption, NAMES
-from diagram_symbols import SYMBOL_KINDS, draw_symbol_pdf, equipment_symbol
+from diagram_symbols import draw_symbol_pdf
 
 SECTIONS = {
     "drawing": "Enlinjeskjema",
@@ -331,7 +331,7 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
     from reportlab.lib.pagesizes import A4
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.graphics.shapes import Drawing, PolyLine, String, Line, Rect, Circle
+    from reportlab.graphics.shapes import Drawing, PolyLine, String
     from engineering import _active, _basis, state_of, SWITCHES
 
     base = Path(__file__).parent
@@ -498,58 +498,15 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
         for n in ns + ctx:
             x, y = xy(n["x"], n["y"])
             k = n["kind"]
-            size = (13 if k == "source" else 12) * scale
-            for x1, y1, x2, y2 in symbol_leads(n, inputs):
-                d.add(Line(x + x1 * scale, y - y1 * scale, x + x2 * scale, y - y2 * scale,
-                           strokeColor=ink, strokeWidth=max(.3, scale)))
-            if k == "board":
-                d.add(
-                    Line(
-                        x - 21 * scale,
-                        y,
-                        x + 21 * scale,
-                        y,
-                        strokeWidth=3,
-                        strokeColor=ink,
-                    )
-                )
-            elif k in SYMBOL_KINDS:
-                state = None if n["id"] in context_ids else state_of(project, n)
-                symbol_data = all_nodes[n["id"]]["data"] if k == "source" else n["data"]
-                symbol = equipment_symbol(k, symbol_data, state=state, onward=n["id"] in outgoing,
-                                          horizontal=k == "bus_tie")
-                draw_symbol_pdf(d, symbol, x, y, scale, ink, colors.white)
-            elif k == "junction":
-                d.add(Circle(x, y, size, fillColor=colors.white, strokeColor=ink))
-                d.add(
-                    String(
-                        x,
-                        y - 3 * scale,
-                        "·",
-                        fontName="VoltSans",
-                        fontSize=8 * scale,
-                        textAnchor="middle",
-                    )
-                )
-            else:
-                d.add(
-                    Rect(
-                        x - size,
-                        y - size,
-                        2 * size,
-                        2 * size,
-                        fillColor=colors.white,
-                        strokeColor=ink,
-                    )
-                )
-                if k == "ups":
-                    d.add(String(x, y - 3 * scale, "UPS", fontName="VoltBold",
-                                 fontSize=8 * scale, fillColor=ink, textAnchor="middle"))
-                else:
-                    d.add(Line(x - size, y - size, x + size, y + size, strokeColor=ink))
+            state = None if n["id"] in context_ids else state_of(project, n)
+            symbol = export_symbol(all_nodes[n["id"]], inputs, state=state, onward=n["id"] in outgoing)
+            draw_symbol_pdf(d, symbol, x, y, scale, ink, colors.white)
+            if implicit_joint(all_nodes[n["id"]]):
+                continue
+            label_x = x + (47 if k == "board" else 30) * scale
             d.add(
                 String(
-                    x + 25 * scale,
+                    label_x,
                     y + 1,
                     labels[n["id"]],
                     fontName="VoltBold",
@@ -575,7 +532,7 @@ def pdf_report(path, project, rows, items, sections, scope_title, *, probe_a=Non
                     )
             d.add(
                 String(
-                    x + 25 * scale,
+                    label_x,
                     y - 9 * scale,
                     " · ".join(caption),
                     fontName="VoltSans",

@@ -203,7 +203,10 @@ class Screening:
         self.project = project
         self.installed = installed
         self.rows = evaluate(project) if rows is None else rows
-        self.context = study_context(project, ("node", installed["id"]), self.rows)
+        # A standalone RCD is not an overcurrent device. Using its selection
+        # directly would display the upstream breaker's figures as its own.
+        selection = None if installed["kind"] == "rcd" else ("node", installed["id"])
+        self.context = study_context(project, selection, self.rows)
         self.active = self.context["active"]
         self.coupled = self.context["coupled"]
         self.cables = self.context["protected_cables"]
@@ -242,6 +245,8 @@ class Screening:
         self.context["terminal_by_device"][self.installed["id"]].update(actual)
 
     def criteria_summary(self):
+        if self.installed["kind"] == "rcd":
+            return "Jordfeilbryter · Kontroller overstrømsvern separat. Ved apparatbytte må vernesonen vurderes på nytt."
         ctx = self.context
         def show(key, unit, divisor=1):
             value = ctx.get(key)
@@ -264,6 +269,8 @@ class Screening:
         return operating_voltage_conflict(data, voltage)
 
     def breaking(self, row):
+        if self.installed["kind"] == "rcd" or row.get("kind") == "rcd":
+            return Result("Uavklart", "Kontroller kortslutningsvernet separat fra jordfeilbryteren.")
         data = self.candidate(row)
         ctx = self.context
         if not self.active or self.coupled:
@@ -331,7 +338,7 @@ class Screening:
     def set_catalogue(self, profiles):
         from time_current import resolve_device
 
-        self.installed_curve = resolve_device(self.installed, profiles)[0]
+        self.installed_curve = {} if self.installed["kind"] == "rcd" else resolve_device(self.installed, profiles)[0]
         self.cache.clear()
 
     def _time_rows(self, rows):
@@ -348,7 +355,7 @@ class Screening:
 
         if row.get("installed"):
             return self.installed["data"]
-        return apply_equipment(self.installed, row)
+        return apply_equipment({**self.installed, "kind": row["kind"]}, row)
 
     def assess(self, row, full=True):
         """Return the original time, motor and load checks for existing callers."""
@@ -365,6 +372,10 @@ class Screening:
         return self._assess(row, full=True)
 
     def _assess(self, row, full):
+        if self.installed["kind"] == "rcd" or row.get("kind") == "rcd":
+            info = ("Jordfeilbryteren krever separat overstrømsvern." if row.get("kind", self.installed["kind"]) == "rcd"
+                    else "Etter bytte må vernsonen og behovet for jordfeilbeskyttelse kontrolleres på nytt.")
+            return (Result("Uavklart", info),) * 4
         data = self.candidate(row)
         system = self.context.get("system")
         candidate_system = str(data.get("operating_system") or "").upper()
@@ -427,7 +438,7 @@ class Screening:
             time = overload = Result("Ingen kabel", "Ingen aktiv utgående kabel før neste vern eller spenningsomforming.")
         elif full or row.get("installed"):
             # Evaluate voltage, phase allocation and upstream device against the same candidate.
-            rows = self.rows if row.get("installed") else self._replacement_rows(data)
+            rows = self.rows if row.get("installed") else self._replacement_rows(data, row["kind"])
             time = self._endpoint_summary(self._endpoint_rows(rows))
             overload = self._overload_summary(rows)
         else:
@@ -455,6 +466,8 @@ class Screening:
 
     def suitability(self, row, checks, breaking):
         """Screen the displayed circuit criteria without making a blanket approval."""
+        if self.installed["kind"] == "rcd" or row.get("kind") == "rcd":
+            return checks[0]
         timing, motor, load = checks[:3]
         overload = checks[3] if len(checks) > 3 else self.assess_with_overload(row, full=False)[3]
         data = self.candidate(row)
@@ -624,11 +637,12 @@ class Screening:
             result = "Uavklart"
         return Result(result, "\n\n".join(text for _, text in sorted(sections)))
 
-    def _replacement_rows(self, data):
+    def _replacement_rows(self, data, kind):
         draft = deepcopy(self.project)
         obj = next(n for n in draft["nodes"] if n["id"] == self.installed["id"])
         values = deepcopy(data)
         invalidate_replaced_time_bindings(draft, obj, values)
+        obj["kind"] = kind
         obj["data"] = values
         return evaluate(draft)
 

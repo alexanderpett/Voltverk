@@ -133,6 +133,12 @@ def validate_project(project):
             raise ValueError(f"Ugyldige lagrede apparatdata for {node['id']}.")
         if not all(_coord(node.get(axis)) for axis in ("x", "y")):
             raise ValueError(f"Ugyldig plassering for {node['id']}.")
+        if not _coord(node.get("rotation", 0)) or not 0 <= node.get("rotation", 0) < 360:
+            raise ValueError(f"Ugyldig rotasjon for {node['id']}.")
+        if "terminal_group" in node and (
+            node["kind"] != "junction" or node["terminal_group"] not in ("in", "out")
+        ):
+            raise ValueError(f"Ugyldig felles tilkobling for {node['id']}.")
         node_ids.add(node["id"])
     from ups_operation import MODES
 
@@ -152,6 +158,16 @@ def validate_project(project):
             "wire",
         ):
             raise ValueError(f"Ugyldig forbindelsestype for {edge['id']}.")
+        points = edge.get("waypoints", [])
+        if not isinstance(points, list) or any(
+            not isinstance(point, list) or len(point) != 2 or not all(map(_coord, point))
+            for point in points
+        ):
+            raise ValueError(f"Ugyldig knekkpunkt for {edge['id']}.")
+        if edge.get("routing", "orthogonal") not in ("orthogonal", "direct"):
+            raise ValueError(f"Ugyldig linjeføring for {edge['id']}.")
+        if edge.get("source_port", "out") != "out" or edge.get("target_port", "in") != "in":
+            raise ValueError("Felles tilkoblinger må ha et eget knutepunkt.")
         edge_ids.add(edge["id"])
     for obj in nodes + edges:
         for data in object_data_sets(obj):

@@ -6,7 +6,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_ICONS = ("assets/voltverk-16.png", "assets/voltverk-32.png", "assets/voltverk.ico", "assets/voltverk.svg")
 GUIDE_FILES = (
-    "docs/symbolbibliotek.png",
+    "docs/symbolbibliotek.png", "docs/motorstarter.md", "docs/motorstarter.png",
     "docs/verndekning.md", "docs/kurveavlesning.md", "docs/kravdekning.md",
     "docs/lysbuegrunnlag.md", "docs/lysbuevisning.png", "docs/lysbue-konstruksjonsdata.png",
     "docs/fordeling.png", "docs/kabel-iz.md", "docs/lysbue-verndekning.md", "docs/lysbue-verndekning.csv",
@@ -20,12 +20,16 @@ GUIDE_FILES = (
     "docs/vernkoordinering.png", "docs/vernvalg.png", "docs/automatsikring-C16.png", "docs/kabelvern-C16-avvik.png", "docs/nsx630n.png",
 )
 PUBLIC_PROJECTS = (
+    "examples/Motortavle.voltverk",
     "examples/AB-fordeling.voltverk", "examples/Selektivitet.voltverk",
     "examples/Automatsikring-C16.voltverk", "examples/NSX630N.voltverk",
     "examples/Offshore-og-boligkvarter.voltverk",
     "examples/Lysbuestudie-690V.voltverk", "examples/Febdok-referanse-230V-IT.voltverk", "examples/Lysbuestudie-8-cal.voltverk",
 )
 PUBLIC_TESTS = (
+    "tests/test_app_settings.py", "tests/test_editor_connections.py", "tests/test_form_suggestions.py",
+    "tests/test_free_drawing.py", "tests/test_function_glyphs.py", "tests/test_motor_starter.py",
+    "tests/test_ribbon.py",
     "tests/test_arc_flash_transitions.py", "tests/test_arc_flash_calc.py", "tests/test_arc_flash.py",
     "tests/test_arc_flash_ui.py", "tests/test_arc_open_air_ui.py", "tests/test_arc_flash_example.py",
     "tests/test_engine.py", "tests/test_arc_flash_catalog.py", "tests/test_manufacturer_clearing.py",

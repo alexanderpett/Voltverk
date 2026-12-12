@@ -4,7 +4,7 @@ from copy import deepcopy
 import tkinter as tk
 from tkinter import ttk, simpledialog, messagebox
 from engineering import SWITCHES, state_of
-from equipment_types import NAMES
+from equipment_types import NAMES, source_caption
 from ups_operation import MODES, operating_mode
 from field_guidance import fill_iec_overload, guided_input
 from standard_profile_ui import ProfileEditor, patched
@@ -152,41 +152,28 @@ def edit_basis(app):
 
 
 def create_project(app):
+    from app_settings import ProjectDefaults
     from native_layout import ScrollableForm, place_dialog
-    from project import new_project
 
-    project = new_project()
     dialog = tk.Toplevel(app.root)
     dialog.title("Nytt prosjekt")
     dialog.transient(app.root)
-    place_dialog(dialog, app.root, (660, 475), (465, 325))
-    footer = ttk.Frame(dialog, padding=8)
+    place_dialog(dialog, app.root, (690, 620), (510, 350))
+    footer = ttk.Frame(dialog, padding=10)
     footer.pack(side="bottom", fill="x")
     form = ScrollableForm(dialog, horizontal=False)
     form.pack(fill="both", expand=True)
-    row = ttk.Frame(form.content, padding=(10, 10, 10, 3))
+    row = ttk.Frame(form.content, padding=(10, 12, 10, 6))
     row.pack(fill="x")
     ttk.Label(row, text="Prosjektnavn").pack(side="left", padx=(0, 8))
     name = ttk.Entry(row, width=20)
     name.pack(side="left", fill="x", expand=True)
     name.insert(0, "Ny installasjon")
     name.select_range(0, "end")
-    start_row = ttk.Frame(form.content, padding=(10, 4))
-    start_row.pack(fill="x")
-    ttk.Label(start_row, text="Start tegningen med").pack(side="left", padx=(0, 8))
-    layouts = {
-        "Tom tegning": "",
-        "Foranliggende nett og første lavspenningsfordeling": "network",
-        "Generator og første lavspenningsfordeling": "generator",
-        "Nett, transformator og første lavspenningsfordeling": "transformer",
-        "DC-kilde og første fordeling": "dc",
-    }
-    layout = ttk.Combobox(start_row, state="readonly", values=tuple(layouts), width=24)
-    layout.pack(side="left", fill="x", expand=True)
-    layout.current(0)
-    dialog.norms = ProfileEditor(form.content, project)
-    dialog.norms.pack(fill="x")
-    error = ttk.Label(footer, foreground="#9b3426")
+    dialog.defaults = ProjectDefaults(form.content, app.preferences)
+    dialog.defaults.pack(fill="x")
+    dialog.norms = dialog.defaults.norms
+    error = ttk.Label(footer, foreground="#9b3426", wraplength=260)
     error.pack(side="left")
 
     def create():
@@ -195,27 +182,18 @@ def create_project(app):
             name.focus_set()
             return
         try:
-            delta = dialog.norms.changes()
+            project = dialog.defaults.create(name.get().strip())
         except ValueError as exc:
             error.configure(text=str(exc))
             return
-        project["name"] = name.get().strip()
-        if delta:
-            settings = project["settings"]
-            settings["defaults"] = patched(settings.get("defaults", {}), delta)
-        source_type = layouts[layout.get()]
-        if source_type:
-            from project import start_supply
-
-            start_supply(project, source_type)
         dialog.destroy()
         app.switch(project)
-        if source_type:
+        if project["nodes"]:
             app.editor_select(("node", project["nodes"][0]["id"]))
-            app.note("Dobbeltklikk på matingen for å velge fordelingssystem og legge inn kjente nettdata.")
+            app.note("Dobbeltklikk på matingen for å kontrollere nettdata og registrere feilstrømmer.")
 
-    ttk.Button(footer, text="Avbryt", command=dialog.destroy).pack(side="right")
-    ttk.Button(footer, text="Opprett prosjekt", command=create).pack(side="right", padx=5)
+    ttk.Button(footer, text="Opprett prosjekt", command=create).pack(side="right")
+    ttk.Button(footer, text="Avbryt", command=dialog.destroy).pack(side="right", padx=5)
     name.bind("<Return>", lambda _e: create())
     dialog.bind("<Escape>", lambda _e: dialog.destroy())
     form.bind_fields()
@@ -223,32 +201,121 @@ def create_project(app):
     name.focus_set()
 
 
+def activate_scenario(app, name, *, scenarios=None):
+    """One undo step for a case change, with or without edits to its states."""
+    if not app.inspector.flush():
+        return False
+    settings = app.project["settings"]
+    saved = settings.get("scenarios", {})
+    cases = saved if scenarios is None else scenarios
+    if name and name not in cases:
+        return False
+    if name != settings.get("scenario", "") or cases != saved:
+        if app.record() is False:
+            return False
+        settings.update(scenarios=cases, scenario=name)
+    app.checking = True
+    app.update_all()
+    app.note("Beregnet driftsscenario · " + (name or "Grunnstilling"))
+    return True
+
+
+def _mode_label(project, node):
+    if node["kind"] == "ups":
+        return MODES.get(operating_mode(project, node), "Velg driftsform")
+    return {"open": "Åpen / ute", "closed": "Lukket / inne"}.get(
+        state_of(project, node), "Velg stilling"
+    )
+
+
 def edit_scenarios(app):
+    from native_layout import place_dialog, show_tree_labels
+
     if not app.inspector.flush():
         return
     project = app.project
     cfg = project["settings"]
-    saved = deepcopy(cfg.get("scenarios", {}))
-    cases = deepcopy(saved)
+    cases = deepcopy(cfg.get("scenarios", {}))
+    base = dict(project, settings={**cfg, "scenario": "", "scenarios": {}})
     fallback = "Grunnstilling"
-    selected = tk.StringVar(value=cfg.get("scenario") or fallback)
+    nodes = {n["id"]: n for n in project["nodes"] if n["kind"] in SWITCHES or n["kind"] == "ups"}
     w = tk.Toplevel(app.root)
     w.title("Driftsscenario og koblingstilstand")
     w.transient(app.root)
-    f = ttk.Frame(w, padding=14)
-    f.pack(fill="both", expand=True)
-    ttk.Label(f, text="Driftsscenario", font=("Segoe UI", 14, "bold")).pack(anchor="w")
-    tools = ttk.Frame(f)
-    tools.pack(fill="x", pady=8)
-    cb = ttk.Combobox(tools, textvariable=selected, values=[fallback, *cases], state="readonly")
-    cb.pack(side="left")
+    place_dialog(w, app.root, (900, 600), (635, 410))
+    page = ttk.Frame(w, padding=12)
+    page.pack(fill="both", expand=True)
+    page.columnconfigure(0, weight=1)
+    page.rowconfigure(3, weight=1)
+    tools = tk.Frame(page, bg="#172f3d", padx=12, pady=10)
+    tools.grid(row=0, column=0, sticky="ew")
+    tools.columnconfigure(1, weight=1)
+    tk.Label(tools, text="Driftsscenario", font=("TkDefaultFont", 12, "bold"),
+             background="#172f3d", foreground="white").grid(
+        row=0, column=0, sticky="w", padx=(0, 14))
+    selected = tk.StringVar(w, cfg.get("scenario") or fallback)
+    w.choice = ttk.Combobox(tools, textvariable=selected, state="readonly", width=18)
+    w.choice.grid(row=0, column=1, sticky="ew")
+    summary = ttk.Frame(page)
+    summary.grid(row=1, column=0, sticky="ew", pady=(9, 4))
+    visible_count = ttk.Label(summary, foreground="#44616d")
+    visible_count.pack(side="left", padx=(0, 16))
+    override_count = ttk.Label(summary, foreground="#09687a", background="#e0f1f7", padding=(7, 4))
+    override_count.pack(side="left")
+    missing_count = ttk.Label(summary, padding=(7, 4))
+    missing_count.pack(side="left", padx=8)
+    filters = ttk.Frame(page, padding=(0, 6))
+    filters.grid(row=2, column=0, sticky="ew")
+    filters.columnconfigure(1, weight=1)
+    ttk.Label(filters, text="Søk etter apparat eller kurs").grid(row=0, column=0, padx=(0, 8))
+    query = tk.StringVar(w)
+    ttk.Entry(filters, textvariable=query, width=16).grid(row=0, column=1, sticky="ew")
+    w.filter = ttk.Combobox(filters, values=("Alle apparater", "Egne stillinger", "Mangler stilling"),
+                            width=18, state="readonly")
+    w.filter.current(0)
+    w.filter.grid(row=0, column=2, sticky="e", padx=(10, 0))
+    table = ttk.Frame(page)
+    table.grid(row=3, column=0, sticky="nsew")
+    table.columnconfigure(0, weight=1)
+    table.rowconfigure(0, weight=1)
+    tree = w.tree = ttk.Treeview(table, columns=("role", "base", "state"), height=10, selectmode="extended")
+    for key, label, width in (("#0", "Apparat", 185), ("role", "Type", 136),
+                              ("base", "Grunnstilling", 145), ("state", "Valgt scenario", 158)):
+        tree.heading(key, text=label, anchor="w")
+        tree.column(key, width=width, minwidth=110, anchor="w")
+    tree.tag_configure("missing", foreground="#a32c23", background="#fff0ec")
+    tree.tag_configure("override", foreground="#114d67", background="#e0f1f7")
+    tree.tag_configure("alternate", background="#f4f7f9")
+    tree.grid(row=0, column=0, sticky="nsew")
+    ys = ttk.Scrollbar(table, command=tree.yview)
+    ys.grid(row=0, column=1, sticky="ns")
+    xs = ttk.Scrollbar(table, orient="horizontal", command=tree.xview)
+    xs.grid(row=1, column=0, sticky="ew")
+    def scroll_width(start, end):
+        xs.set(start, end)
+        if float(start) <= 0 and float(end) >= 1:
+            xs.grid_remove()
+        else:
+            xs.grid()
+
+    tree.configure(xscrollcommand=scroll_width, yscrollcommand=ys.set)
+    show_tree_labels(tree, app.help_bubbles.get)
+    bar = ttk.Frame(page, padding=(0, 8))
+    bar.grid(row=4, column=0, sticky="ew")
+    first, second, reset = ttk.Button(bar), ttk.Button(bar), ttk.Button(bar)
+    for button in (first, second, reset):
+        button.pack(side="left", padx=(0, 5))
+    footer = ttk.Frame(page)
+    footer.grid(row=5, column=0, sticky="ew")
+    status = ttk.Label(footer, foreground="#44616d", wraplength=310)
+    status.pack(side="left")
 
     def new():
         name = simpledialog.askstring("Nytt driftsscenario", "Navn på driftsscenario", parent=w)
         if not name or not name.strip():
             return
         name = name.strip()
-        if name == fallback or name in cases:
+        if name.casefold() in {s.casefold() for s in (fallback, *cases)}:
             messagebox.showinfo("Driftsscenario", "Velg et unikt navn.", parent=w)
             return
         cases[name] = deepcopy(cases.get(selected.get(), {}))
@@ -262,85 +329,102 @@ def edit_scenarios(app):
             selected.set(fallback)
             draw()
 
-    ttk.Button(tools, text="Nytt…", command=new).pack(side="left", padx=4)
-    ttk.Button(tools, text="Slett", command=remove).pack(side="left")
-    tree = ttk.Treeview(f, columns=("role", "state"), height=11, selectmode="browse")
-    tree.pack(fill="both", expand=True)
-    for key, l in (("#0", "Apparat"), ("role", "Type"), ("state", "Stilling")):
-        tree.heading(key, text=l)
-        tree.column(key, width=150)
-    selectable = [n for n in project["nodes"] if n["kind"] in SWITCHES or n["kind"] == "ups"]
+    ttk.Button(tools, text="Nytt…", command=new).grid(row=0, column=2, padx=(8, 4))
+    delete = ttk.Button(tools, text="Slett", command=remove)
+    delete.grid(row=0, column=3)
 
     def draw(*_):
-        cb.configure(values=[fallback, *cases])
+        w.choice.configure(values=[fallback, *cases])
+        active = selected.get() if selected.get() != fallback else ""
+        delete.configure(state="normal" if active else "disabled")
+        previous = tree.selection()
         tree.delete(*tree.get_children())
-        preview = dict(
-            project,
-            settings={
-                **cfg,
-                "scenarios": cases,
-                "scenario": selected.get() if selected.get() != fallback else "",
-            },
-        )
-        for n in selectable:
-            tree.insert(
-                "",
-                "end",
-                iid=n["id"],
-                text=n["data"].get("tag") or n["name"],
-                values=(
-                    NAMES[n["kind"]],
-                    MODES.get(operating_mode(preview, n), "Ikke valgt") if n["kind"] == "ups" else
-                    {"open": "Åpen / ute", "closed": "Lukket / inne"}.get(
-                        state_of(preview, n), "Uavklart"
-                    ),
-                ),
-            )
+        preview = dict(project, settings={**cfg, "scenarios": cases, "scenario": active})
+        overrides = cases.get(active, {})
+        shown = changed = missing = 0
+        category = w.filter.current()
+        terms = query.get().casefold().split()
+        for uid, node in nodes.items():
+            data = node["data"]
+            title = data.get("tag") or node["name"]
+            kind = source_caption(data) if node["kind"] == "source" else data.get("device_class") or NAMES[node["kind"]]
+            mode = _mode_label(preview, node)
+            needs_state = mode.startswith("Velg ")
+            missing += needs_state
+            changed += uid in overrides
+            if (category == 1 and uid not in overrides) or (category == 2 and not needs_state):
+                continue
+            searchable = " ".join(map(str, (title, node["name"], data.get("course_no", ""), kind))).casefold()
+            if not all(term in searchable for term in terms):
+                continue
+            tag = ("missing" if needs_state else "override" if uid in overrides
+                   else "alternate" if shown % 2 else "")
+            tree.insert("", "end", iid=uid, text=title, values=(kind, _mode_label(base, node), mode),
+                        tags=(tag,) if tag else ())
+            shown += 1
+        remaining = [uid for uid in previous if tree.exists(uid)]
+        if remaining:
+            tree.selection_set(remaining)
+            tree.see(remaining[0])
+        visible_count.configure(text=f"Viser {shown} av {len(nodes)}")
+        override_count.configure(text="1 egen stilling" if changed == 1 else f"{changed} egne stillinger")
+        if missing:
+            missing_count.configure(text=f"{missing} mangler stilling", foreground="#a32c23", background="#fff0ec")
+        else:
+            missing_count.configure(text="")
+        actions()
 
-    def setstate(s):
-        sel = tree.selection()
-        if not sel:
+    def setstate(state):
+        ids = tree.selection()
+        if not ids:
             return
         if selected.get() == fallback:
             new()
             if selected.get() == fallback:
                 return
-        ups = app.item(("node", sel[0]))["kind"] == "ups"
-        if ups and s not in MODES or not ups and s in MODES:
-            return
-        cases[selected.get()][sel[0]] = s
+        values = cases[selected.get()]
+        for uid in ids:
+            if state is None:
+                values.pop(uid, None)
+            elif (nodes[uid]["kind"] == "ups") == (state in MODES):
+                values[uid] = state
         draw()
-        tree.selection_set(sel)
-
-    cb.bind("<<ComboboxSelected>>", draw)
-    draw()
-    bar = ttk.Frame(f)
-    bar.pack(fill="x", pady=7)
-    first, second = ttk.Button(bar), ttk.Button(bar)
-    first.pack(side="left")
-    second.pack(side="left")
 
     def actions(*_):
-        sel = tree.selection()
-        ups = bool(sel and app.item(("node", sel[0]))["kind"] == "ups")
+        ids = tree.selection()
+        types = {nodes[uid]["kind"] == "ups" for uid in ids}
+        ups = types == {True}
         for button, text, state in (
             (first, "Normaldrift" if ups else "Åpne / koble ut", "ups_normal" if ups else "open"),
             (second, "Via bypass" if ups else "Lukk / koble inn", "ups_bypass" if ups else "closed"),
         ):
             button.configure(text=text, command=lambda s=state: setstate(s),
-                             state="normal" if sel else "disabled")
-    tree.bind("<<TreeviewSelect>>", actions)
-    actions()
+                             state="normal" if len(types) == 1 else "disabled")
+        overrides = cases.get(selected.get(), {})
+        reset.configure(text="Følg grunnstilling", command=lambda: setstate(None),
+                        state="normal" if any(uid in overrides for uid in ids) else "disabled")
+        if not nodes:
+            text = "Legg til en mating, bryter eller UPS i tegningen."
+        elif len(types) > 1:
+            text = "Velg brytere og UPS hver for seg."
+        elif ids:
+            text = f"{len(ids)} valgt"
+        else:
+            text = "Velg ett eller flere apparater for å endre stilling."
+        status.configure(text=text)
 
     def save():
-        if app.record() is False:
-            return False
-        cfg.update(scenarios=cases, scenario="" if selected.get() == fallback else selected.get())
-        app.checking = True
-        app.update_all()
-        w.destroy()
-        app.note("Beregnet driftsscenario: " + selected.get())
+        active = "" if selected.get() == fallback else selected.get()
+        if activate_scenario(app, active, scenarios=cases):
+            w.destroy()
 
-    ttk.Button(bar, text="Bruk scenario", command=save).pack(side="right")
-    ttk.Button(bar, text="Avbryt", command=w.destroy).pack(side="right")
+    ttk.Button(footer, text="Bruk scenario", command=save).pack(side="right")
+    ttk.Button(footer, text="Avbryt", command=w.destroy).pack(side="right", padx=6)
+    tree.bind("<<TreeviewSelect>>", actions)
+    query.trace_add("write", draw)
+    w.choice.bind("<<ComboboxSelected>>", draw)
+    w.filter.bind("<<ComboboxSelected>>", draw)
+    w.bind("<Escape>", lambda _e: w.destroy())
+    draw()
     w.grab_set()
+    return w

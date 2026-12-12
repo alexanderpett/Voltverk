@@ -88,6 +88,8 @@ class DesktopInstallationWorkflows(unittest.TestCase):
         self.root.update()
 
     def place(self, kind, x, y):
+        self.app.ribbon.show("Symbolbibliotek")
+        self.root.update()
         group = next(label for label, tools in GEAR_GROUPS.items() if kind in tools)
         palette = next(w for w in widgets(self.root, ttk.Combobox) if w.winfo_name() == "symbolgruppe")
         if palette.get() != group:
@@ -154,7 +156,7 @@ class DesktopInstallationWorkflows(unittest.TestCase):
                 self.assertNotIn("Innen viste krav", tree.item(key, "values"))
             self.button(window, "Behold montert vern" if installed else "Velg vern").invoke()
 
-        self.modal(lambda: self.menu("Bibliotek", "Velg vern eller utstyr…"), "Vernvalg", select)
+        self.modal(lambda: self.app.ribbon.invoke("equipment"), "Vernvalg", select)
         self.assertEqual(self.app.item()["data"]["model"], f"S202-C{amps}")
 
     def run_f5(self):
@@ -268,7 +270,7 @@ class DesktopInstallationWorkflows(unittest.TestCase):
             self.modal(self.button(window, "Koble til og velg kabel…").invoke, "Velg kabel",
                        choose_cable("RFOU 2x1.5/4 0,6/1 kV", "Avvik"))
 
-        self.modal(lambda: self.menu("Rediger", "Koble last til ledig avgang…"),
+        self.modal(lambda: self.app.ribbon.invoke("connect_spare"),
                    "Koble last til ledig avgang", connect)
         cable = self.app.item()
         uid = cable["id"]
@@ -277,7 +279,7 @@ class DesktopInstallationWorkflows(unittest.TestCase):
         self.run_f5()
         initial_values, initial_drop = self.visible_row(uid, "drop")
         self.assertEqual(initial_values[0], "Avvik")
-        self.modal(lambda: self.menu("Kontroll", "Velg kabel fra tabell…"), "Velg kabel",
+        self.modal(lambda: self.app.ribbon.invoke("cable_table"), "Velg kabel",
                    choose_cable("RFOU 2x10/10 0,6/1 kV", "Innenfor"))
         self.run_f5()
         final_values, final_drop = self.visible_row(uid, "drop")

@@ -104,19 +104,29 @@ class CircuitDraft:
         if variant not in choices:
             raise ValueError("Velg en type i samme apparatgruppe.")
         if old == variant:
+            # Legacy profiles sometimes use the generic breaker kind for a
+            # dedicated device. Keep the storage kind aligned with its role.
+            obj["kind"] = GEAR_TOOLS[variant][0]
             return
         # Product evidence is specific to the former apparatus. Keep it for a
         # deliberate return to that type, never as active data for another.
-        shared = {"tag", "description", "state", "course_no", "terminal_ref", "phase",
+        shared = {"tag", "description", "state", "course_no", "terminal_ref", "phase", "starter_contactor_id",
                   "feedthrough_kw", "feedthrough_pf", "system", "voltage", "frequency",
                   "earthing", "design_basis", "inherit_settings", "local_only_settings",
+                  "drop_limit", "drop_ref", "time_limit", "time_override", "time_reason", "existing_a",
+                  "endpoint_time_limit", "endpoint_time_ref", "endpoint_time_override", "endpoint_time_reason",
                   *STANDARD_FIELDS}
+        shared.update(k for k in data if k.startswith("skip_") or k.endswith("_rule_ref"))
         saved = obj.setdefault("inactive_switchgear_data", {})
         returning = saved.pop(variant, {})
         saved[old] = {k: v for k, v in data.items() if k not in shared}
         kind, preset = draw_component(variant)
         values = {k: v for k, v in data.items() if k in shared}
         values.update(preset)
+        if isinstance(data.get("febdok_equipment"), dict):
+            # The imported release belongs to the former device. Retain source
+            # provenance without reusing those details to draw the new device.
+            values["febdok_equipment"] = dict(data["febdok_equipment"], status="replaced")
         values.update(returning)
         # A restored product can reuse its curve, but the user must rebind an
         # installation-specific timing study after changing apparatus.
@@ -126,7 +136,7 @@ class CircuitDraft:
             values["bound_invalidated_by"] = "Apparattype endret"
         obj["kind"] = kind
         ident, _, caption = obj.get("name", "").partition(" · ")
-        if caption in {DRAW_TOOLS[old], NAMES[GEAR_TOOLS[old][0]]} and re.fullmatch(r"(?:Q|FI|F)[1-9][0-9]*", ident):
+        if caption in {DRAW_TOOLS[old], NAMES[GEAR_TOOLS[old][0]]} and re.fullmatch(r"-?(?:Q|FI|F)0*[1-9][0-9]*", ident):
             obj["name"] = f"{ident} · {DRAW_TOOLS[variant]}"
 
     def change_load_type(self, key, kind):
@@ -887,9 +897,10 @@ class CircuitEditor(tk.Toplevel):
 
             coordination = None
             if self.key[0] != "edge":
-                if obj["kind"] in ("breaker", "motor_protection"):
+                if obj["kind"] in ("breaker", "motor_protection", "rcd"):
                     action("Velg vern…", self.pick_equipment)
-                    coordination = action("Strøm–tid / selektivitet…", self.adjust_protection)
+                    if obj["kind"] != "rcd":
+                        coordination = action("Strøm–tid / selektivitet…", self.adjust_protection)
                 else:
                     action("Utstyrsbibliotek…", self.pick_equipment)
             self._arrange_actions(self.picker.winfo_width())
@@ -1387,7 +1398,7 @@ class CircuitEditor(tk.Toplevel):
 
     def pick_equipment(self):
         from equipment_library import apply_equipment, choose_equipment, choose_protection
-        if self.obj["kind"] in ("breaker", "motor_protection"):
+        if self.obj["kind"] in ("breaker", "motor_protection", "rcd"):
             self._picker(lambda: self.adopt_protection_draft(choose_protection(self, self.session.project, self.obj)))
             return
 

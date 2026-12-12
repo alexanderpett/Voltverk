@@ -1277,3 +1277,75 @@ tests = [
     "test_febdok_workflow.FebdokFileMenuTests.test_merge_cancel_confirm_undo_redo_and_duplicate",
     "test_febdok_workflow.FebdokFileMenuTests.test_read_only_and_dirty_project_cancellation",
 ]
+
+[[cases]]
+id = "DRAW-EDIT-GRAPH"
+role = "drawing"
+state = "automated"
+check = "Koble like terminaler, legg til en matevei, roter vern, flytt knekkpunkter og lim inn hele grener. Kontroller kursnummer, angre og gjenåpning."
+boundary = "Syntetiske forgreninger med og uten eksisterende kabel. Sammenligner topologi og beregningsresultat før og etter geometriske endringer."
+tests = [
+    "test_editor_connections.EditorConnections.test_existing_cable_survives_branch_and_open_sibling",
+    "test_editor_connections.EditorConnections.test_common_input_before_supply_and_more_branches",
+    "test_editor_connections.EditorConnections.test_join_two_pairs_then_add_one_supply",
+    "test_editor_connections.EditorConnections.test_short_feeder_hits_branch_dot_without_overlap",
+    "test_editor_connections.EditorConnections.test_number_series_is_local_and_preserves_user_input",
+    "test_editor_connections.EditorConnections.test_rotation_and_bends_do_not_change_results_and_follow_cut_group",
+    "test_free_drawing.FreeDrawing.test_waypoints_reverse_with_drag_direction_and_escape_discards_preview",
+    "test_free_drawing.FreeDrawing.test_same_terminal_and_temporary_direct_connection",
+    "test_free_drawing.FreeDrawing.test_drag_add_remove_bends_and_marquee_uses_actual_diagonal",
+    "test_free_drawing.FreeDrawing.test_scroll_zoom_pan_and_switchable_grid",
+    "test_free_drawing.FreeDrawing.test_fit_accounts_for_labels_on_both_sides_of_the_diagram",
+    "test_free_drawing.FreeDrawing.test_rotated_terminals_match_report_and_preview_preserves_original",
+]
+
+[[cases]]
+id = "DRAW-SYMBOL-RELEASE"
+role = "drawing"
+state = "automated"
+check = "Skill termisk, elektromagnetisk og differansestrømutløsning. Prøv ulike stillinger, rotasjon og eksport."
+boundary = "Geometriske kjennetegn og endepunkter. Prøver ikke vernets utløsere eller kurver."
+tests = [
+    "test_function_glyphs.FunctionGlyphs.test_release_functions_use_geometry_instead_of_class_labels",
+    "test_function_glyphs.FunctionGlyphs.test_release_type_survives_open_and_unknown_contact_state",
+    "test_function_glyphs.FunctionGlyphs.test_rotated_inputs_and_manual_path_are_shared_across_exports",
+    "test_function_glyphs.FunctionGlyphs.test_orthogonal_and_parallel_routes_keep_explicit_ports",
+]
+
+[[cases]]
+id = "DRAW-UI-SETTINGS"
+role = "drawing"
+state = "automated"
+check = "Kontroller favoritter, kommandoer, standardverdier, AC/DC, scenario, inndataveiledning og endring av valgt vernklasse."
+boundary = "Lokale preferanser, syntetiske testprosjekter og Tk-dialoger. Visuell kontroll av tekstbredder og ulike skjermoppløsninger gjøres i tillegg."
+tests = [
+    "test_app_settings.DefaultsTests.test_first_use_and_damaged_saved_preferences",
+    "test_app_settings.SettingsWindowTests.test_settings_apply_only_to_future_projects_and_save_navigation",
+    "test_app_settings.SettingsWindowTests.test_dc_ac_switch_hides_frequency_and_invalid_values_are_atomic",
+    "test_app_settings.SettingsWindowTests.test_scenario_states_ups_cancel_and_undo",
+    "test_ribbon.RibbonLayout.test_corrupt_preferences_do_not_add_commands_or_hide_tools",
+    "test_ribbon.DesktopRibbon.test_symbol_drag_places_one_component_but_toolbar_drag_reorders",
+    "test_ribbon.DesktopRibbon.test_pin_reorder_across_groups_and_restore_preferences",
+    "test_ribbon.DesktopRibbon.test_scenario_in_collapsed_header_and_undo",
+    "test_ribbon.DesktopRibbon.test_tabs_reach_real_actions_and_allow_scrolling",
+    "test_form_suggestions.FormSuggestions.test_input_marker_tracks_live_values_and_preserves_inheritance",
+    "test_form_suggestions.FormSuggestions.test_ac_dc_and_zero_baseline",
+    "test_form_suggestions.FormSuggestions.test_cable_requirements_follow_route_and_table_without_setting_values",
+    "test_form_suggestions.FormSuggestions.test_missing_class_keeps_filter_and_never_substitutes_a_different_type",
+    "test_form_suggestions.FormSuggestions.test_filtered_rcbo_then_select_mcb_and_cancel_outer_draft",
+    "test_form_suggestions.FormSuggestions.test_rcd_and_motor_kind_changes_are_explicit_and_reversible",
+]
+
+[[cases]]
+id = "DRAW-MOTOR-DRAWER"
+role = "drawing"
+state = "automated"
+check = "Sett inn skuff og bytt styreenhet. Kopier avgangen og kontroller referanser, endring, lagring og angre."
+boundary = "Direktestarter og kontaktoravgang med syntetiske innstillinger. Styreenhetens data skal ikke bli brytetid i en feilberegning."
+tests = [
+    "test_motor_starter.TestMotorDrawer.test_demonstration_has_three_independent_drawers_and_a_common_supply",
+    "test_motor_starter.TestMotorDrawer.test_native_chain_and_controller_settings_survive_round_trip",
+    "test_motor_starter.TestMotorDrawer.test_copy_and_partial_selection_are_independent",
+    "test_motor_starter.TestMotorDrawer.test_limits_unknowns_and_rejected_assemblies",
+    "test_motor_starter.TestMotorDrawerUI.test_create_edit_switch_profile_cancel_and_undo",
+]

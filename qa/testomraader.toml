@@ -37,3 +37,11 @@
     "test_febdok_reader", "test_febdok_equipment", "test_febdok_network",
     "test_febdok_import_ui", "test_febdok_workflow",
 ]
+
+"Frie forbindelser og endring av nett" = ["test_editor_connections", "test_free_drawing"]
+
+"Vernfunksjoner i enlinjeskjema" = ["test_function_glyphs"]
+
+"Bånd, innstillinger og valg av utstyr" = ["test_app_settings", "test_ribbon", "test_form_suggestions"]
+
+"Motorstarter og kontaktoravgang" = ["test_motor_starter"]

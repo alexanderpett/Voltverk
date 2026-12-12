@@ -27,6 +27,36 @@ class Symbol:
     labels: tuple
 
 
+def rotate_point(x, y, degrees):
+    """Clockwise screen rotation with exact terminal positions at quarter turns."""
+    angle = degrees % 360
+    if angle == 0:
+        return x, y
+    if angle == 90:
+        return -y, x
+    if angle == 180:
+        return -x, -y
+    if angle == 270:
+        return y, -x
+    radians = angle * pi / 180
+    return x * cos(radians) - y * sin(radians), x * sin(radians) + y * cos(radians)
+
+
+def rotate_symbol(symbol, degrees):
+    if not degrees % 360:
+        return symbol
+    strokes = tuple(tuple(rotate_point(x, y, degrees) for x, y in path) for path in symbol.strokes)
+    circles = tuple((*rotate_point(x, y, degrees), radius, solid) for x, y, radius, solid in symbol.circles)
+    # Keep central text such as the motor's M and its phase count upright.
+    labels = []
+    for label in symbol.labels:
+        if label.x:
+            x, y = rotate_point(label.x, label.y, degrees)
+            label = label._replace(x=x, y=y)
+        labels.append(label)
+    return Symbol(symbol.reference, strokes, circles, tuple(labels))
+
+
 REFERENCES = {"socket": "S00457", "lamp": "S00484", "motor": "S00819"}
 SWITCH_KINDS = {"rcd", "switch", "bus_tie", "contactor", "breaker", "motor_protection"}
 SYMBOL_KINDS = set(REFERENCES) | SWITCH_KINDS | {"source"}
@@ -105,9 +135,70 @@ def _protection_reference(data):
     return "S00059"
 
 
-def equipment_symbol(
-    kind, data=None, *, state="open", onward=False, pin=24, horizontal=False
-):
+def _release_marks(variant, data):
+    """Identify physical releases separately from instantaneous electronic tripping."""
+    if variant == "breaker":
+        standards = " ".join(str(data.get(k) or "") for k in ("product_standard", "icn_standard"))
+        if "61009-" in standards:
+            variant = "rcbo"
+        elif "60898-" in standards:
+            variant = "mcb"
+    trip = str(data.get("trip_class") or "").casefold()
+    if not trip:
+        imported = data.get("febdok_equipment")
+        if isinstance(imported, dict) and imported.get("status") == "source":
+            product = imported.get("selected_product") or imported.get("product")
+            if isinstance(product, dict):
+                trip = str(product.get("TrippingClass") or "").casefold()
+    residual = variant in ("rcbo", "rcd")
+    if variant == "rcd" or trip.startswith(("elektron", "electron")):
+        return False, False, residual
+    if trip in ("magnetisk", "magnetic", "thermalmagneticshortcircuit"):
+        return False, True, residual
+    if trip in ("termisk", "thermal", "bimetal"):
+        return True, False, residual
+    if variant in ("mcb", "rcbo") or trip in ("termomagnetisk", "thermalmagneticstandard"):
+        return True, True, residual
+    magnetic = bool(data.get("magnetic_setting_a") or data.get("magnetic_setting_range_a"))
+    thermal = variant == "motor_protection" or magnetic and bool(data.get("thermal_setting_range_a"))
+    return thermal, magnetic, residual
+
+
+def _protected_contact(ref, variant, data, state, pin):
+    """Compose the contact and the functional marks of NEK 144:2017 figs. 5–10."""
+    thermal, magnetic, residual = _release_marks(variant, data)
+    blade_x = -8 if state == "open" else 0
+    # Unknown switch position is shown as a gap with a question mark.
+    tip_y = -3 if state not in ("open", "closed") else -9
+    strokes = [((0, -pin), (0, -9)), ((blade_x, tip_y), (0, 9), (0, pin))]
+    if ref == "S00287":
+        strokes.extend([((-3, -12), (3, -6)), ((3, -12), (-3, -6))])
+    # A stepped strip indicates thermal action (S00120), a half-loop magnetic
+    # action (S00121). Each qualifier touches the moving contact in either state.
+    if thermal:
+        strokes.append(((-16, -1), (-14, -1), (-14, -5), (-9, -5), (-9, -1),
+                        (blade_x * 10 / 18, -1)))
+    if magnetic:
+        arc = tuple((-11.5 - 3 * cos(pi * i / 12), 5 - 3 * sin(pi * i / 12)) for i in range(13))
+        strokes.append(((-16, 5), *arc, (blade_x * 4 / 18, 5)))
+    if residual:
+        # IΔ is the differential-current qualifier, drawn as strokes so that it
+        # stays legible even in the small palette and the horizontal circuit strip.
+        y = 9 if thermal or magnetic else 0
+        strokes.extend([
+            ((-16, y), (-12, y)), ((-14, y), (-14, y + 6)), ((-16, y + 6), (-12, y + 6)),
+            ((-10, y + 6), (-7, y + 1), (-4, y + 6), (-10, y + 6)),
+        ])
+    labels = () if state in ("open", "closed") else (Label(-5, 9, "?", 7),)
+    return Symbol(ref, tuple(strokes), (), labels)
+
+
+def equipment_symbol(kind, data=None, *, state="open", onward=False, pin=24, horizontal=False, rotation=0):
+    symbol = _equipment_symbol(kind, data, state, onward, pin, horizontal)
+    return rotate_symbol(symbol, rotation)
+
+
+def _equipment_symbol(kind, data, state, onward, pin, horizontal):
     data = data or {}
     if kind == "source":
         # The symbol describes the origin of the supplied network data. A DC
@@ -137,6 +228,11 @@ def equipment_symbol(
         else:
             ref = "S00284" if kind == "contactor" else "S00227"
         # A class-specific contact position is only meaningful for a known scenario state.
+        if kind == "motor_protection" and ref == "S00059":
+            ref = "motor-protection"
+        if ref in ("S00287", "rccb", "motor-protection"):
+            symbol = _protected_contact(ref, variant, data, state, pin)
+            return rotate_symbol(symbol, -90) if horizontal else symbol
         if state not in ("closed", "open"):
             ref = "S00059"
         labels = ()
@@ -166,35 +262,18 @@ def equipment_symbol(
             seat, hinge = (-4, -8), (0, 8)
             tip = seat if state == "closed" else (-11, -5)
             strokes = [((0, -pin), (0, -8), seat), (tip, hinge, (0, pin))]
-            if ref == "S00287":
-                strokes.extend([((-7, -11), (-1, -5)), ((-1, -11), (-7, -5))])
-            elif ref == "S00284":
+            if ref == "S00284":
                 strokes.append(tuple((-4 - 4 * sin(pi * i / 12), -12 + 4 * cos(pi * i / 12))
                                      for i in range(13)))
             elif variant == "switch_disconnector":
                 strokes.append(((-8, -8), (0, -8)))
-            # A type designation also distinguishes devices sharing the same
-            # basic IEC contact. It does not declare an installed trip setting.
-            breaker_class = str(data.get("device_class") or "").upper()
-            cb_label = breaker_class if breaker_class in ("MCCB", "ACB") else "CB"
-            mark = {"mcb": "MCB", "mccb": cb_label, "rcbo": "IΔ", "rcd": "IΔ",
-                    "motor_protection": "M"}.get(variant)
-            if mark:
-                labels = (Label(2, 7, mark, -14),)
         contacts = ((0, 8, 1.9, False),) if ref not in ("S00362", "S00059") else ()
         if ref == "S00227":
             contacts += ((-4, -8, 1.9, False),)
         symbol = Symbol(ref, tuple(strokes), contacts, labels)
     else:
         raise ValueError(f"Ukjent symboltype: {kind}")
-    if not horizontal:
-        return symbol
-    # Standard marks stay upright when the current path goes from left to right.
-    paths = tuple(tuple((v, -u) for u, v in path) for path in symbol.strokes)
-    circles = tuple((v, -u, r, solid) for u, v, r, solid in symbol.circles)
-    labels = tuple(Label(-label.x, label.size, label.text, label.y) if label.x else label
-                   for label in symbol.labels)
-    return Symbol(symbol.reference, paths, circles, labels)
+    return rotate_symbol(symbol, -90) if horizontal else symbol
 
 
 def draw_symbol_tk(canvas, symbol, x, y, scale, ink, paper, *, tags=()):
@@ -208,19 +287,23 @@ def draw_symbol_tk(canvas, symbol, x, y, scale, ink, paper, *, tags=()):
     items = []
     for path in symbol.strokes:
         coords = [value for point in path for value in position(*point)]
+        busbar = symbol.reference == "board" and path == symbol.strokes[-1]
         items.append(
             canvas.create_line(
                 *coords,
                 fill=ink,
-                width=width,
+                width=max(1.1, 4.4 * scale) if busbar else width,
                 joinstyle="round",
                 capstyle="round",
                 tags=tags,
             )
         )
-    for u, v, radius, solid in symbol.circles:
+    for index, (u, v, radius, solid) in enumerate(symbol.circles):
         cx, cy = position(u, v)
         r = radius * scale
+        fill = ink if solid else paper
+        if symbol.reference == "transformer" and index:
+            fill = ""
         items.append(
             canvas.create_oval(
                 cx - r,
@@ -228,7 +311,7 @@ def draw_symbol_tk(canvas, symbol, x, y, scale, ink, paper, *, tags=()):
                 cx + r,
                 cy + r,
                 outline=ink,
-                fill=ink if solid else paper,
+                fill=fill,
                 width=width,
                 tags=tags,
             )
@@ -252,11 +335,14 @@ def symbol_svg(symbol):
     parts = [f'<g {attribute}="{symbol.reference}">']
     for path in symbol.strokes:
         points = " ".join(f"{u:g},{v:g}" for u, v in path)
+        width = ' stroke-width="4.4"' if symbol.reference == "board" and path == symbol.strokes[-1] else ""
         parts.append(
-            f'<polyline points="{points}" fill="none" stroke-linejoin="round"/>'
+            f'<polyline points="{points}" fill="none"{width} stroke-linejoin="round" stroke-linecap="round"/>'
         )
     for u, v, r, solid in symbol.circles:
         fill = "#243e49" if solid else "white"
+        if symbol.reference == "transformer":
+            fill = "none"
         parts.append(f'<circle cx="{u:g}" cy="{v:g}" r="{r:g}" fill="{fill}"/>')
     for label in symbol.labels:
         baseline = label.y + label.size * 0.34
@@ -273,8 +359,9 @@ def draw_symbol_pdf(drawing, symbol, x, y, scale, ink, paper):
     width = max(0.3, 1.5 * scale)
     for path in symbol.strokes:
         coords = [value for u, v in path for value in (x + u * scale, y - v * scale)]
+        busbar = symbol.reference == "board" and path == symbol.strokes[-1]
         drawing.add(
-            PolyLine(coords, fillColor=None, strokeColor=ink, strokeWidth=width)
+            PolyLine(coords, fillColor=None, strokeColor=ink, strokeWidth=4.4 * scale if busbar else width)
         )
     for u, v, r, solid in symbol.circles:
         drawing.add(
@@ -282,7 +369,7 @@ def draw_symbol_pdf(drawing, symbol, x, y, scale, ink, paper):
                 x + u * scale,
                 y - v * scale,
                 r * scale,
-                fillColor=ink if solid else paper,
+                fillColor=None if symbol.reference == "transformer" else ink if solid else paper,
                 strokeColor=ink,
                 strokeWidth=width,
             )

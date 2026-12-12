@@ -8,6 +8,7 @@ from cable_catalog import GENERAL, WIRE_A1, WIRE_B1
 from cable_table import cable_manufacturer, cable_manufacturers
 from cable_overview import METRIC_HINTS, cable_overview, installed_conductor_limit
 from circuit_fields import cable_field_initial
+from component_forms import SUGGESTIONS
 from field_guidance import guided_input
 from native_layout import ScrollableForm, ui_font
 
@@ -206,6 +207,7 @@ class CablePage:
         var = tk.StringVar(group, display)
         widget = guided_input(group, var, key, label=title, choices=options, numeric=field.numeric,
                               data=fields.data, effective=fields.input_context, kind="edge",
+                              suggestions=SUGGESTIONS.get(key, ()),
                               width=1 if is_route else 8, on_help=self.main_page.help_text.set,
                               prompt=prompt, hint=hint)
         if is_route:

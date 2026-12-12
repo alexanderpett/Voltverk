@@ -9,7 +9,8 @@ from math import isfinite
 from tkinter import ttk
 
 from board_overview import board_summary, board_supply
-from component_forms import CONTEXT_CHOICES, inactive_fields, inherited_network
+from component_forms import (CONTEXT_CHOICES, SUGGESTIONS, inactive_fields, inherited_network,
+                             refresh_inheritance, show_required, switch_state_field)
 from native_layout import ScrollableForm, field_label_width, ui_font
 from cable_catalog import GENERAL, CUSTOM, WIRE_A1, WIRE_B1, GROUPS, WIRE_GROUPS, rating_issue
 from cable_table import cable_network, course_installation, rating_context, rating_product, select_installed_cable
@@ -950,7 +951,7 @@ class CircuitFields:
             tabs = ()
         for title, groups in tabs:
             page = _Page(parent.page_parent() if hasattr(parent, "page_parent") else parent)
-            page.help_text = tk.StringVar(page, "Velg et felt for veiledning. F1 viser felthjelpen.")
+            page.help_text = tk.StringVar(page, "Røde felt mangler en gyldig verdi. Velg et felt og trykk F1 for hjelp.")
             help_line = ttk.Label(page, textvariable=page.help_text, foreground="#48626d",
                                   anchor="w", justify="left", padding=(8, 4), wraplength=620)
             help_line.pack(side="bottom", fill="x", before=page.view)
@@ -1013,9 +1014,9 @@ class CircuitFields:
             for key in ("cable_factor", "installation"):
                 self.variables[key].trace_add("write", show_factor_reference)
             show_factor_reference()
-        for key in CONTEXT_CHOICES:
-            if key in self.variables:
-                self.variables[key].trace_add("write", self._refresh_context)
+        self.input_rows = {key: (field, self.variables[key], self.widgets[key]) for key, field in self.fields.items()}
+        for key, variable in self.variables.items():
+            variable.trace_add("write", self._refresh_context if key in CONTEXT_CHOICES else self._refresh_missing)
         self._refresh_context()
         if self.kind in ("board", "load", "lamp", "motor", "socket"):
             self.variables["system"].trace_add("write", lambda *_: self.refresh_results([]))
@@ -1032,6 +1033,9 @@ class CircuitFields:
             for key in rated_fields:
                 self.variables[key].trace_add("write", refresh_proposals)
 
+    def _refresh_missing(self, *_):
+        show_required(self.input_rows, self.kind, self.data, self.input_context, self.inactive)
+
     def _refresh_context(self, *_):
         if "inherit_settings" in self.variables:
             inherit = self.variables["inherit_settings"].get() == "on"
@@ -1044,6 +1048,8 @@ class CircuitFields:
                                    self.kind, self.inherited_network, self.data)
         changed = self.inactive ^ inactive
         self.inactive = inactive
+        refresh_inheritance(self.project, self.obj, self.input_rows, self.inherited_network, self.input_context)
+        self._refresh_missing()
         for key in changed:
             for widget in self.field_rows.get(key, ()):
                 widget.grid_remove() if key in inactive else widget.grid()
@@ -1314,6 +1320,7 @@ class CircuitFields:
         return val
 
     def _add_field(self, page, group, row, field):
+        field = switch_state_field(field, self.kind)
         key = field.key
         if key in self.fields:
             raise ValueError(f"Dobbelt felt {key}")
@@ -1338,6 +1345,7 @@ class CircuitFields:
             options.insert(0, display)
         entry = guided_input(
             group, var, key, label=field.label, choices=options, numeric=field.numeric,
+            suggestions=SUGGESTIONS.get(key, ()),
             data=self._live_nameplate if key in (*self._nameplate_keys, *self._document_keys, "output_frequency") else self.data,
             effective=self.input_context, kind=self.kind, on_help=page.help_text.set,
         )

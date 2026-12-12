@@ -16,11 +16,14 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 from uuid import uuid4
 
-from equipment_types import NAMES as KINDS, stored_gear_kind
-
+from component_forms import SUGGESTIONS
+from equipment_types import DRAW_TOOLS, NAMES as KINDS, gear_type, stored_gear_kind
 from manufacturer_curves import (
     ABB_PRODUCTS, ABB_CURVES, ABB_CERTIFICATE, ABB_SAMPLES, abb_s202_profiles, graphical_mcb_profiles,
 )
+
+
+PROTECTIVE_KINDS = {"breaker", "motor_protection", "rcd"}
 
 
 class SourceText(tk.Text):
@@ -217,9 +220,12 @@ def validate_profile(profile):
             raise ValueError("Merkestrømmen må være et positivt tall.")
         data["rating"] = rating
     json.dumps(data, allow_nan=False)
+    kind = stored_gear_kind(profile["kind"], data)
+    if kind == "breaker" and gear_type(kind, data) == "motor_protection":
+        kind = "motor_protection"
     return {
         "id": str(profile.get("id") or uuid4().hex),
-        "kind": stored_gear_kind(profile["kind"], data),
+        "kind": kind,
         "name": str(profile["name"]).strip(),
         "data": data,
     }
@@ -291,11 +297,25 @@ def characteristic(data):
 
 def device_class(row):
     data = row["data"]
+    if row["kind"] in ("rcd", "motor_protection"):
+        return KINDS[row["kind"]]
     if data.get("device_class"):
+        variant = gear_type(row["kind"], data)
+        if variant and variant != "breaker" and str(data["device_class"]).casefold() != "automatsikring dc":
+            return DRAW_TOOLS[variant]
         return str(data["device_class"])
-    if row["kind"] == "breaker" and data.get("characteristic") in ("B", "C", "D"):
-        return "Automatsikring"
+    if row["kind"] == "breaker":
+        # A B/C/D curve alone does not distinguish an MCB from an RCBO.
+        standards = " ".join(str(data.get(k) or "") for k in ("product_standard", "icn_standard"))
+        if "61009-" in standards:
+            return "Jordfeilautomat"
+        if "60898-" in standards:
+            return "Automatsikring"
     return KINDS.get(row["kind"], "Ukjent")
+
+
+def profile_variant(row):
+    return gear_type(row["kind"], {"device_class": device_class(row)})
 
 
 def curve_bases(data):
@@ -485,7 +505,7 @@ def _profile_editor(master, row, fixed_kind=None):
         }
         prompt, hint = hints.get(key, (None, None))
         guided_input(panel, var, key, label=label, hint=hint, prompt=prompt, data=data,
-                     numeric=key in ("mag_lo", "mag_hi", "rating")).pack(fill="x")
+                     suggestions=SUGGESTIONS.get(key, ()), numeric=key in ("mag_lo", "mag_hi", "rating")).pack(fill="x")
 
     data = deepcopy(row["data"])
     ttk.Label(main, text="Type").pack(anchor="w")
@@ -516,6 +536,7 @@ def _profile_editor(master, row, fixed_kind=None):
         META,
         PF,
         PROTECTION,
+        RCD_DATA,
         SYSTEM,
         TRIP_SETTING,
         VOLTAGE,
@@ -525,7 +546,9 @@ def _profile_editor(master, row, fixed_kind=None):
     typed = {
         "source": (SYSTEM, VOLTAGE),
         "board": (CAPACITY, SYSTEM, VOLTAGE),
-        "breaker": (*TRIP_SETTING, *PROTECTION, *AC_BREAKER, *DC_TRIP),
+        "breaker": (Field("device_class", "Bryterklasse"), *TRIP_SETTING, *RCD_DATA,
+                    *PROTECTION, *AC_BREAKER, *DC_TRIP),
+        "rcd": RCD_DATA,
         "motor_protection": (*TRIP_SETTING, *PROTECTION, *AC_BREAKER, *DC_TRIP),
         "motor": (
             LOAD,
@@ -546,6 +569,14 @@ def _profile_editor(master, row, fixed_kind=None):
     for conv in ("vfd", "transformer", "ups", "inverter"):
         typed[conv] = CONVERTER
     typed_data = deepcopy(data)
+    if not data.get("device_class") and profile_variant(row) in ("mcb", "rcbo"):
+        typed_data["device_class"] = device_class(row)
+
+    def residual_applicable(category):
+        if gear_type("breaker", {"device_class": category}) in ("rcbo", "rcd"):
+            return True
+        return category == str(data.get("device_class") or "") and any(k in data for k in ("rcd_type", "residual_ma"))
+
     active_fields = {}
     technical.columnconfigure(1, weight=1)
 
@@ -559,18 +590,30 @@ def _profile_editor(master, row, fixed_kind=None):
         common = tuple(
             f for f in META if f.key in ("ex_type", "certificate", "ex_marking")
         )
+        residual_controls = []
         for idx, f in enumerate((*typed.get(current_kind, FEEDTHROUGH), *common)):
-            ttk.Label(technical, text=f.label, wraplength=225).grid(
-                row=idx, column=0, sticky="w", pady=2
-            )
+            label = ttk.Label(technical, text=f.label, wraplength=225)
+            label.grid(row=idx, column=0, sticky="w", pady=2)
             var = tk.StringVar(technical, value=f.display(typed_data.get(f.key)))
             widget = guided_input(
                 technical, var, f.key, label=f.label, numeric=f.numeric,
                 choices=[display for _, display in f.choices] if f.choices else None,
-                kind=current_kind, data=typed_data,
+                kind=current_kind, data=typed_data, suggestions=SUGGESTIONS.get(f.key, ()),
             )
             widget.grid(row=idx, column=1, sticky="ew", pady=2)
             active_fields[f.key] = (f, var)
+            if f in RCD_DATA:
+                residual_controls.extend((label, widget))
+        if current_kind == "breaker":
+            category = active_fields["device_class"][1]
+
+            def show_residual(*_):
+                has_residual = residual_applicable(category.get())
+                for control in residual_controls:
+                    control.grid() if has_residual else control.grid_remove()
+
+            category.trace_add("write", show_residual)
+            show_residual()
         technical_view.bind_fields()
 
     type_fields()
@@ -606,6 +649,10 @@ def _profile_editor(master, row, fixed_kind=None):
         "instantaneous_a",
     }
     own.update(f.key for fields_for_kind in typed.values() for f in fields_for_kind)
+    if row["kind"] != "breaker":
+        own.discard("device_class")
+    if row["kind"] not in ("rcd", "breaker"):
+        own.difference_update(("rcd_type", "residual_ma"))
     own.update(f.key for f in FEEDTHROUGH)
     own.update(("ex_type", "certificate", "ex_marking"))
     fields.insert(
@@ -630,6 +677,10 @@ def _profile_editor(master, row, fixed_kind=None):
                         float(val.replace(",", ".")) if key == "rating" else val
                     )
             for key, (field, variable) in active_fields.items():
+                if field in RCD_DATA and "device_class" in active_fields:
+                    category = active_fields["device_class"][1].get()
+                    if not residual_applicable(category):
+                        continue
                 val = field.read(variable.get())
                 if val is not None:
                     other[key] = val
@@ -692,7 +743,7 @@ class EquipmentDialog:
         if (
             project is not None
             and initial is not None
-            and kind in ("breaker", "motor_protection")
+            and kind in PROTECTIVE_KINDS
         ):
             from protection_picker import Screening
 
@@ -714,11 +765,11 @@ class EquipmentDialog:
         win.bind("<Destroy>", self._close_screening, add="+")
         win.title(
             "Vernvalg"
-            if kind in ("breaker", "motor_protection")
+            if kind in PROTECTIVE_KINDS
             else "Utstyrsbibliotek"
         )
         win.transient(master.winfo_toplevel())
-        is_protective = kind in ("breaker", "motor_protection")
+        is_protective = kind in PROTECTIVE_KINDS
         from native_layout import place_dialog
         place_dialog(win, master, (1220 if is_protective else 980, 700), (680, 440))
         from native_layout import filter_grid, ui_font, wrap_at_width
@@ -763,6 +814,10 @@ class EquipmentDialog:
                 from field_guidance import guided_input
                 widget = guided_input(filters, v, "filter_model", width=15, prompt="Søk i navn og nummer",
                                       hint="Skriv hele eller deler av modellbetegnelsen, produktnavnet eller artikkelnummeret.")
+            elif key == "device_class" and initial and profile_variant(initial) != "breaker":
+                v.set(device_class(initial))
+                widget = ttk.Combobox(filters, textvariable=v, width=13, state="readonly")
+                self.facet_widgets[key] = widget
             else:
                 v.set(pole_label(initial["data"]["poles"]) if key == "poles" and initial
                       and initial["data"].get("poles") else "Alle")
@@ -977,6 +1032,12 @@ class EquipmentDialog:
     def reload_catalogue(self, focus=None):
         self._catalogue_revision += 1
         self.catalogue = self.lib.all()
+        # Normalise older local profiles that predate a separate RCD / motor kind.
+        for profile in self.catalogue:
+            if profile["kind"] == "breaker":
+                variant = gear_type("breaker", profile["data"])
+                if variant in ("rcd", "motor_protection"):
+                    profile["kind"] = variant
         if self.installed_row:
             self.catalogue.insert(0, self.installed_row)
         if self.screening:
@@ -1004,7 +1065,10 @@ class EquipmentDialog:
         kind = self.kind
         if "kind" in self.filters:
             kind = next((k for k, v in KINDS.items() if v == self.filters["kind"].get()), None)
-        matching = [row for row in self.catalogue if kind is None or row["kind"] == kind]
+        if self.screening:
+            matching = [row for row in self.catalogue if row["kind"] in PROTECTIVE_KINDS]
+        else:
+            matching = [row for row in self.catalogue if kind is None or row["kind"] == kind]
         self._filtering = True
         try:
             # Each choice narrows the options to its right. A class or make change
@@ -1013,6 +1077,8 @@ class EquipmentDialog:
                 values = ({basis for row in matching if row["kind"] in ("breaker", "motor_protection")
                            for basis in curve_bases(row["data"])} if key == "basis" else
                           {facet_value(row, key) for row in matching})
+                if key == "device_class" and self.initial and profile_variant(self.initial) != "breaker":
+                    values.add(device_class(self.initial))
                 if key in ("rating", "poles"):
                     def numeric_key(v):
                         try:
@@ -1081,6 +1147,8 @@ class EquipmentDialog:
         if shown and not self.tree.selection():
             self.tree.selection_set(shown[0])
         count = f"{len(shown)} av {len(self.rows)} treff" if wanted != "Alle" else f"{len(shown)} treff"
+        if len(shown) == 1 and self.rows[shown[0]].get("installed"):
+            count = "Ingen katalogtreff"
         if wanted != "Alle" and self._pending_candidates:
             count += f" · beregner {len(self._pending_candidates)}"
         self.counter.set(count)
@@ -1172,7 +1240,11 @@ class EquipmentDialog:
         if self.pages is not None and self.pages.index("current") != 1:
             return
         row = self.current()
-        if row and self.screening:
+        if row and self.screening and row["kind"] == "rcd":
+            self.canvas.delete("all")
+            self.study_legend = "Jordfeilbryter · se eget overstrømsvern for strøm–tid-kurve."
+            self.legend.configure(text=self.study_legend)
+        elif row and self.screening:
             from coordination_plot import device_letter, plot
             from protection_curves import curve_evidence
             from protection_picker import characteristic_data
@@ -1217,7 +1289,7 @@ class EquipmentDialog:
                 state="normal" if row else "disabled",
             )
         if self.study_button:
-            self.study_button.configure(state="normal" if row else "disabled")
+            self.study_button.configure(state="normal" if row and row["kind"] != "rcd" else "disabled")
         d = {**row["data"], **self.plot_data(row)} if row else {}
         self.pin_button.configure(
             text="Fjern sammenligningskurve"
@@ -1345,15 +1417,14 @@ class EquipmentDialog:
     def candidate_project(self, row):
         if self.staged_id == row["id"] and self.staged_project is not None:
             return self.staged_project
-        from protection_picker import invalidate_replaced_time_bindings
+        from circuit_editor import CircuitDraft
 
-        draft = deepcopy(self.screening.project)
-        obj = next(n for n in draft["nodes"] if n["id"] == self.initial["id"])
+        draft = CircuitDraft(self.screening.project)
         if not row.get("installed"):
-            data = apply_equipment(obj, row)
-            invalidate_replaced_time_bindings(draft, obj, data)
-            obj["data"] = data
-        return draft
+            key = ("node", self.initial["id"])
+            draft.change_gear_type(key, profile_variant(row))
+            draft.change_data(key, apply_equipment(draft.items[key], row))
+        return draft.project
 
     def coordinate(self):
         from protection_picker import Screening
@@ -1385,7 +1456,7 @@ class EquipmentDialog:
             self.win.destroy()
 
     def save_form(self, row):
-        edited = _profile_editor(self.win, row, self.kind)
+        edited = _profile_editor(self.win, row, row["kind"] if self.kind else None)
         if edited:
             try:
                 saved = self.lib.save(edited)
@@ -1394,13 +1465,24 @@ class EquipmentDialog:
                 messagebox.showerror("Utstyrsbibliotek", str(e), parent=self.win)
 
     def create(self):
-        self.save_form({"name": "", "kind": self.kind or "load", "data": {}})
+        data = {}
+        kind = self.kind or "load"
+        if self.screening:
+            category = self.filters["device_class"].get()
+            if category in (KINDS["rcd"], KINDS["motor_protection"]):
+                kind = "rcd" if category == KINDS["rcd"] else "motor_protection"
+            elif category != "Alle":
+                kind = "breaker"
+                data["device_class"] = category
+        self.save_form({"name": "", "kind": kind, "data": data})
 
     def capture(self):
         d = deepcopy(self.initial.get("data", {}))
         for k in (
             "tag",
             "ex_protection_id",
+            "starter_contactor_id",
+            "febdok_equipment",
             "bound_device_id",
             "existing_a",
             "state",
@@ -1545,6 +1627,8 @@ def apply_equipment(node, profile):
         "local_only_settings",
         "existing_a",
         "ex_protection_id",
+        "starter_contactor_id",
+        "febdok_equipment",
     }
     # Catalogue declarations belong to the product. Design rules and local
     # overrides belong to the installed circuit, even in older profile snapshots.
@@ -1623,6 +1707,8 @@ def apply_equipment(node, profile):
         and not k.startswith("skip_")
         and k not in ("equipment_profile_fields", "bound_device_id", "dc_connection_ref")
     }
+    if row["kind"] == "breaker" and not values.get("device_class") and profile_variant(row) in ("mcb", "rcbo"):
+        values["device_class"] = device_class(row)
     # The same physical device retains its confirmed settings. A product
     # replacement starts with the new unit's own data and adjustment ranges.
     previous = node["data"]
@@ -1641,6 +1727,8 @@ def apply_equipment(node, profile):
             candidate = raw if raw in ("on", "off") else number(previous, key, zero=True)
             if candidate is not None and candidate in options.get(key, ()):
                 keep[key] = candidate
+    if isinstance(keep.get("febdok_equipment"), dict) and keep["febdok_equipment"].get("status") == "source":
+        keep["febdok_equipment"]["status"] = "replaced"
     keep.update(values)
     keep["equipment_profile_id"] = row["id"]
     keep["equipment_profile_fields"] = list(values)

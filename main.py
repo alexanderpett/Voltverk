@@ -12,12 +12,12 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from uuid import uuid4
 
-from native_layout import show_tree_labels, ui_font, wrap_at_width
+from native_layout import show_tree_labels, ui_font
 from drawing import Drawing
 from result_values import requirement, quantity
 from engineering import evaluate, active_edges
-from equipment_types import DRAW_TOOLS, GEAR_GROUPS, NAMES, PREFIX, draw_component, remap_node_references
-from editor_actions import EditorMixin, find_object
+from equipment_types import DRAW_TOOLS, NAMES, PREFIX, draw_component, remap_node_references
+from editor_actions import EditorMixin, find_object, next_course_number, shift_route
 from inspector import Inspector, CRITERIA
 from project import example_project, load_project, new_project
 from project_sessions import ProjectSession, ReservationError
@@ -25,9 +25,8 @@ from project_history_ui import HistoryMixin, disable_inputs
 
 BASE = Path(__file__).resolve().parent
 PAPER, WHITE, INK, MUTED, LINE = "#f1f4f5", "#ffffff", "#1b303b", "#526975", "#d4dfe3"
-ACCENT, DARK, LIGHT = "#e6a65f", "#182b36", "#e6eef1"
+DARK, LIGHT = "#182b36", "#e6eef1"
 FONT = "Segoe UI" if sys.platform == "win32" else "DejaVu Sans"
-TOOLS = {"select": "Velg", "connect": "Forbindelse", "pan": "Panorer"}
 STATUS = {
     "pass": "Innenfor",
     "fail": "Avvik",
@@ -132,7 +131,15 @@ class App(HistoryMixin, EditorMixin):
         )
         style.configure("TEntry", fieldbackground=WHITE, padding=4)
         style.configure("TButton", background=PAPER, padding=(8, 4))
-        style.map("TButton", background=[("active", LIGHT)])
+        style.map("TButton", background=[("pressed", "#d5e8ed"), ("active", LIGHT)])
+        style.configure("TNotebook", background=PAPER, borderwidth=0, tabmargins=(2, 2, 2, 0))
+        style.configure("TNotebook.Tab", padding=(9, 5), background=PAPER, foreground=MUTED)
+        style.map("TNotebook.Tab", background=[("selected", WHITE), ("active", LIGHT)],
+                  foreground=[("selected", "#075968")])
+        style.configure("TLabelframe", bordercolor=LINE, relief="solid", borderwidth=1)
+        style.configure("TLabelframe.Label", foreground="#175264", font=(FONT, 9, "bold"))
+        style.configure("TCheckbutton", padding=(2, 2))
+        style.configure("TRadiobutton", padding=(2, 2))
         style.configure("TCombobox", fieldbackground=WHITE)
         style.configure("Vertical.TScrollbar", background="#d0dbe0", arrowsize=11, borderwidth=0)
         style.configure(
@@ -147,10 +154,8 @@ class App(HistoryMixin, EditorMixin):
             "Treeview.Heading", background=PAPER, foreground=MUTED, font=(FONT, 9, "bold"), relief="flat"
         )
         style.map("Treeview", background=[("selected", "#d9eaf0")], foreground=[("selected", INK)])
-        self.project = new_project()
         self.path = None
-        self.clean = copy.deepcopy(self.project)
-        self.selection = ("node", self.project["nodes"][0]["id"]) if self.project["nodes"] else None
+        self.selection = None
         self.history, self.future = [], []
         self.results = []
         self.checking = False
@@ -170,14 +175,20 @@ class App(HistoryMixin, EditorMixin):
             saved = {}
         if not isinstance(saved, dict):
             saved = {}
+        from app_settings import configure_preferences, initial_project
+        from ribbon import Ribbon
+
+        self.project = initial_project(saved.get("program", {}))
+        self.clean = copy.deepcopy(self.project)
         self.start_sessions(saved)
         self.show_properties = tk.BooleanVar(root, value=saved.get("egenskapspanel") is True)
         self.help_bubbles = tk.BooleanVar(root, value=saved.get("felthjelp") is not False)
         root.option_add("*fieldHelp", "true" if self.help_bubbles.get() else "false")
         self.arc_window = None
         self._menus()
-        self._header()
+        self.ribbon = Ribbon(self, saved.get("ribbon", {}), icon)
         self._workspace()
+        configure_preferences(self, saved.get("program", {}))
         self._bindings()
         self.init_editor()
         self.update_all()
@@ -211,38 +222,18 @@ class App(HistoryMixin, EditorMixin):
                 None,
                 ("Lagre", self.save, "Ctrl+S"),
                 ("Lagre som…", lambda: self.save(True)),
-                ("Ny revisjon…", self.revision_new),
-                ("Revisjoner og endringslogg…", self.revision_view),
                 ("Reserver for redigering", self.reserve_current),
                 ("Frigi reservasjon", self.release_current),
                 ("Prosjektnavn…", self.rename_project),
                 None,
                 ("Rapport og utskrift…", self.report, "Ctrl+P"),
-                ("Eksporter tegning til SVG…", self.export_svg),
-                ("Eksporter til Excel…", self.export_excel),
-                ("Gjennomgå agentforslag…", self.review_proposal),
                 None,
                 ("Åpne tegneeksempel", self.example),
                 ("Åpne beregningseksempel…", self.open_example),
+                ("Innstillinger…", self.settings),
                 ("Avslutt", self.close),
             ],
         )
-        menu(
-            "Rediger",
-            [
-                ("Åpne kurs…", self.open_circuit, "Enter"),
-                ("Koble last til ledig avgang…", self.connect_spare),
-                None,
-                ("Angre", self.undo, "Ctrl+Z"),
-                ("Gjør om", self.redo, "Ctrl+Y"),
-                ("Kopier", self.editor_copy, "Ctrl+C"),
-                ("Lim inn", self.editor_paste, "Ctrl+V"),
-                ("Merk alle", self.editor_select_all, "Ctrl+A"),
-                ("Dupliser symbol", self.duplicate, "Ctrl+D"),
-                ("Slett valgt objekt…", self.delete, "Del"),
-            ],
-        )
-        menu("Tegn", [(v, lambda k=k: self.set_tool(k)) for k, v in {**TOOLS, **DRAW_TOOLS}.items()])
         menu(
             "Vis",
             [
@@ -253,44 +244,12 @@ class App(HistoryMixin, EditorMixin):
             ],
         )
         menu(
-            "Kontroll",
-            [
-                ("Beregn og kontroller", self.run_checks, "F5"),
-                ("Tilbake til tegning", self.drawing_mode),
-                ("Kontrollvalg for prosjektet…", self.project_checks),
-                ("Prosjektets beregningsgrunnlag…", self.basis),
-                ("Driftsscenario…", self.scenarios),
-                ("Foranliggende nett…", self.upstream),
-                ("Strøm–tid og selektivitet…", self.current_chart),
-                ("Lysbuestudie…", self.open_arc_study),
-                ("Vurder tiltak…", self.fix),
-                ("Velg kabel fra tabell…", self.cable_table),
-                ("Eksporter rapport…", self.report),
-                ("Eksporter resultater til CSV…", self.export_csv),
-            ],
-        )
-        menu(
             "Hjelp",
             [
                 ("Brukerveiledning", self.guide),
                 ("Faggrunnlag", lambda: webbrowser.open((BASE / "Faggrunnlag.html").as_uri())),
                 ("Importmerknader", self.import_notes),
-                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2.6.0-rc.15 · PC-utgave\nProsjektformat 2", parent=self.root)),
-            ],
-        )
-        menu(
-            "Bibliotek",
-            [
-                ("Produktbibliotek…", self.library),
-                ("Kabelbibliotek…", self.cable_library),
-                ("Velg vern eller utstyr…", self.equipment),
-            ],
-        )
-        menu(
-            "Integrasjon",
-            [
-                ("Oppsett for lokal MCP-server…", self.agent_config),
-                ("Gjennomgå forslag…", self.review_proposal),
+                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2026.12.0 · PC-utgave\nProsjektformat 2", parent=self.root)),
             ],
         )
         view = menubar.nametowidget(menubar.entrycget("Vis", "menu"))
@@ -301,61 +260,6 @@ class App(HistoryMixin, EditorMixin):
             command=self.toggle_help,
         )
         self.root.config(menu=menubar)
-
-    def _header(self):
-        header = tk.Frame(self.root, bg=DARK, height=49)
-        header.pack(fill="x")
-        header.pack_propagate(False)
-        tk.Label(header, image=self.logo, bg=DARK).pack(side="left", padx=(15, 6))
-        tk.Label(header, text="Voltverk", bg=DARK, fg=WHITE, font=(FONT, 16, "bold")).pack(side="left")
-        tk.Frame(header, bg="#41545d", width=1, height=19).pack(side="left", padx=18)
-        self.document_label = tk.Label(header, bg=DARK, fg="#e2eaee", font=(FONT, 11))
-        self.document_label.configure(anchor="w", justify="left")
-        self.case_button = tk.Button(
-            header,
-            command=self.scenarios,
-            text="Driftsscenario · Grunnstilling",
-            relief="flat",
-            bd=0,
-            fg="#e3edf2",
-            bg=DARK,
-            activebackground="#334a58",
-            activeforeground=WHITE,
-            cursor="hand2",
-            font=(FONT, 10),
-        )
-        self.case_button.pack(side="right", padx=14)
-        self.document_label.pack(side="left", expand=True, fill="x")
-        row = tk.Frame(self.root, bg=WHITE, padx=9, pady=6)
-        row.pack(fill="x")
-
-        def button(key, text, fn, side="left", fill=WHITE):
-            b = tk.Frame(row, bg=fill, cursor="hand2", padx=6, pady=4)
-            b.pack(side=side, padx=2)
-            c = tk.Canvas(b, width=22, height=22, bg=fill, highlightthickness=0)
-            c.pack(side="left")
-            icon(c, key, INK)
-            lab = tk.Label(b, text=text, bg=fill, fg=INK, font=(FONT, 10))
-            lab.pack(side="left", padx=(4, 1))
-            for w in (b, c, lab):
-                w.bind("<Button-1>", lambda e: fn())
-            if key in TOOLS:
-                self.tool_buttons[key] = (b, c, lab)
-
-        def sep():
-            tk.Frame(row, bg=LINE, width=1, height=21).pack(side="left", padx=6)
-
-        button("save", "Lagre", self.save)
-        sep()
-        button("undo", "", self.undo)
-        button("redo", "", self.redo)
-        sep()
-        for key, title in TOOLS.items():
-            button(key, title, lambda k=key: self.set_tool(k))
-        sep()
-        button("fit", "Tilpass", lambda: self.drawing.fit())
-        button("check", "Beregn og kontroller", self.run_checks, side="right", fill=ACCENT)
-        tk.Frame(self.root, height=1, bg=LINE).pack(fill="x")
 
     def _workspace(self):
         bottom = tk.Frame(self.root, bg=DARK, padx=12, pady=4)
@@ -370,48 +274,16 @@ class App(HistoryMixin, EditorMixin):
         )
         shell.pack(fill="both", expand=True)
         self.shell = shell
-        font = ui_font(self.root)
-        palette_width = max(185, min(self.root.winfo_screenwidth() // 3,
-                                     max(font.measure(name) for name in DRAW_TOOLS.values()) + 70))
-        left = tk.Frame(shell, bg=WHITE, width=palette_width)
-        shell.add(left, width=palette_width, minsize=145, stretch="never")
-        light_label(left, "Symbolbibliotek", anchor="w").pack(fill="x", padx=12, pady=(15, 5))
-        groups = GEAR_GROUPS
-        pick = tk.StringVar(value=next(iter(groups)))
-        palette = ttk.Combobox(left, name="symbolgruppe", textvariable=pick, values=list(groups), state="readonly", width=16)
-        palette.pack(fill="x", padx=9, pady=4)
-        symbols = tk.Frame(left, bg=WHITE)
-        symbols.pack(fill="x")
-
-        def show_palette(e=None):
-            for k in DRAW_TOOLS:
-                self.tool_buttons.pop(k, None)
-            for ch in symbols.winfo_children():
-                ch.destroy()
-            for kind in groups[pick.get()]:
-                title = DRAW_TOOLS[kind]
-                b = tk.Frame(symbols, bg=WHITE, padx=11, pady=5, cursor="hand2")
-                b.pack(fill="x", padx=4)
-                c = tk.Canvas(b, width=24, height=22, bg=WHITE, highlightthickness=0)
-                c.pack(side="left")
-                icon(c, kind, INK)
-                l = light_label(b, title, anchor="w", justify="left", wraplength=palette_width - 68)
-                l.pack(side="left", fill="x", expand=True, padx=(8, 1))
-                wrap_at_width(l, b, allowance=60)
-                self.tool_buttons[kind] = (b, c, l)
-                for w in (b, c, l):
-                    w.bind("<ButtonPress-1>", lambda e, k=kind: self.palette_start(k))
-                    w.bind("<ButtonRelease-1>", lambda e, k=kind: self.palette_end(e, k))
-            self.set_tool_style()
-
-        show_palette()
-        palette.bind("<<ComboboxSelected>>", show_palette)
-        tk.Frame(left, bg=LINE, height=1).pack(fill="x", pady=12)
+        left = tk.Frame(shell, bg=WHITE)
+        shell.add(left, width=270 if self.root.winfo_screenwidth() >= 1280 else 220,
+                  minsize=145, stretch="never")
         tree_header = tk.Frame(left, bg=WHITE)
-        tree_header.pack(fill="x", padx=9, pady=(0, 5))
-        light_label(tree_header, "Objekter", anchor="w").pack(side="left")
+        tree_header.pack(fill="x", padx=9, pady=(6, 5))
+        light_label(tree_header, "Prosjekttre", anchor="w").pack(side="left")
         ttk.Button(tree_header, text="Finn…", width=6, command=self.find).pack(side="right")
-        self.objects = ttk.Treeview(left, show="tree", selectmode="browse", height=5)
+        ttk.Style(left).configure("Project.Treeview", indent=11, font=(FONT, 9))
+        self.objects = ttk.Treeview(left, show="tree", selectmode="browse", height=5, style="Project.Treeview")
+        self.objects.tag_configure("connection", foreground=MUTED)
         self.objects.column("#0", width=140, stretch=True)
         show_tree_labels(self.objects, self.help_bubbles.get)
         object_x = ttk.Scrollbar(left, orient="horizontal", command=self.objects.xview)
@@ -453,12 +325,15 @@ class App(HistoryMixin, EditorMixin):
                 command=lambda f=factor: self.drawing.zoom_by(f),
             ).pack(side="left")
         self.drawing = Drawing(work, self.select, self.move, self.add, self.connect, self.note)
+        self.drawing.on_route = self.change_route
+        self.drawing.on_rotate = self.rotate_selection
         self.drawing.pack(fill="both", expand=True)
         self.drawing.bind(
             "<<DrawingZoom>>", lambda e: self.zoom_text.configure(text=f"{self.drawing.zoom:.0%}")
         )
         dock = tk.Frame(center, bg=WHITE)
-        center.add(dock, height=158, minsize=68, stretch="never")
+        self.center, self.results_dock = center, dock
+        self._results_height = 158
         bar = tk.Frame(dock, bg=WHITE)
         bar.pack(fill="x", padx=9, pady=5)
         light_label(bar, "Kontrollresultater").pack(side="left")
@@ -470,6 +345,7 @@ class App(HistoryMixin, EditorMixin):
             values=["Alle resultater", "Avvik", "Mangler grunnlag", "Innenfor", "Beregnet", "Utelatt"],
             width=16,
         )
+        ttk.Button(bar, text="Lukk", command=self.drawing_mode).pack(side="right", padx=(5, 0))
         ttk.Button(bar, text="Vurder tiltak…", command=self.fix).pack(side="right", padx=(4, 0))
         filt.pack(side="right")
         filt.bind("<<ComboboxSelected>>", lambda e: self.fill_results())
@@ -491,7 +367,7 @@ class App(HistoryMixin, EditorMixin):
             self.result_list.heading(key, text=title, anchor="w")
             self.result_list.column(key, width=width, minwidth=55, stretch=True)
         self.result_list.tag_configure("fail", foreground="#aa3225")
-        self.result_list.tag_configure("pending", foreground="#70511d")
+        self.result_list.tag_configure("pending", foreground="#9d351d", background="#fff6f2")
         self.result_list.tag_configure("pass", foreground="#276252")
         hbar = ttk.Scrollbar(dock, orient="horizontal", command=self.result_list.xview)
         hbar.pack(side="bottom", fill="x")
@@ -540,7 +416,8 @@ class App(HistoryMixin, EditorMixin):
             with tempfile.NamedTemporaryFile(mode="w", dir=self.preference_file.parent, delete=False, encoding="utf-8") as stream:
                 temporary = Path(stream.name)
                 json.dump({"egenskapspanel": self.show_properties.get(), "felthjelp": self.help_bubbles.get(),
-                           "prosjektmappe": self.catalogue_folder}, stream)
+                           "prosjektmappe": self.catalogue_folder,
+                           "program": self.preferences, "ribbon": self.ribbon.preferences()}, stream)
             temporary.replace(self.preference_file)
         except OSError:
             self.note("Visningen er endret for denne økten. Innstillingen kunne ikke lagres.")
@@ -574,6 +451,7 @@ class App(HistoryMixin, EditorMixin):
             "<Control-d>": self.duplicate,
             "<Delete>": self.delete,
             "<Escape>": lambda: self.set_tool("select"),
+            "r": self.rotate_selection,
             "v": lambda: self.set_tool("select"),
             "c": lambda: self.set_tool("connect"),
             "f": lambda: self.drawing.fit(),
@@ -635,10 +513,7 @@ class App(HistoryMixin, EditorMixin):
         if self.session and self.session.history["revisions"]:
             name += " · Rev. " + self.session.history["revisions"][-1]["label"]
         self.root.title(name + " — Voltverk")
-        self.case_button.configure(
-            text="Driftsscenario · " + (self.project["settings"].get("scenario") or "Grunnstilling")
-        )
-        self.document_label.configure(text=name)
+        self.ribbon.refresh(name)
         self.count.configure(
             text=f"{len(self.project['nodes'])} symboler   ·   {len(self.project['edges'])} forbindelser"
         )
@@ -652,9 +527,14 @@ class App(HistoryMixin, EditorMixin):
     def fill_results(self):
         self.result_list.delete(*self.result_list.get_children())
         self.report_rows = {}
+        visible = str(self.results_dock) in map(str, self.center.panes())
         if not self.checking:
-            self.result_list.insert("", "end", values=("Klar til tegning", "", "Kjør beregning med F5"))
+            if visible:
+                self._results_height = max(100, self.results_dock.winfo_height())
+                self.center.forget(self.results_dock)
             return
+        if not visible:
+            self.center.add(self.results_dock, height=self._results_height, minsize=68, stretch="never")
         lookup = {
             (scope, obj["id"]): obj
             for scope, collection in (("node", "nodes"), ("edge", "edges"))
@@ -720,9 +600,23 @@ class App(HistoryMixin, EditorMixin):
         return True
 
     def set_tool_style(self):
-        for k, widgets in self.tool_buttons.items():
-            for w in widgets:
-                w.configure(bg=LIGHT if self.tool == k else WHITE)
+        self.ribbon.highlight()
+
+    def choose_scenario(self, name):
+        from project_options import activate_scenario
+
+        activate_scenario(self, name)
+        self.update_title()
+
+    def settings(self):
+        from app_settings import edit_preferences
+
+        edit_preferences(self)
+
+    def motor_starter(self):
+        from motor_starter import open_starter
+
+        open_starter(self)
 
     def set_tool(self, tool):
         if not self.inspector.flush():
@@ -735,7 +629,7 @@ class App(HistoryMixin, EditorMixin):
         self.set_tool_style()
         tips = {
             "select": "Dobbeltklikk for å åpne kursen. Dra et symbol for å flytte det.",
-            "connect": "Velg oppstrøms symbol, deretter nedstrøms symbol.",
+            "connect": "Velg to tilkoblingspunkter. Klikk underveis for knekkpunkt. Alt bytter linjeføring. Esc avbryter.",
             "pan": "Dra på tegneflaten for å panorere.",
         }
         self.note(tips.get(tool, "Klikk i tegningen for å plassere symbolet."))
@@ -781,7 +675,114 @@ class App(HistoryMixin, EditorMixin):
 
         choose_spare(self)
 
-    def connect(self, source, target, *, length_m=None):
+    def rotate_selection(self, degrees=90):
+        if not self.inspector.flush():
+            return
+        selected = {uid for kind, uid in self.selected_items if kind == "node"}
+        if not selected:
+            self.note("Velg ett eller flere symboler for å rotere dem.")
+            return
+        if self.record() is False:
+            return
+        for node in self.project["nodes"]:
+            if node["id"] in selected:
+                node["rotation"] = (node.get("rotation", 0) + degrees) % 360
+        self.update_all()
+        self.note("Symbolene er rotert. R roterer videre.")
+
+    def change_route(self, edge_id, waypoints, routing):
+        if not self.inspector.flush():
+            return
+        edge = self.item(("edge", edge_id))
+        if not edge or (edge.get("waypoints", []) == waypoints and edge.get("routing", "orthogonal") == routing):
+            return
+        if self.record() is False:
+            return False
+        edge.update(waypoints=[list(point) for point in waypoints], routing=routing)
+        self.update_all()
+
+    def _new_connection(self, source, target, kind, points=(), routing="orthogonal"):
+        used = {item.get("name") for item in self.project["edges"]}
+        prefix = "W" if kind == "cable" else "F"
+        i = 1
+        while prefix + str(i) in used:
+            i += 1
+        edge = dict(id=identity("e"), name=prefix + str(i), source=source, target=target, data={"kind": kind})
+        if points or routing == "direct":
+            edge.update(waypoints=[list(p) for p in points], routing="direct")
+        self.project["edges"].append(edge)
+        return edge
+
+    def _common_terminal(self, uid, side):
+        """Resolve a previous terminal join so later feeds also reach every branch."""
+        endpoint, opposite = ("target", "source") if side == "in" else ("source", "target")
+        groups = {n["id"] for n in self.project["nodes"] if n.get("terminal_group") == side}
+        if groups:
+            links = {e[endpoint]: e[opposite] for e in self.project["edges"]
+                     if e[opposite] in groups and e["data"].get("kind") == "wire"}
+            visited = set()
+            while uid in links and uid not in visited:
+                visited.add(uid)
+                uid = links[uid]
+        return uid
+
+    def _join_terminals(self, first, second, side, points, routing):
+        # A node models a complete apparatus. A connection to a second input
+        # therefore branches before both devices, never through either device.
+        from report import terminal_position
+        a, b = (self.item(("node", uid)) for uid in (first, second))
+        endpoint = "target" if side == "in" else "source"
+        if a.get("terminal_group") == side or b.get("terminal_group") == side:
+            # Extending a common feed reuses its existing junction.
+            joint, peer = first, second
+            if a.get("terminal_group") != side:
+                joint, peer = second, first
+                points = points[::-1]
+            for edge in self.project["edges"]:
+                if edge[endpoint] == peer:
+                    edge[endpoint] = joint
+            if side == "in":
+                return self._new_connection(joint, peer, "wire", points, routing)
+            return self._new_connection(peer, joint, "wire", points[::-1], routing)
+        first_pin, last_pin = terminal_position(a, side), terminal_position(b, side)
+        if points:
+            mid = len(points) // 2
+            x, y = points[mid]
+            part_a, part_b = points[:mid], points[mid + 1:]
+        else:
+            part_a, part_b = [], []
+            # Extend both port directions so the contact remains visible.
+            x = (first_pin[0] + last_pin[0]) / 2
+            y = (first_pin[1] + last_pin[1]) / 2
+            if routing != "direct":
+                x += first_pin[0] - a["x"] + last_pin[0] - b["x"]
+                y += first_pin[1] - a["y"] + last_pin[1] - b["y"]
+                # Align the dot with a single existing feeder to avoid drawing
+                # the last section of the feeder over one of the branches.
+                feeds = [e for e in self.project["edges"] if e[endpoint] in (first, second)]
+                if side == "in" and len(feeds) == 1 and not feeds[0].get("waypoints"):
+                    feed = self.item(("node", feeds[0]["source"]))
+                    fx, fy = terminal_position(feed, "out")
+                    if first_pin[1] == last_pin[1] and min(first_pin[0], last_pin[0]) < fx < max(first_pin[0], last_pin[0]):
+                        x = fx
+                        y = (fy + first_pin[1]) / 2
+                    elif first_pin[0] == last_pin[0] and min(first_pin[1], last_pin[1]) < fy < max(first_pin[1], last_pin[1]):
+                        x = (fx + first_pin[0]) / 2
+                        y = fy
+        joint = identity("junction")
+        self.project["nodes"].append(dict(id=joint, kind="junction", name="Felles tilkobling",
+                                          x=x, y=y, terminal_group=side, data={}))
+        for edge in self.project["edges"]:
+            if edge[endpoint] in (first, second):
+                edge[endpoint] = joint
+        if side == "in":
+            self._new_connection(joint, first, "wire", part_a[::-1], routing)
+            return self._new_connection(joint, second, "wire", part_b, routing)
+        self._new_connection(first, joint, "wire", part_a, routing)
+        return self._new_connection(second, joint, "wire", part_b[::-1], routing)
+
+    def connect(self, source, target, *, length_m=None, source_port="out", target_port="in",
+                waypoints=None, routing="orthogonal"):
         if not self.inspector.flush():
             return
         if source == target:
@@ -789,29 +790,65 @@ class App(HistoryMixin, EditorMixin):
             return
         if not all(self.item(("node", k)) for k in (source, target)):
             return
-        kind = (
-            "wire"
-            if self.item(("node", source))["kind"] == "board"
-            and self.item(("node", target))["kind"] == "breaker"
-            else "cable"
-        )
-        used = {item.get("name") for item in self.project["edges"]}
-        prefix = "W" if kind == "cable" else "F"
-        i = 1
-        while prefix + str(i) in used:
-            i += 1
-        e = dict(
-            id=identity("e"), name=prefix + str(i), source=source, target=target, data={"kind": kind}
-        )
-        if kind == "cable" and length_m is not None:
-            e["data"]["length"] = length_m
+        source = self._common_terminal(source, source_port)
+        target = self._common_terminal(target, target_port)
+        if source == target:
+            self.note("Tilkoblingspunktene er allerede forbundet.")
+            return
+        a, b = (self.item(("node", uid)) for uid in (source, target))
+        if source_port == target_port == "in" and "ups" in (a["kind"], b["kind"]):
+            self.note("Velg separat mating for hver UPS-inngang.")
+            return
+        if source_port == target_port:
+            end, peer = ("target", "source") if source_port == "in" else ("source", "target")
+            feeds = {edge[peer] for edge in self.project["edges"]
+                     if edge[end] == source and edge["data"].get("kind") == "wire"}
+            if any(edge[peer] in feeds and edge[end] == target and edge["data"].get("kind") == "wire"
+                   for edge in self.project["edges"]):
+                self.note("Disse punktene har allerede en felles intern forbindelse.")
+                return
         if self.record() is False:
             return False
-        self.project["edges"].append(e)
-        self.selection = ("edge", e["id"])
+        points = waypoints or []
+        if source_port == target_port:
+            edge = self._join_terminals(source, target, source_port, points, routing)
+            self.note("Felles tilkoblingspunkt opprettet. Grenene kan nå kobles videre hver for seg.")
+        else:
+            switchgear = ("breaker", "motor_protection", "rcd", "switch", "contactor")
+            internal = (length_m is None and a["kind"] == "board"
+                        and (b["kind"] in switchgear or b.get("terminal_group") == "in"))
+            if a["kind"] == "board" and not b["data"].get("course_no") and not b.get("terminal_group"):
+                b["data"]["course_no"] = next_course_number(self.project, source)
+            edge = self._new_connection(source, target, "wire" if internal else "cable", points, routing)
+            if not internal and length_m is not None:
+                edge["data"]["length"] = length_m
+            self.note("Intern forbindelse opprettet." if internal else "Kabel opprettet. Dobbeltklikk for kabeldata.")
+        if source_port == target_port == "in" or b.get("terminal_group") == "in":
+            group = edge["source"] if source_port == target_port else target
+            self._number_branches(group)
+        self.selection = ("edge", edge["id"])
         self.update_all()
-        self.note("Forbindelse opprettet. Kabeldata kan fylles inn senere.")
-        return e
+        return edge
+
+    def _number_branches(self, group):
+        by_id = {n["id"]: n for n in self.project["nodes"]}
+        incoming = [e["source"] for e in self.project["edges"] if e["target"] == group]
+        if len(incoming) == 1 and by_id[incoming[0]]["kind"] == "board":
+            groups = [group]
+            visited = set()
+            while groups:
+                uid = groups.pop()
+                if uid in visited:
+                    continue
+                visited.add(uid)
+                for edge in self.project["edges"]:
+                    if edge["source"] != uid:
+                        continue
+                    branch = by_id[edge["target"]]
+                    if branch.get("terminal_group") == "in":
+                        groups.append(branch["id"])
+                    elif not branch["data"].get("course_no") and not edge["data"].get("course_no"):
+                        branch["data"]["course_no"] = next_course_number(self.project, incoming[0])
 
     def move(self, node_id, x, y):
         if not self.inspector.flush():
@@ -1031,6 +1068,8 @@ class App(HistoryMixin, EditorMixin):
         ocfg = other["settings"]
         source_nodes = {n["id"]: n for n in other["nodes"]}
         old_ids = {new: old for old, new in ids.items()}
+        for edge in edges:
+            shift_route(edge, dx, 0)
         for obj in nodes + edges:
             obj["data"] = copy.deepcopy(obj["data"])
             if "inactive_load_data" in obj:
@@ -1334,9 +1373,9 @@ class App(HistoryMixin, EditorMixin):
             return
         from equipment_library import choose_equipment, apply_equipment, choose_protection
 
-        if obj["kind"] in ("breaker", "motor_protection"):
+        if obj["kind"] in ("breaker", "motor_protection", "rcd"):
             if self.is_reader():
-                return self.current_chart()
+                return self.open_circuit() if obj["kind"] == "rcd" else self.current_chart()
             self.adopt_course_changes(choose_protection(self.root, self.project, obj))
             return
 
