@@ -107,6 +107,41 @@ class EditorConnections(unittest.TestCase):
         app.undo()
         self.assertNotIn("course_no", app.item(("node", fourth))["data"])
 
+    def test_cancel_partial_cut_preserves_both_cables_and_clipboard(self):
+        app = self.app
+        board = self.add("board", 100, 20)
+        breaker = self.add("mcb", 100, 160)
+        load = self.add("load", 100, 320)
+        app.connect(board, breaker, length_m=18)
+        app.connect(breaker, load, length_m=30)
+        app.select(("node", breaker))
+        before = deepcopy(app.project)
+        app.root.clipboard_clear()
+        app.root.clipboard_append("Forrige utvalg")
+        with patch("editor_actions.messagebox.askyesno", return_value=False) as confirm:
+            app.editor_cut()
+        self.assertEqual(before, app.project)
+        self.assertEqual(app.root.clipboard_get(), "Forrige utvalg")
+        self.assertEqual(confirm.call_args.kwargs["default"], "no")
+        self.assertIn("2 forbindelser", confirm.call_args.args[1])
+        with patch("editor_actions.messagebox.askyesno", return_value=True):
+            app.editor_cut()
+        self.assertEqual(app.project["edges"], [])
+        app.undo()
+        self.assertEqual(before, app.project)
+
+    def test_cut_single_cable_warns_about_endpoint_copies(self):
+        app = self.app
+        board = self.add("board", 100, 20)
+        breaker = self.add("mcb", 100, 160)
+        edge = app.connect(board, breaker, length_m=18)
+        app.select(("edge", edge["id"]))
+        before = deepcopy(app.project)
+        with patch("editor_actions.messagebox.askyesno", return_value=False) as confirm:
+            app.editor_cut()
+        self.assertEqual(before, app.project)
+        self.assertIn("2 symboler", confirm.call_args.args[1])
+
     def test_rotation_and_bends_do_not_change_results_and_follow_cut_group(self):
         app = self.app
         a = self.add("board", 40, 60)
@@ -121,7 +156,9 @@ class EditorConnections(unittest.TestCase):
         app.editor_move_group({a: (50, 90), b: (110, 320)})
         self.assertEqual(edge["waypoints"], [[30, 160], [90, 240]])
         app.editor_select_all()
-        app.editor_cut()
+        with patch("editor_actions.messagebox.askyesno") as confirm:
+            app.editor_cut()
+        confirm.assert_not_called()
         self.assertEqual(app.project["nodes"], [])
         app.editor_paste((250, 190))
         copied = app.project["edges"][0]

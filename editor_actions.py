@@ -507,13 +507,35 @@ class EditorMixin:
         return "break"
 
     def editor_cut(self):
-        if not self.is_reader() and self.editor_copy():
+        if not self.is_reader() and self.editor_copy(cutting=True):
             self.editor_delete(cutting=True)
 
-    def editor_copy(self):
+    def _confirm_partial_cut(self, fragment):
+        # Deleting a node also deletes all incident edges. Copying an edge adds its endpoints.
+        nodes = {uid for kind, uid in self.selected_items if kind == "node"}
+        copied = {edge["id"] for edge in fragment["edges"]}
+        lost = sum(edge["id"] not in copied and (edge["source"] in nodes or edge["target"] in nodes)
+                   for edge in self.project["edges"])
+        extra = sum(node["id"] not in nodes for node in fragment["nodes"])
+        warnings = []
+        if lost:
+            count = "1 forbindelse" if lost == 1 else f"{lost} forbindelser"
+            warnings.append(f"{count} med tilhørende kabeldata slettes og blir borte ved innliming.")
+        if extra:
+            count = "1 symbol" if extra == 1 else f"{extra} symboler"
+            warnings.append(f"Innliming lager kopier av {count} utenfor utvalget.")
+        if not warnings:
+            return True
+        warnings.append("Dra utvalget for å flytte det med forbindelsene i behold.\n\nKlippe ut likevel?")
+        return messagebox.askyesno("Klipp ut deler av en kurs", "\n".join(warnings),
+                                   icon="warning", default="no", parent=self.root)
+
+    def editor_copy(self, *, cutting=False):
         if not self.inspector.flush() or not self.selected_items:
             return
         fragment = graph_fragment(self.project, self.selected_items)
+        if cutting and not self._confirm_partial_cut(fragment):
+            return
         text = json.dumps(fragment, ensure_ascii=False, allow_nan=False)
         try:
             self.root.clipboard_clear()
