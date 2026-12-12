@@ -1,14 +1,18 @@
 ![Voltverk – elektriske fordelingsnett](docs/bilder/voltverk.jpg)
 
 <p align="center">
-  <a href="https://github.com/alexanderpett/Voltverk/releases/tag/v2026.12.4"><strong>Prøv 2026.12.4 for Windows</strong></a> ·
-  <a href="https://github.com/alexanderpett/Voltverk/releases/latest">Stabil utgave</a> ·
+  <a href="https://github.com/alexanderpett/Voltverk/releases/download/v2026.12.4/Voltverk-2026.12.4-Windows-x64.zip"><strong>Last ned 2026.12.4 for Windows x64</strong></a> ·
+  <a href="https://github.com/alexanderpett/Voltverk/releases/tag/v2026.12.4">Versjonsmerknader</a> ·
   <a href="https://github.com/alexanderpett/Voltverk/blob/v2026.12.4/Brukerveiledning.md">Brukerveiledning</a> ·
   <a href="https://github.com/alexanderpett/Voltverk/tree/verndata">Vernbibliotek</a> ·
   <a href="https://github.com/alexanderpett/Voltverk/issues/new/choose">Meld en feil</a>
 </p>
 
 Tegn enlinjeskjemaer, beregn fordelingsnett og dokumenter kursene lokalt på PC-en.
+
+> **Før dimensjonering**
+>
+> Endringene i de elektriske beregningene venter på faglig gjennomgang. Se [kjente begrensninger i 2026.12.4](https://github.com/alexanderpett/Voltverk/releases/tag/v2026.12.4) og kontroller resultatene uavhengig.
 
 [![Tre avganger på motortavlen og det nye symbolbiblioteket i Voltverk](docs/bilder/symbolbibliotek.png)](docs/bilder/symbolbibliotek.png)
 
@@ -33,23 +37,27 @@ Tegn enlinjeskjemaer, beregn fordelingsnett og dokumenter kursene lokalt på PC-
 
 [Utforsk produktdata](https://github.com/alexanderpett/Voltverk/tree/verndata) · [Koble til GitHub Copilot](https://github.com/alexanderpett/Voltverk/blob/v2026.12.4/docs/copilot.md) · [Se alle eksemplene](https://github.com/alexanderpett/Voltverk/tree/v2026.12.4/examples)
 
-Bildene viser syntetiske øvingsanlegg i forhåndsutgaven **2026.12.4**. Endringer i beregningene venter på faglig gjennomgang. Se [faggrunnlaget](https://github.com/alexanderpett/Voltverk/blob/v2026.12.4/Faggrunnlag.html) før du vurderer et virkelig anlegg.
+Bildene viser syntetiske øvingsanlegg i **Voltverk 2026.12.4**. Se [faggrunnlaget](https://github.com/alexanderpett/Voltverk/blob/v2026.12.4/Faggrunnlag.html) før du vurderer et virkelig anlegg.
 
 <details>
-<summary>Prøv stabil utgave med A/B-fordeling</summary>
+<summary>Tidligere utgave 2.5.0 med A/B-fordeling</summary>
 
 [![A/B-fordeling med to innmatinger og en seksjonsbryter](docs/bilder/enlinjeskjema.png)](docs/bilder/enlinjeskjema.png)
 
-[Øvingsanlegg](examples/AB-fordeling.voltverk) · [Brukerveiledning for stabil utgave](Brukerveiledning.md)
+[Last ned 2.5.0](https://github.com/alexanderpett/Voltverk/releases/tag/v2.5.0) · [Øvingsanlegg](https://github.com/alexanderpett/Voltverk/blob/v2.5.0/examples/AB-fordeling.voltverk) · [Brukerveiledning for 2.5.0](https://github.com/alexanderpett/Voltverk/blob/v2.5.0/Brukerveiledning.md)
 
 </details>
 
 <details>
 <summary>Kjør fra kildekode, test og bygg for Windows</summary>
 
+Bruk [kildekoden for 2026.12.4](https://github.com/alexanderpett/Voltverk/tree/v2026.12.4) for å kjøre samme versjon som Windows-pakken. Hovedgrenen `main` inneholder fortsatt eldre programkode.
+
 Bruk Python 3.11 eller nyere og Tk. På Debian og Ubuntu heter Tk-pakken `python3-tk`.
 
 ```sh
+git clone --branch v2026.12.4 --depth 1 https://github.com/alexanderpett/Voltverk.git Voltverk-2026.12.4
+cd Voltverk-2026.12.4
 python -m pip install "reportlab>=4,<5"
 python main.py
 python -m unittest discover -s tests
