@@ -103,6 +103,25 @@ class CircuitFieldValues(unittest.TestCase):
                 {k: values[k] for k in ("iz", "neutral_iz") if k in values}, expected
             )
 
+    def test_manual_ampacities_follow_method_e_layout_edits(self):
+        from cable_catalog import GENERAL
+        from cable_method_e import CLEARANCE
+        from inspector import review_input_change
+
+        ratings = {"iz": 40, "neutral_iz": 24}
+        original = dict(ratings, installation="E", cable_e_trays=2, cable_e_clearance=CLEARANCE)
+        for method, patch, expected in (
+            ("E", {"cable_e_clearance": None}, {}),
+            (None, {"cable_e_clearance": None, "iz": 32}, {"iz": 32}),
+            ("E", {"cable_e_trays": 2}, ratings),
+            (GENERAL, {"cable_e_trays": 3}, ratings),
+        ):
+            with self.subTest(method=method, patch=patch):
+                before = dict(original, installation=method)
+                values = dict(before, **patch)
+                review_input_change("edge", before, values, set(patch))
+                self.assertEqual({k: values[k] for k in ratings if k in values}, expected)
+
     def test_feed_references_survive_renaming_or_removal(self):
         p = example_project()
         self.assertIn("T1", dict(feed_choices(p, "Q1", None)))

@@ -82,6 +82,7 @@ def rated_row(raw, route, network, phase, ambient, hz):
     if (not product or raw.get("usage") != "power" or conductor_limit(raw) != 90
             or raw.get("manufacturer", "Draka") != "Draka"
             or any(raw.get(k) != product.get(k) for k in ("family", "cores", "voltage", "area", "material"))
+            or raw.get("equal_working_cores", product["equal_working_cores"]) != product["equal_working_cores"]
             or raw.get("area") not in BASE):
         raise ValueError("Metode E mangler dokumentert Cu/EPR-flerlederkabel for dette produktet og tverrsnittet.")
     if hz not in (50, 60) or network.get("system") not in ("AC1", "AC3"):

@@ -148,13 +148,15 @@ def cable_field_initial(key, data):
     value = data.get(key)
     if value is not None:
         return value
+    route = course_installation(data)
+    if route.get(key) is not None:
+        return route[key]
     if key == "cable_extra_factor":
         return 1
-    route = course_installation(data)
     if key == "cable_e_circuits" and route.get("installation") == "E":
         match = re.fullmatch(r"(\d+) (?:krets|kretser)", str(route.get("cable_grouping", "")))
         return int(match[1]) if match else None
-    return route.get(key)
+    return None
 
 
 FREQ = positive("frequency", "Frekvens (Hz)")

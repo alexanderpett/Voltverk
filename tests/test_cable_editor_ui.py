@@ -248,6 +248,25 @@ class CableEditorWorkflow(unittest.TestCase):
         reopened.ok_button.invoke()
         self.assertIsNone(reopened.answer)
 
+    def test_legacy_e_route_shows_same_factor_and_circuits_as_its_rating(self):
+        path = Path(__file__).resolve().parents[1] / "examples" / "Febdok-referanse-230V-IT.voltverk"
+        model = load_project(path)
+        data = next(e["data"] for e in model["edges"] if e["id"] == "W1")
+        del data["cable_product"]
+        for key in ("cable_extra_factor", "cable_e_circuits"):
+            data["cable_basis"][key] = data.pop(key)
+        data["cable_grouping"] = "4 kretser"
+        original = deepcopy(model)
+        editor = CircuitEditor(self.root, model, ("edge", "W1"))
+        self.root.update()
+        widgets = editor.fields.widgets
+        self.assertEqual(float(widgets["cable_extra_factor"].get().replace(",", ".")), .7)
+        self.assertEqual(int(widgets["cable_e_circuits"].get()), 8)
+        self.assertAlmostEqual(self.output(editor, "iz_a"), 36 * .96 * .78 * .7, delta=.01)
+        editor.ok_button.invoke()
+        self.assertIsNone(editor.answer)
+        self.assertEqual(model, original)
+
     def test_existing_free_text_installation_and_unknown_rating_survive_browsing(self):
         path = Path(__file__).resolve().parents[1] / "examples" / "Febdok-referanse-230V-IT.voltverk"
         model = load_project(path)
@@ -274,6 +293,30 @@ class CableEditorWorkflow(unittest.TestCase):
         editor.ok_button.invoke()
         self.assertIsNone(editor.answer)
         self.assertEqual(model, original)
+
+    def test_inherited_method_e_regrouping_invalidates_manual_ratings(self):
+        model = simple_project()
+        model["nodes"][0]["data"]["installation"] = "E"
+        model["edges"][0]["data"].update(area=10, iz=40, neutral_iz=24, cable_e_circuits=1,
+                                         cable_e_trays=1, cable_e_support="Stiger, knekter mm.",
+                                         cable_e_spacing="Uten avstand")
+        key = ("edge", "K1")
+        editor = CircuitEditor(self.root, model, key)
+        self.assertEqual(self.output(editor, "iz_a"), 40)
+        editor.ok_button.invoke()
+        self.assertIsNone(editor.answer)
+
+        editor = CircuitEditor(self.root, model, key)
+        self.root.update()
+        self.assertTrue(editor.fields.widgets["cable_e_circuits"].winfo_ismapped())
+        self.replace(editor, "cable_e_circuits", "8")
+        editor.ok_button.invoke()
+        saved = editor.answer["edges"][0]["data"]
+        self.assertEqual(saved["cable_e_circuits"], 8)
+        self.assertNotIn("iz", saved)
+        self.assertNotIn("neutral_iz", saved)
+        check = next(r for r in evaluate(editor.answer) if r["id"] == "K1" and r["key"] == "ampacity")
+        self.assertEqual(check["status"], "pending")
 
     def test_switching_installation_method_ignores_only_inactive_values(self):
         from cable_catalog import GENERAL

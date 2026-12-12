@@ -573,7 +573,9 @@ def review_input_change(kind, before, values, edited):
         if not profile:
             from cable_table import E_LAYOUT
             route_change = bool(changed & {"installation", "cable_grouping", "cable_factor"})
-            if values.get("installation") == "E" and changed.intersection(E_LAYOUT):
+            # The editor also exposes E fields when the method is inherited from the feeder.
+            if (values.get("installation") in (None, "", "E")
+                    and changed.intersection((*E_LAYOUT, "cable_e_clearance"))):
                 route_change = True
             if "cable_extra_factor" in changed and (before.get("cable_extra_factor") or 1) != (values.get("cable_extra_factor") or 1):
                 route_change = True

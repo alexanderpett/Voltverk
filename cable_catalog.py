@@ -307,6 +307,12 @@ def rating_issue(data):
     return row.get("rating_status", ""), row.get("rating_reason", "")
 
 
+def unrated_usage(row):
+    """A missing current rating must not turn a signal link into a power path."""
+    usage = row.get("usage")
+    return usage if usage in ("data", "instrument") else "unrated"
+
+
 def configure(row, *, installation=GENERAL, temperature=45, grouping=SINGLE, hz=50,
               manual_factor=None, manual_ref=""):
     """Keep geometry, impedance and ambient even when Iz cannot be determined."""
@@ -341,7 +347,7 @@ def configure(row, *, installation=GENERAL, temperature=45, grouping=SINGLE, hz=
     # of the missing thermal factor; the conductor model is labelled at 90 °C.
     row.pop("ampacity", None)
     row.pop("factor", None)
-    row.update(usage="unrated", temperature=t, rating_status=status, rating_reason=reason,
+    row.update(usage=unrated_usage(row), temperature=t, rating_status=status, rating_reason=reason,
                conditions=reason, installation=installation, grouping=grouping,
                frequency=f"{hz:g} Hz" if hz else "DC")
     return apply_operating_impedance(row, hz)

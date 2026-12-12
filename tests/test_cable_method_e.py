@@ -5,7 +5,7 @@ import unittest
 
 from cable_catalog import standard_rows
 from cable_method_e import CLEARANCE, LADDER, PERFORATED, SOLID, SPACED, TOUCHING
-from cable_table import larger_installations, select_installed_cable
+from cable_table import cable_network, larger_installations, select_installed_cable, source_row
 from engineering import evaluate
 from project import load_project
 
@@ -67,6 +67,42 @@ class MethodE(unittest.TestCase):
                         dict(reference="Ukjent konstruksjon")):
             with self.subTest(altered=altered):
                 self.assertNotIn("iz", select_installed_cable(self.route, dict(raw, **altered), self.network))
+
+    def test_signal_cables_stay_out_of_the_power_network_when_rating_is_unavailable(self):
+        path = Path(__file__).resolve().parents[1] / "examples" / "Febdok-referanse-230V-IT.voltverk"
+        project = load_project(path)
+        for usage in ("instrument", "data"):
+            product = next(row for row in self.products.values() if row["usage"] == usage)
+            for route in (dict(ambient_temp=89), dict(ambient_temp=90), dict(self.route, ambient_temp=90)):
+                with self.subTest(usage=usage, route=route):
+                    data = select_installed_cable(route, product, self.network)
+                    self.assertEqual(data["cable_basis"]["usage"], usage)
+                    self.assertNotIn("iz", data)
+                    project["edges"][-1]["data"] = data
+                    rows = [r for r in evaluate(project) if r["id"] == "W1"]
+                    self.assertEqual([(r["key"], r["status"]) for r in rows], [("connection", "skipped")])
+
+    def test_legacy_catalogue_match_cannot_override_conflicting_product_data(self):
+        path = Path(__file__).resolve().parents[1] / "examples" / "Febdok-referanse-230V-IT.voltverk"
+        for key, value, cached in (("conductor_limit", 70, False), ("material", "Al", False),
+                                   ("voltage", "6/10 kV", False), ("cores", 3, False),
+                                   ("equal_working_cores", 1, True), ("material", "Al", True)):
+            with self.subTest(key=key, cached=cached):
+                project = load_project(path)
+                edge = project["edges"][-1]
+                data = edge["data"]
+                if cached:
+                    data = edge["data"] = select_installed_cable(
+                        data, data["cable_product"], cable_network(project, edge))
+                    self.assertAlmostEqual(data["iz"], 36 * .96 * .78 * .7)
+                del data["cable_product"]
+                data["cable_basis"][key] = value
+                before = deepcopy(project)
+                row = next(r for r in evaluate(project) if r["id"] == "W1" and r["key"] == "ampacity")
+                self.assertEqual(row["status"], "pending")
+                self.assertIsNone(row.get("limit"))
+                self.assertEqual(source_row(data)[key], value)
+                self.assertEqual(project, before)
 
     def test_opening_older_project_recalculates_at_current_route_without_mutating_file(self):
         path = Path(__file__).resolve().parents[1] / "examples" / "Febdok-referanse-230V-IT.voltverk"

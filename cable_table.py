@@ -19,6 +19,7 @@ from cable_catalog import (
     conductor_limit,
     apply_operating_impedance,
     rating_issue,
+    unrated_usage,
     configure,
     read_company,
     save_company,
@@ -336,13 +337,22 @@ def _catalogue_products():
     return {product_key(row): row for row in standard_rows()}
 
 
+def _legacy_product(basis):
+    """Recover missing product details without replacing contrary evidence in a saved row."""
+    product = _catalogue_products().get(product_key(basis))
+    fields = ("method", "conductor_limit", "material", "voltage", "cores", "equal_working_cores")
+    if product and any(basis.get(k) not in (None, "") and basis[k] != product.get(k) for k in fields):
+        return basis
+    return product
+
+
 def source_row(data):
     """Recover the catalogue source when an older project only saved the installed row."""
     if data.get("cable_product"):
         return data["cable_product"]
     basis = data.get("cable_basis") or {}
     if basis.get("method") in ("B4", "PVC70"):
-        return _catalogue_products().get(product_key(basis), basis)
+        return _legacy_product(basis) or basis
     return basis
 
 
@@ -352,7 +362,7 @@ def rating_product(data, inherited=None):
         return product
     basis = data.get("cable_basis") or {}
     if basis.get("method") == "B4" and (data.get("installation") or basis.get("installation") or inherited) == "E":
-        return _catalogue_products().get(product_key(basis))
+        return _legacy_product(basis)
     return None
 
 
@@ -396,6 +406,9 @@ def rating_context(network, data=None):
         basis = data.get("cable_basis") or {}
         if (data.get("installation") or network.get("installation") or basis.get("installation")) == "E":
             context["method_e_table"] = cable_method_e.REFERENCE
+            # A cached calculation for a full product cannot validate a recovered row.
+            if basis.get("method") == "B4" and not data.get("cable_product"):
+                context["legacy_method_e_basis"] = True
             if network.get("voltage") is not None:
                 context["voltage"] = network["voltage"]
     return context
@@ -502,7 +515,7 @@ def select_installed_cable(data, raw, electrical):
             issue = "Kabeltabellen mangler data ved mateveiens frekvens."
     if issue:
         row = {k: v for k, v in raw.items() if k not in ("ampacity", "factor", "x_ohm_km")}
-        row.update(usage="unrated", rating_status="no_table", rating_reason=issue,
+        row.update(usage=unrated_usage(raw), rating_status="no_table", rating_reason=issue,
                    conditions=issue, installation=setting, grouping=grouping, temperature=ambient)
         if method == "B4":
             apply_operating_impedance(row, hz)
