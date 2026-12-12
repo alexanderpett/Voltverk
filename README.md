@@ -1,46 +1,66 @@
 ![Voltverk – elektriske fordelingsnett](docs/bilder/voltverk.jpg)
 
-# Voltverk
+<p align="center">
+  <a href="https://github.com/alexanderpett/voltverk/releases/latest"><strong>Last ned for Windows x64</strong></a> ·
+  <a href="Brukerveiledning.md">Brukerveiledning</a> ·
+  <a href="examples/AB-fordeling.voltverk">Øvingsanlegg</a> ·
+  <a href="https://github.com/alexanderpett/Voltverk/tree/verndata">Vernbibliotek</a> ·
+  <a href="https://github.com/alexanderpett/voltverk/issues/new/choose">Meld en feil</a>
+</p>
 
-Tegn enlinjeskjemaet, velg driftsbilde og se hvordan lasten fordeler seg. Voltverk er et lokalt PC-program for å beregne og dokumentere elektriske fordelingsnett. Du kan begynne med en skisse og fylle inn kabel-, kilde- og verndata etter hvert.
+Tegn enlinjeskjemaer, beregn fordelingsnett og lag PDF-rapporter lokalt på PC-en.
 
-**[Last ned for Windows x64](https://github.com/alexanderpett/Voltverk/releases/latest)** · [Brukerveiledning](Brukerveiledning.md) · [Beregningseksempel](examples/AB-fordeling.voltverk) · [Meld en feil](https://github.com/alexanderpett/Voltverk/issues/new/choose)
+[![A/B-fordeling med to innmatinger og en seksjonsbryter i Voltverk](docs/bilder/enlinjeskjema.png)](docs/bilder/enlinjeskjema.png)
 
-[![To tavleseksjoner med hver sin mating, en åpen seksjonsbryter og to utgående kurser i Voltverk](docs/bilder/enlinjeskjema.png)](docs/bilder/enlinjeskjema.png)
+Pakk ut ZIP-filen og start **Voltverk.exe**. Velg **Fil → Åpne beregningseksempel… → AB-fordeling.voltverk** og trykk <kbd>F5</kbd>.
 
-*Eksemplet «A/B-fordeling med seksjonsbryter» i Voltverk 2.5. Åpne det fra Fil → Åpne beregningseksempel og trykk F5 for å beregne normaldrift.*
+## Hva skjer når A forsyner begge seksjonene?
 
-## Kom i gang
+Velg **Kontroll → Driftsscenario…**. Koble ut S2 og lukk seksjonsbryteren QS.
 
-Åpne den utpakkede Windows-mappen og start **Voltverk.exe**. Du kan kjøre fra kildekoden med Python 3.11 eller nyere, Tk og ReportLab. På Debian/Ubuntu følger Tk med pakken `python3-tk`.
+| Normaldrift | A forsyner B |
+| :--- | :--- |
+| [![Åpen seksjonsbryter og to separate innmatinger](docs/bilder/normaldrift.png)](docs/bilder/normaldrift.png) | [![S2 er ute og seksjonsbryteren er lukket](docs/bilder/drift-a.png)](docs/bilder/drift-a.png) |
+| **85,28 A** i hver tavleseksjon | **170,57 A** i TA, 79,43 A ledig |
+
+## Fra kabelvalg til vernkurve
+
+| Kursdata | Strøm og tid |
+| :--- | :--- |
+| [![Kabel WA i kursvinduet](docs/bilder/kabel.png)](docs/bilder/kabel.png) | [![Termisk toleransebånd og magnetisk terskel for ABB S203-C63](docs/bilder/strom-tid.png)](docs/bilder/strom-tid.png) |
+| Dobbeltklikk på **WA** for å se lengde, tverrsnitt og strømføringsevne. | Velg **ABB S203-C63** på QA for å prøve **Kontroll → Strøm–tid-diagram…**. |
+
+<details>
+<summary>Se vernvelgeren med filtrering på fabrikat og poltall</summary>
+
+![Valg av trepolet vern på avgang QA med sammenligning mot belastningsstrømmen](docs/bilder/vernvalg.png)
+
+</details>
+
+## [Vernbiblioteket](https://github.com/alexanderpett/Voltverk/tree/verndata)
+
+| [ABB EPD24](https://github.com/alexanderpett/Voltverk/blob/verndata/devices/v-abb-2CDE601101R2004.json) | [Phoenix Contact CBM E8](https://github.com/alexanderpett/Voltverk/blob/verndata/devices/v-phoenix-2905744-4A.json) |
+| :--- | :--- |
+| [![Typisk overlasttid for ABB EPD24 ved 4,4 A](https://raw.githubusercontent.com/alexanderpett/Voltverk/verndata/docs/abb-epd.png)](https://github.com/alexanderpett/Voltverk/blob/verndata/docs/abb-epd.png) | [![Tidsområde for Phoenix Contact CBM E8 ved 4,4 A](https://raw.githubusercontent.com/alexanderpett/Voltverk/verndata/docs/phoenix-cbm.png)](https://github.com/alexanderpett/Voltverk/blob/verndata/docs/phoenix-cbm.png) |
+
+Forhåndsvisning av 24 V DC i Voltverk 2026.12.1. [Utforsk produktdata](https://github.com/alexanderpett/Voltverk/blob/verndata/docs/verndekning.md) · [Bidra med en vernfil](https://github.com/alexanderpett/Voltverk/blob/verndata/docs/vernformater.md)
+
+Øvingsanlegget har syntetiske data. Kontroller forutsetningene i [faggrunnlaget](Faggrunnlag.html) før du bruker resultater fra et virkelig anlegg.
+
+<details>
+<summary>Kjør fra kildekode, test og bygg for Windows</summary>
+
+Bruk Python 3.11 eller nyere og Tk. På Debian og Ubuntu heter Tk-pakken `python3-tk`.
 
 ```sh
 python -m pip install "reportlab>=4,<5"
 python main.py
-```
-
-Dobbeltklikk på et objekt eller en forbindelse for å åpne kursen. F5 beregner gjeldende driftsscenario. Ctrl+P åpner rapportdialogen. Se [brukerveiledningen](Brukerveiledning.md) og [faggrunnlaget](Faggrunnlag.html) for beregningsforutsetninger, datagrunnlag og dekningsgrenser.
-
-## Prinsipper for utviklingen
-
-- **Tegningen kommer først.** En ukjent verdi skal kunne stå åpen. Separate kilder, omløp og avgreninger skal kunne tegnes slik de er bygget. Beregningsmotoren angir hvilke driftstilfeller den kan løse.
-- **Minst mulig inntasting.** Bruk merkedata fra bibliotek, arv langs faktisk matevei og størrelser som kan utledes. Vis kilden og enheten. Brukeren avgjør når en foreslått verdi skal bli prosjekteringsgrunnlag.
-- **Etterprøvbare kontroller.** Knytt resultatet til objekt, driftsform, beregnet verdi, grense og kravgrunnlag. Vis hva som mangler før en kontroll kan avgjøres.
-- **Åpen utveksling.** Prosjektfilen er UTF-8 JSON med stabile objekt-ID-er. Kurslister kan hentes fra Excel, CSV og TSV. Eksport støtter Excel, CSV, PDF og SVG. Spesifikke inndata, revisjoner og topologi følger prosjektfilen.
-- **Lokalt først, også for AI.** En lokal MCP-klient kan lese en valgt prosjektfil, søke i kataloger, beregne og skrive et eget endringsforslag. Ingen tjeneste trenger å lytte på nettverket. Brukeren vurderer forslaget i tegningen.
-- **Samme prosjekt på tvers av fag og tid.** Registrer revisjon når et grunnlag skal fryses, og sammenlign etter videre redigering. Bruk en felles prosjektkatalog når andre skal følge de lagrede endringene.
-
-## Tester og bygg
-
-```sh
 python -m unittest discover -s tests
 python packaging/build_windows.py -o Voltverk-Windows-x64.zip
 ```
 
-GUI-testene trenger en skjerm. På en Linux-byggserver kan de kjøres med `xvfb-run -a python -m unittest discover -s tests`. Windows-byggeren kontrollerer nedlastet kjøremiljø og PDF-avhengigheter mot SHA-256. Den kan også bruke en tidligere kontrollert Windows-utgave med `--from-release`.
+På en Linux-server uten skjerm kan du kjøre testene med `xvfb-run -a python -m unittest discover -s tests`.
 
-## Bidra
+</details>
 
-Bruk **Issues** til feil og ønsker. Oppgi Voltverk-versjon, forventet resultat og en kort fremgangsmåte som kan prøves på et syntetisk anlegg. Endringsforslag behandles som pull requests. Se [bidragsveiledningen](CONTRIBUTING.md).
-
-Den egenutviklede programkoden er tilgjengelig under [MIT-lisensen](LICENSE). Produktnavn, standardhenvisninger og tekniske katalogdata er knyttet til opphavskildene. Se [tredjepartsmateriale](THIRD_PARTY.md).
+[Bidra med en endring](CONTRIBUTING.md) · [MIT-lisens](LICENSE) · [Tredjepartsmateriale](THIRD_PARTY.md)
