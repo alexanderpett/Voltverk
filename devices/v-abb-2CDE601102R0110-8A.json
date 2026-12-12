@@ -1,0 +1,90 @@
+{
+  "data": {
+    "curve_conditions": "24 V DC, 23 °C. Én positivt koblet kanal uten galvanisk skille. Tidsstyrt utkobling. Typiske tider ved overskredet terskel, trinnet med høyest overskredet terskel gjelder. ABB angir at enheten ikke er beregnet for batteribufret forsyning.",
+    "curve_ref": "ABB 9AKK108467A7088 rev. B, s. 11 og 14. https://library.e.abb.com/public/0f60694c843848e383a5c844cdfa6043/9AKK108467A7088_Rev_B.pdf#page=14",
+    "curve_setting_a": 8,
+    "dc_channels": 4,
+    "dc_module_max_a": 40,
+    "dc_nominal_v": 24,
+    "dc_settings_a": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "dc_trip_points": [
+      {
+        "above_threshold": true,
+        "condition": "I > 1,05 × In ved 23 °C. Punktet markerer terskelen.",
+        "current_a": 8.4,
+        "label": "T1",
+        "lower_s": 3,
+        "outcome": "Typisk trinntid",
+        "upper_s": 3
+      },
+      {
+        "above_threshold": true,
+        "condition": "I > 1,35 × In ved 23 °C. Punktet markerer terskelen.",
+        "current_a": 10.8,
+        "label": "T2",
+        "lower_s": 0.5,
+        "outcome": "Typisk trinntid",
+        "upper_s": 0.5
+      },
+      {
+        "above_threshold": true,
+        "condition": "I > 2 × In ved 23 °C. Punktet markerer terskelen.",
+        "current_a": 16,
+        "label": "T3",
+        "lower_s": 0.1,
+        "outcome": "Typisk trinntid",
+        "upper_s": 0.1
+      },
+      {
+        "above_threshold": true,
+        "condition": "I > 2,5 × In ved 23 °C. Punktet markerer terskelen.",
+        "current_a": 20.0,
+        "label": "T4",
+        "lower_s": 0.012,
+        "outcome": "Typisk trinntid",
+        "upper_s": 0.012
+      },
+      {
+        "above_threshold": true,
+        "condition": "I > 3 × In ved 23 °C. Punktet markerer terskelen.",
+        "current_a": 24,
+        "label": "T5",
+        "lower_s": 0.002,
+        "outcome": "Typisk trinntid",
+        "upper_s": 0.002
+      }
+    ],
+    "dc_voltage_range_v": [
+      18,
+      30
+    ],
+    "description": "4 kanaler. Valgt kanal 8 A. 24 V DC (18–30 V). Maks. 40 A per enhet før eventuell reduksjon. Kontroller forsyning, temperatur og samlet last. Tidene gjelder elektronisk utkobling. Total brytetid må dokumenteres separat.",
+    "device_class": "Elektronisk vern DC",
+    "equipment_ref": "https://new.abb.com/products/2CDE601102R0110/epd24-e4-1-10",
+    "etim_class": "EC003538",
+    "etim_release": "10.0",
+    "gtin": "4053546053135",
+    "manufacturer": "ABB",
+    "model": "EPD24-E4 1-10",
+    "operating_system": "DC",
+    "order_code": "2CDE601102R0110",
+    "poles": 1,
+    "product_standard": "UL 2367",
+    "rating": 8,
+    "trip_class": "Elektronisk"
+  },
+  "id": "abb-2CDE601102R0110-8A",
+  "kind": "breaker",
+  "name": "EPD24-E4 1-10 · kanal 8 A"
+}

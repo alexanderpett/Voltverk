@@ -1,0 +1,62 @@
+{
+  "data": {
+    "curve_conditions": "24 V DC, 23 °C. Én positivt koblet kanal uten galvanisk skille. Ved 1,2 × In er utkoblingstiden typisk 3 s. Aktiv strømbegrensning typisk 2 × In ved kortslutning. Typisk 0,01–1 s. Batteribufret forsyning må avklares med ABB.",
+    "curve_ref": "ABB 9AKK108467A7088 rev. B, s. 11 og 15. https://library.e.abb.com/public/0f60694c843848e383a5c844cdfa6043/9AKK108467A7088_Rev_B.pdf#page=15",
+    "curve_setting_a": 2,
+    "dc_channels": 4,
+    "dc_limit_factor": 2,
+    "dc_module_max_a": 48,
+    "dc_nominal_v": 24,
+    "dc_settings_a": [
+      0.5,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      8,
+      10,
+      12
+    ],
+    "dc_trip_points": [
+      {
+        "condition": "Ved 1,2 × In er utkoblingstiden typisk 3 s.",
+        "current_a": 2.4,
+        "label": "OL",
+        "lower_s": 3,
+        "outcome": "Typisk overlasttid",
+        "upper_s": 3
+      },
+      {
+        "condition": "Aktiv strømbegrensning typisk 2 × In ved kortslutning.",
+        "current_a": 4,
+        "label": "LIM",
+        "lower_s": 0.01,
+        "outcome": "Typisk ved strømbegrensning",
+        "upper_s": 1
+      }
+    ],
+    "dc_voltage_range_v": [
+      18,
+      32
+    ],
+    "description": "4 kanaler. Valgt kanal 2 A. 24 V DC (18–32 V). Maks. 48 A per enhet før eventuell reduksjon. Kontroller forsyning, temperatur og samlet last. Tidene gjelder elektronisk utkobling. Total brytetid må dokumenteres separat.",
+    "device_class": "Elektronisk vern DC",
+    "equipment_ref": "https://new.abb.com/products/2CDE601102R0512/epd24-a4-0-5-12",
+    "etim_class": "EC003538",
+    "etim_release": "10.0",
+    "gtin": "4053546053159",
+    "manufacturer": "ABB",
+    "model": "EPD24-A4 0.5-12",
+    "operating_system": "DC",
+    "order_code": "2CDE601102R0512",
+    "poles": 1,
+    "product_standard": "UL 2367",
+    "rating": 2,
+    "trip_class": "Elektronisk"
+  },
+  "id": "abb-2CDE601102R0512-2A",
+  "kind": "breaker",
+  "name": "EPD24-A4 0.5-12 · kanal 2 A"
+}

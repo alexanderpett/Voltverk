@@ -1,0 +1,103 @@
+{
+  "data": {
+    "adjustable_ir": true,
+    "breaking_designation": "N",
+    "curve_conditions": "ABB 1SDC210099D0205, s. 1/21 og 1/24. Kaldt vern, 40 °C, symmetrisk trefaseoverlast. Termiske tider er avlest ved Ir = In. Magnetisk brytetid og terskeltoleranse er ikke registrert.",
+    "curve_points": [
+      [
+        120.0,
+        130,
+        710
+      ],
+      [
+        160,
+        35,
+        150
+      ],
+      [
+        200.0,
+        17,
+        66
+      ],
+      [
+        240,
+        9.8,
+        37
+      ],
+      [
+        320,
+        4.2,
+        15
+      ],
+      [
+        480,
+        1.3,
+        4.6
+      ]
+    ],
+    "curve_ref": "https://library.e.abb.com/public/3690268915324a179858bc85b3a3e9af/Tmax%20XT_IEC_TECHNICAL%20CHARACTERISTICS_2020_1SDC210099D0205.pdf#page=28",
+    "curve_setting_a": 80,
+    "curve_time_kind": "trip",
+    "description": "ABBs I1 er termisk innstilling Ir, med merkene 56, 68 og 80 A. I3 er fast magnetisk innstilling 800 A. Typeprøvene I1–I5 gjelder automatsikringer. ABB-katalog s. 3/20. https://library.e.abb.com/public/946efedf6071472681c39488ef6b2f12/1SDC210100D0206_Tmax%20XT_IEC_EN_08_2024.pdf#page=58",
+    "device_class": "Effektbryter",
+    "equipment_ref": "https://empower.abb.com/ecatalog/ec/EN_NA/p/1SDA067415R1",
+    "frame_iu_a": 160,
+    "icu_frequencies_hz": [
+      50,
+      60
+    ],
+    "icu_ka": 36,
+    "icu_ratings": [
+      {
+        "ka": 65,
+        "max_v": 240,
+        "min_v": 220
+      },
+      {
+        "ka": 36,
+        "max_v": 415,
+        "min_v": 380
+      },
+      {
+        "ka": 36,
+        "max_v": 440,
+        "min_v": 440
+      },
+      {
+        "ka": 30,
+        "max_v": 500,
+        "min_v": 500
+      },
+      {
+        "ka": 22,
+        "max_v": 525,
+        "min_v": 525
+      },
+      {
+        "ka": 6,
+        "max_v": 690,
+        "min_v": 690
+      }
+    ],
+    "icu_ref": "https://library.e.abb.com/public/946efedf6071472681c39488ef6b2f12/1SDC210100D0206_Tmax%20XT_IEC_EN_08_2024.pdf#page=24",
+    "icu_standard": "IEC 60947-2",
+    "icu_voltage": "380–415 V AC, 50/60 Hz",
+    "magnetic_setting_a": 800,
+    "manufacturer": "ABB",
+    "model": "SACE Tmax XT1N 160 TMD 80-800 3P F F",
+    "operating_system": "AC3",
+    "order_code": "1SDA067415R1",
+    "poles": 3,
+    "product_standard": "IEC 60947-2",
+    "rating": 80,
+    "thermal_setting_range_a": [
+      56.0,
+      80
+    ],
+    "trip_class": "Termomagnetisk",
+    "trip_unit": "TMD"
+  },
+  "id": "ABB-1SDA067415R1",
+  "kind": "breaker",
+  "name": "SACE Tmax XT1N 160 TMD 80-800 3P F F"
+}

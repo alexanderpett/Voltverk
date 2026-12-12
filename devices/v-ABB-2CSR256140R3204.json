@@ -1,0 +1,88 @@
+{
+  "data": {
+    "characteristic": "C",
+    "curve_conditions": "Grafisk avlest utløsetid ved kaldstart, IEC/EN 61009-1, 30 °C. Magnetiske prøver gjelder 50 Hz ved merkefrekvens.",
+    "curve_points": [
+      [
+        30.0,
+        18,
+        1300
+      ],
+      [
+        36.0,
+        9.9,
+        510
+      ],
+      [
+        40,
+        7.3,
+        330
+      ],
+      [
+        48.0,
+        4.9,
+        160
+      ],
+      [
+        52.0,
+        4.1,
+        120
+      ],
+      [
+        56.0,
+        3.5,
+        91
+      ],
+      [
+        60,
+        3.1,
+        72
+      ],
+      [
+        70.0,
+        2.4,
+        48
+      ],
+      [
+        80,
+        1.9,
+        36
+      ],
+      [
+        90.0,
+        1.6,
+        27
+      ]
+    ],
+    "curve_ref": "ABB 2CSC423030B0201 Rev. B, november 2024, s. 20. https://search.abb.com/library/Download.aspx?DocumentID=2CSC423030B0201&LanguageCode=en&DocumentPartId=&Action=Launch#page=20",
+    "curve_time_kind": "trip",
+    "description": "3P+N. Termisk prøve ved 1,13 × In over 1 t og 1,45 × In under 1 t. Ved nedre magnetiske prøvegrense over 0,1 s, ved øvre under 0,1 s. Tidene gjelder utløsning. Total brytetid må dokumenteres separat.",
+    "device_class": "Jordfeilautomat",
+    "equipment_ref": "https://search.abb.com/library/Download.aspx?DocumentID=2CSC423030B0201&LanguageCode=en&DocumentPartId=&Action=Launch#page=16",
+    "icn_ka": 6,
+    "icn_ref": "https://search.abb.com/library/Download.aspx?DocumentID=2CSC423030B0201&LanguageCode=en&DocumentPartId=&Action=Launch#page=10",
+    "icn_standard": "IEC/EN 61009-1",
+    "icn_voltage": "400–415 V AC, 50/60 Hz",
+    "icu_ka": 10,
+    "icu_ref": "https://search.abb.com/library/Download.aspx?DocumentID=2CSC423030B0201&LanguageCode=en&DocumentPartId=&Action=Launch#page=10",
+    "icu_standard": "IEC/EN 60947-2",
+    "icu_voltage": "400–415 V AC, 50/60 Hz",
+    "instantaneous_a": [
+      100,
+      200
+    ],
+    "manufacturer": "ABB",
+    "model": "DS203NC C20 A300",
+    "operating_system": "AC3",
+    "order_code": "2CSR256140R3204",
+    "pole_configuration": "3P+N",
+    "poles": 4,
+    "product_standard": "IEC/EN 61009-1, IEC/EN 61009-2-1",
+    "rating": 20,
+    "rcd_type": "A",
+    "residual_ma": 300
+  },
+  "id": "ABB-2CSR256140R3204",
+  "kind": "breaker",
+  "name": "DS203NC C20 A300"
+}

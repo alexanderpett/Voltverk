@@ -1,0 +1,68 @@
+{
+  "data": {
+    "adjustable_ir": true,
+    "breaking_designation": "N",
+    "curve_conditions": "Kald 50/60 Hz AC. Standard langtidsplugg C33542. Velg Ir, tr, Isd, I²t, tsd og Ii fra vernets front.",
+    "curve_ref": "Schneider Electric DOCA0217EN-00 s. 16–21. https://productinfo.se.com/compactnsmicrologic/doca0217-compact-ns-micrologic-trip-unit-basic/English/DOCA0217EN.pdf",
+    "description": "Fast 3P effektbryter med elektronisk LSI. Sensor In = 1250 A.",
+    "device_class": "Effektbryter",
+    "equipment_ref": "https://www.se.com/ww/en/product/C125N350FM/",
+    "frame_iu_a": 1250,
+    "icu_frequencies_hz": [
+      50,
+      60
+    ],
+    "icu_ka": 50,
+    "icu_ratings": [
+      {
+        "ka": 50,
+        "max_v": 415,
+        "min_v": 380
+      },
+      {
+        "ka": 50,
+        "max_v": 440,
+        "min_v": 440
+      },
+      {
+        "ka": 40,
+        "max_v": 525,
+        "min_v": 500
+      },
+      {
+        "ka": 30,
+        "max_v": 690,
+        "min_v": 660
+      }
+    ],
+    "icu_ref": "https://www.se.com/ww/en/product/C125N350FM/",
+    "icu_standard": "IEC 60947-2",
+    "icu_voltage": "380–415 V AC, 50/60 Hz",
+    "manufacturer": "Schneider Electric",
+    "model": "ComPacT NS1250N · MicroLogic 5.0",
+    "operating_system": "AC",
+    "order_code": "C125N350FM",
+    "poles": 3,
+    "product_standard": "IEC 60947-2",
+    "protection_model": "micrologic_5_0_ns_standard",
+    "rating": 1250,
+    "rating_plug": "C33542",
+    "short_delay_range_s": [
+      0,
+      0.4
+    ],
+    "short_pickup_ir_range": [
+      1.5,
+      10
+    ],
+    "thermal_setting_range_a": [
+      500.0,
+      1250
+    ],
+    "trip_class": "Elektronisk · LSI",
+    "trip_unit": "MicroLogic 5.0"
+  },
+  "id": "Schneider Electric-C125N350FM",
+  "kind": "breaker",
+  "name": "ComPacT NS1250N · MicroLogic 5.0"
+}

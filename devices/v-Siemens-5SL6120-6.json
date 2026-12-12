@@ -1,0 +1,199 @@
+{
+  "data": {
+    "characteristic": "B",
+    "curve_conditions": "Siemens' termiske utløsebånd ved 30 °C, 50/60 Hz AC. Grafisk avlesning. Magnetområdet viser terskler, uten oppgitt total brytetid.",
+    "curve_graphics": [
+      {
+        "conditions": "Avlest grafikk ved 30 °C, 50/60 Hz AC. Figuren er avgrenset ved 60 min og 10 ms. Hjørnene er omtrentlige.",
+        "name": "Termisk område · opptil 60 min",
+        "points": [
+          [
+            22.6,
+            880,
+            3600
+          ],
+          [
+            23.0,
+            670,
+            3600
+          ],
+          [
+            24.0,
+            360,
+            3600
+          ],
+          [
+            25.0,
+            215,
+            3600
+          ],
+          [
+            26.6,
+            130,
+            3600
+          ],
+          [
+            26.8,
+            126,
+            3440
+          ],
+          [
+            27.4,
+            102,
+            2080
+          ],
+          [
+            28.0,
+            91,
+            1450
+          ],
+          [
+            29.0,
+            71,
+            850
+          ],
+          [
+            30.0,
+            52,
+            660
+          ]
+        ]
+      },
+      {
+        "conditions": "Avlest grafikk ved 30 °C, 50/60 Hz AC. Figuren er avgrenset ved 60 min og 10 ms. Hjørnene er omtrentlige.",
+        "name": "Magnetisk utløseområde",
+        "points": [
+          [
+            58.0,
+            3.5,
+            31
+          ],
+          [
+            58.32,
+            3.4,
+            27
+          ],
+          [
+            58.6,
+            0.017,
+            27
+          ],
+          [
+            60,
+            0.014,
+            25
+          ],
+          [
+            64.0,
+            0.0113,
+            21
+          ],
+          [
+            70.0,
+            0.01,
+            16
+          ],
+          [
+            80,
+            0.01,
+            12.3
+          ],
+          [
+            98.0,
+            0.01,
+            8.1
+          ],
+          [
+            102.6,
+            0.01,
+            7
+          ],
+          [
+            103.0,
+            0.01,
+            0.018
+          ],
+          [
+            104.0,
+            0.01,
+            0.0159
+          ],
+          [
+            110.0,
+            0.01,
+            0.0117
+          ],
+          [
+            119.2,
+            0.01,
+            0.0106
+          ]
+        ]
+      }
+    ],
+    "curve_points": [
+      [
+        30.0,
+        52,
+        660
+      ],
+      [
+        32.0,
+        36,
+        370
+      ],
+      [
+        35.0,
+        23,
+        200
+      ],
+      [
+        40,
+        14,
+        105
+      ],
+      [
+        45.0,
+        9,
+        69
+      ],
+      [
+        51.0,
+        6.3,
+        46
+      ],
+      [
+        56.0,
+        4.4,
+        35
+      ],
+      [
+        58.0,
+        3.5,
+        31
+      ]
+    ],
+    "curve_ref": "Siemens L1V30914799-01, s. 67. https://cache.industry.siemens.com/dl/files/792/45302792/att_1130773/v1/MAN_L1V30914799-01_en_en-US.pdf#page=69",
+    "curve_time_kind": "trip",
+    "device_class": "Automatsikring",
+    "equipment_ref": "https://cache.industry.siemens.com/dl/files/638/109750638/att_1102893/v1/03_Leitungsschutzschalter_LV10_042022_DE_202204291518002943.pdf#page=16",
+    "icn_ka": 6,
+    "icn_ref": "https://cache.industry.siemens.com/dl/files/638/109750638/att_1102893/v1/03_Leitungsschutzschalter_LV10_042022_DE_202204291518002943.pdf#page=16",
+    "icn_standard": "IEC/EN 60898-1",
+    "icn_voltage": "230/400 V AC, 50/60 Hz",
+    "instantaneous_a": [
+      60,
+      100
+    ],
+    "manufacturer": "Siemens",
+    "model": "5SL6 1P B20 · 5SL6120-6",
+    "operating_system": "AC",
+    "order_code": "5SL6120-6",
+    "poles": 1,
+    "product_standard": "IEC/EN 60898-1",
+    "rating": 20
+  },
+  "id": "Siemens-5SL6120-6",
+  "kind": "breaker",
+  "name": "5SL6 1P B20 · 5SL6120-6"
+}

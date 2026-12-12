@@ -1,0 +1,68 @@
+{
+  "data": {
+    "characteristic": "B",
+    "curve_conditions": "Grafisk avlest utløsetid ved kaldstart, IEC/EN 61009-1, 30 °C. Magnetiske prøver gjelder 50 Hz ved merkefrekvens.",
+    "curve_points": [
+      [
+        48.0,
+        16,
+        1300
+      ],
+      [
+        57.6,
+        9,
+        520
+      ],
+      [
+        64,
+        6.8,
+        330
+      ],
+      [
+        76.8,
+        4.4,
+        160
+      ],
+      [
+        83.2,
+        3.6,
+        120
+      ],
+      [
+        89.6,
+        3.1,
+        95
+      ]
+    ],
+    "curve_ref": "ABB 2CSC423030B0201 Rev. B, november 2024, s. 20. https://search.abb.com/library/Download.aspx?DocumentID=2CSC423030B0201&LanguageCode=en&DocumentPartId=&Action=Launch#page=20",
+    "curve_time_kind": "trip",
+    "description": "3P+N. Termisk prøve ved 1,13 × In over 1 t og 1,45 × In under 1 t. Ved nedre magnetiske prøvegrense over 0,1 s, ved øvre under 0,1 s. Tidene gjelder utløsning. Total brytetid må dokumenteres separat.",
+    "device_class": "Jordfeilautomat",
+    "equipment_ref": "https://search.abb.com/library/Download.aspx?DocumentID=2CSC423030B0201&LanguageCode=en&DocumentPartId=&Action=Launch#page=15",
+    "icn_ka": 6,
+    "icn_ref": "https://search.abb.com/library/Download.aspx?DocumentID=2CSC423030B0201&LanguageCode=en&DocumentPartId=&Action=Launch#page=10",
+    "icn_standard": "IEC/EN 61009-1",
+    "icn_voltage": "400–415 V AC, 50/60 Hz",
+    "icu_ka": 10,
+    "icu_ref": "https://search.abb.com/library/Download.aspx?DocumentID=2CSC423030B0201&LanguageCode=en&DocumentPartId=&Action=Launch#page=10",
+    "icu_standard": "IEC/EN 60947-2",
+    "icu_voltage": "400–415 V AC, 50/60 Hz",
+    "instantaneous_a": [
+      96,
+      160
+    ],
+    "manufacturer": "ABB",
+    "model": "DS203NC B32 A100",
+    "operating_system": "AC3",
+    "order_code": "2CSR256140R2325",
+    "pole_configuration": "3P+N",
+    "poles": 4,
+    "product_standard": "IEC/EN 61009-1, IEC/EN 61009-2-1",
+    "rating": 32,
+    "rcd_type": "A",
+    "residual_ma": 100
+  },
+  "id": "ABB-2CSR256140R2325",
+  "kind": "breaker",
+  "name": "DS203NC B32 A100"
+}

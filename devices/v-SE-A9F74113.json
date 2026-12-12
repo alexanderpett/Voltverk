@@ -1,0 +1,71 @@
+{
+  "data": {
+    "characteristic": "C",
+    "curve_conditions": "Acti9 iC60N 6–63 A. 30 °C, 50/60 Hz AC. Grafisk avlest brytetidsbånd i termisk område. Magnetutløser 8 × In ±20 % iht. produktkatalogen, PDF-s. 9.",
+    "curve_points": [
+      [
+        19.5,
+        39,
+        1900
+      ],
+      [
+        20.8,
+        23,
+        820
+      ],
+      [
+        22.75,
+        12,
+        340
+      ],
+      [
+        26,
+        6.2,
+        140
+      ],
+      [
+        29.25,
+        3.7,
+        72
+      ],
+      [
+        33.15,
+        2.3,
+        42
+      ],
+      [
+        36.4,
+        1.7,
+        30
+      ],
+      [
+        39,
+        1.4,
+        23
+      ]
+    ],
+    "curve_ref": "Schneider Electric CA908024E v4.1, s. 3. https://ckm-content.se.com/ckmContent/sfc/servlet.shepherd/document/download/0691H00000F9sX6QAJ#page=2",
+    "curve_time_kind": "clearing",
+    "description": "Acti9 iC60N · 1P · C13",
+    "device_class": "Automatsikring",
+    "equipment_ref": "https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=8",
+    "icn_ka": 6,
+    "icn_ref": "https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=8",
+    "icn_standard": "IEC/EN 60898-1",
+    "icn_voltage": "230 V AC, 50/60 Hz",
+    "instantaneous_a": [
+      83.2,
+      124.8
+    ],
+    "manufacturer": "Schneider Electric",
+    "model": "A9F74113",
+    "operating_system": "AC",
+    "order_code": "A9F74113",
+    "poles": 1,
+    "product_standard": "IEC/EN 60898-1",
+    "rating": 13
+  },
+  "id": "SE-A9F74113",
+  "kind": "breaker",
+  "name": "Acti9 iC60N 1P C13 · A9F74113"
+}

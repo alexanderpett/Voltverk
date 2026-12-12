@@ -1,0 +1,53 @@
+{
+  "data": {
+    "curve_conditions": "24 V DC, 25 °C. Typisk 3 s fra 1,1 til 1,8 × In. Utløseterskel 1,05–1,35 × In. Ved strømbegrensning typisk 1,8 × In. Utkobling avhenger av overstrømmen. Typisk 0,1–3 s. Ved tett montering uten konveksjon angir ABB maks. 80 % kontinuerlig last.",
+    "curve_ref": "ABB 2CDC444002D0201, s. 2 og 4. https://library.e.abb.com/public/2ff88bf66ae66ce3c125784500273cee/2CDC444002D0201.pdf#page=4",
+    "curve_setting_a": 3,
+    "dc_channels": 1,
+    "dc_limit_factor": 1.8,
+    "dc_module_max_a": 3,
+    "dc_nominal_v": 24,
+    "dc_settings_a": [
+      3
+    ],
+    "dc_trip_points": [
+      {
+        "condition": "Typisk 3 s fra 1,1 til 1,8 × In. Utløseterskel 1,05–1,35 × In.",
+        "current_a": 3.3,
+        "label": "OL",
+        "lower_s": 3,
+        "outcome": "Typisk overlasttid",
+        "upper_s": 3
+      },
+      {
+        "condition": "Ved strømbegrensning typisk 1,8 × In. Utkobling avhenger av overstrømmen.",
+        "current_a": 5.4,
+        "label": "LIM",
+        "lower_s": 0.1,
+        "outcome": "Typisk ved strømbegrensning",
+        "upper_s": 3
+      }
+    ],
+    "dc_voltage_range_v": [
+      18,
+      32
+    ],
+    "description": "Én kanal med fast merkestrøm. 24 V DC (18–32 V). Maks. 3 A per enhet før eventuell reduksjon. Kontroller forsyning, temperatur og samlet last. Tidene gjelder elektronisk utkobling. Total brytetid må dokumenteres separat.",
+    "device_class": "Elektronisk vern DC",
+    "equipment_ref": "https://new.abb.com/products/2CDE601101R2003/epd24-tb-101-3a",
+    "etim_class": "EC003538",
+    "etim_release": "10.0",
+    "gtin": "4016779830027",
+    "manufacturer": "ABB",
+    "model": "EPD24-TB-101-3A",
+    "operating_system": "DC",
+    "order_code": "2CDE601101R2003",
+    "poles": 1,
+    "product_standard": "UL 2367",
+    "rating": 3,
+    "trip_class": "Elektronisk"
+  },
+  "id": "abb-2CDE601101R2003",
+  "kind": "breaker",
+  "name": "EPD24-TB-101-3A"
+}

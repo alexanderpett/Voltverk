@@ -1,0 +1,60 @@
+{
+  "data": {
+    "characteristic": "C",
+    "curve_conditions": "AC, IEC/EN 60898-1. Termisk bånd avlest fra figur på s. 49, magnetisk terskel 5–10 × In.",
+    "curve_points": [
+      [
+        51.2,
+        79,
+        360
+      ],
+      [
+        57.6,
+        40,
+        160
+      ],
+      [
+        64,
+        24,
+        90
+      ],
+      [
+        80.0,
+        9.6,
+        36
+      ],
+      [
+        96,
+        5.3,
+        20
+      ],
+      [
+        128,
+        2.5,
+        9.5
+      ]
+    ],
+    "curve_ref": "https://www.eaton.com/content/dam/eaton/products/low-voltage-power-distribution-controls-systems/Eaton%20EA%20Low%20Voltage%20Final%20Distribution%20Catalogue.pdf#page=51",
+    "curve_time_kind": "trip",
+    "description": "FAZ · 2P · C32 · artikkelnummer fra Eatons EA-katalog.",
+    "device_class": "Automatsikring",
+    "equipment_ref": "https://www.eaton.com/content/dam/eaton/products/low-voltage-power-distribution-controls-systems/Eaton%20EA%20Low%20Voltage%20Final%20Distribution%20Catalogue.pdf#page=7",
+    "icu_ka": 15,
+    "icu_ref": "https://www.eaton.com/content/dam/eaton/products/low-voltage-power-distribution-controls-systems/Eaton%20EA%20Low%20Voltage%20Final%20Distribution%20Catalogue.pdf#page=7",
+    "icu_standard": "IEC 60947-2",
+    "icu_voltage": "415 V AC",
+    "instantaneous_a": [
+      160,
+      320
+    ],
+    "manufacturer": "Eaton",
+    "model": "FAZ-C32/2",
+    "operating_system": "AC",
+    "order_code": "182337",
+    "poles": 2,
+    "rating": 32
+  },
+  "id": "Eaton-182337",
+  "kind": "breaker",
+  "name": "FAZ-C32/2"
+}

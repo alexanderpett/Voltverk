@@ -1,0 +1,64 @@
+{
+  "data": {
+    "characteristic": "C",
+    "curve_conditions": "AC, 30 °C. Termisk familiekurve for flere merkestrømmer, avlest ved kaldstart. Magnetisk terskel i AC.",
+    "curve_points": [
+      [
+        75.2,
+        6.2,
+        340
+      ],
+      [
+        87.6,
+        4.1,
+        170
+      ],
+      [
+        102.0,
+        2.8,
+        94
+      ],
+      [
+        115.2,
+        2.2,
+        63
+      ],
+      [
+        132.0,
+        1.6,
+        41
+      ],
+      [
+        152.0,
+        1.2,
+        30
+      ],
+      [
+        180.0,
+        0.86,
+        21
+      ]
+    ],
+    "curve_ref": "ABB MCBs technical details, 1/7. https://library.e.abb.com/public/c874b174d67c4892b7d28f5b94aa48b9/B_ELSB_Cat_2022_01_MCBs.pdf",
+    "curve_time_kind": "trip",
+    "description": "S200 · 1P · C",
+    "equipment_ref": "https://library.e.abb.com/public/e1feaf53e4b99c8ac1257e36003719a4/Modular%20DIN%20Comps%20MCB%20RCB%20Meters%20Surge%209AKK106354A1400.pdf",
+    "icn_ka": 6,
+    "icn_ref": "https://library.e.abb.com/public/e2e2eb42763647a6bdfb893b0a5472d8/Certificate%20AENOR_S200_B-C-D_UNE-EN%2060898_030-002431_G.pdf",
+    "icn_standard": "EN 60898-1",
+    "icn_voltage": "230/400 V AC",
+    "instantaneous_a": [
+      200,
+      400
+    ],
+    "manufacturer": "ABB",
+    "model": "S201-C40",
+    "operating_system": "AC",
+    "order_code": "2CDS251001R0404",
+    "poles": 1,
+    "rating": 40
+  },
+  "id": "ABB-S201-C40",
+  "kind": "breaker",
+  "name": "S201-C40"
+}

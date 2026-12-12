@@ -1,0 +1,72 @@
+{
+  "data": {
+    "characteristic": "C",
+    "curve_conditions": "ABB S200M. Termisk utløsekurve for kaldt vern ved 30 °C, 50/60 Hz AC. Magnetiske terskler iht. ABB 9AKK107991A8329, s. 1/4.",
+    "curve_points": [
+      [
+        11.28,
+        6.2,
+        340
+      ],
+      [
+        13.14,
+        4.1,
+        170
+      ],
+      [
+        15.3,
+        2.8,
+        94
+      ],
+      [
+        17.28,
+        2.2,
+        63
+      ],
+      [
+        19.8,
+        1.6,
+        41
+      ],
+      [
+        22.8,
+        1.2,
+        30
+      ],
+      [
+        27.0,
+        0.86,
+        21
+      ]
+    ],
+    "curve_ref": "https://library.e.abb.com/public/c874b174d67c4892b7d28f5b94aa48b9/B_ELSB_Cat_2022_01_MCBs.pdf#page=7",
+    "curve_time_kind": "trip",
+    "description": "S200M · 3 beskyttede poler · C",
+    "device_class": "Automatsikring",
+    "equipment_ref": "https://library.e.abb.com/public/c9c80efae9d545f19a5c64653076699d/ABB%20Bruttopreisliste%202026_PDF.pdf#page=226",
+    "icn_ka": 10,
+    "icn_ref": "https://library.e.abb.com/public/e1feaf53e4b99c8ac1257e36003719a4/Modular%20DIN%20Comps%20MCB%20RCB%20Meters%20Surge%209AKK106354A1400.pdf#page=14",
+    "icn_standard": "IEC/EN 60898-1",
+    "icn_voltage": "400 V AC, 50/60 Hz",
+    "icu_ka": 15,
+    "icu_ref": "https://new.abb.com/products/2CDS273001R0064/s203m-c6",
+    "icu_standard": "IEC/EN 60947-2",
+    "icu_voltage": "440 V AC, 50/60 Hz",
+    "instantaneous_a": [
+      30,
+      60
+    ],
+    "manufacturer": "ABB",
+    "max_operating_ac_ref": "https://new.abb.com/products/2CDS273001R0064/s203m-c6",
+    "max_operating_ac_v": 440,
+    "model": "S203M-C6",
+    "operating_system": "AC",
+    "order_code": "2CDS273001R0064",
+    "poles": 3,
+    "product_standard": "IEC/EN 60898-1",
+    "rating": 6
+  },
+  "id": "ABB-S203M-C6",
+  "kind": "breaker",
+  "name": "S203M-C6"
+}

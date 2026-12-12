@@ -1,0 +1,199 @@
+{
+  "data": {
+    "characteristic": "B",
+    "curve_conditions": "Siemens' termiske utløsebånd ved 30 °C, 50/60 Hz AC. Grafisk avlesning. Magnetområdet viser terskler, uten oppgitt total brytetid.",
+    "curve_graphics": [
+      {
+        "conditions": "Avlest grafikk ved 30 °C, 50/60 Hz AC. Figuren er avgrenset ved 60 min og 10 ms. Hjørnene er omtrentlige.",
+        "name": "Termisk område · opptil 60 min",
+        "points": [
+          [
+            11.3,
+            880,
+            3600
+          ],
+          [
+            11.5,
+            670,
+            3600
+          ],
+          [
+            12.0,
+            360,
+            3600
+          ],
+          [
+            12.5,
+            215,
+            3600
+          ],
+          [
+            13.3,
+            130,
+            3600
+          ],
+          [
+            13.4,
+            126,
+            3440
+          ],
+          [
+            13.7,
+            102,
+            2080
+          ],
+          [
+            14.0,
+            91,
+            1450
+          ],
+          [
+            14.5,
+            71,
+            850
+          ],
+          [
+            15.0,
+            52,
+            660
+          ]
+        ]
+      },
+      {
+        "conditions": "Avlest grafikk ved 30 °C, 50/60 Hz AC. Figuren er avgrenset ved 60 min og 10 ms. Hjørnene er omtrentlige.",
+        "name": "Magnetisk utløseområde",
+        "points": [
+          [
+            29.0,
+            3.5,
+            31
+          ],
+          [
+            29.16,
+            3.4,
+            27
+          ],
+          [
+            29.3,
+            0.017,
+            27
+          ],
+          [
+            30,
+            0.014,
+            25
+          ],
+          [
+            32.0,
+            0.0113,
+            21
+          ],
+          [
+            35.0,
+            0.01,
+            16
+          ],
+          [
+            40,
+            0.01,
+            12.3
+          ],
+          [
+            49.0,
+            0.01,
+            8.1
+          ],
+          [
+            51.3,
+            0.01,
+            7
+          ],
+          [
+            51.5,
+            0.01,
+            0.018
+          ],
+          [
+            52.0,
+            0.01,
+            0.0159
+          ],
+          [
+            55.0,
+            0.01,
+            0.0117
+          ],
+          [
+            59.6,
+            0.01,
+            0.0106
+          ]
+        ]
+      }
+    ],
+    "curve_points": [
+      [
+        15.0,
+        52,
+        660
+      ],
+      [
+        16.0,
+        36,
+        370
+      ],
+      [
+        17.5,
+        23,
+        200
+      ],
+      [
+        20,
+        14,
+        105
+      ],
+      [
+        22.5,
+        9,
+        69
+      ],
+      [
+        25.5,
+        6.3,
+        46
+      ],
+      [
+        28.0,
+        4.4,
+        35
+      ],
+      [
+        29.0,
+        3.5,
+        31
+      ]
+    ],
+    "curve_ref": "Siemens L1V30914799-01, s. 67. https://cache.industry.siemens.com/dl/files/792/45302792/att_1130773/v1/MAN_L1V30914799-01_en_en-US.pdf#page=69",
+    "curve_time_kind": "trip",
+    "device_class": "Automatsikring",
+    "equipment_ref": "https://cache.industry.siemens.com/dl/files/638/109750638/att_1102893/v1/03_Leitungsschutzschalter_LV10_042022_DE_202204291518002943.pdf#page=16",
+    "icn_ka": 6,
+    "icn_ref": "https://cache.industry.siemens.com/dl/files/638/109750638/att_1102893/v1/03_Leitungsschutzschalter_LV10_042022_DE_202204291518002943.pdf#page=16",
+    "icn_standard": "IEC/EN 60898-1",
+    "icn_voltage": "400 V AC, 50/60 Hz",
+    "instantaneous_a": [
+      30,
+      50
+    ],
+    "manufacturer": "Siemens",
+    "model": "5SL6 3P B10 · 5SL6310-6",
+    "operating_system": "AC",
+    "order_code": "5SL6310-6",
+    "poles": 3,
+    "product_standard": "IEC/EN 60898-1",
+    "rating": 10
+  },
+  "id": "Siemens-5SL6310-6",
+  "kind": "breaker",
+  "name": "5SL6 3P B10 · 5SL6310-6"
+}

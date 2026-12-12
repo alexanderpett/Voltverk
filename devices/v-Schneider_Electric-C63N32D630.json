@@ -1,0 +1,75 @@
+{
+  "data": {
+    "adjustable_ir": true,
+    "breaking_designation": "N",
+    "curve_conditions": "NSX630N 3P3D, 50/60 Hz AC. Fast Ii og tidsforsinkelse. Still Ir og Isd etter merkingen på vernet.",
+    "curve_ref": "https://productinfo.se.com/compactnsxuserguide/doca0187-compact-nsx-user-guide/English/DOCA0187EN-04.pdf#page=243",
+    "description": "Ir = Io × fininnstilling. Stillinger på utløseren finnes i https://www.se.com/ww/en/download/document/NNZ4765307/",
+    "device_class": "Effektbryter",
+    "equipment_ref": "https://www.se.com/ww/en/product/C63N32D630/",
+    "frame_iu_a": 630,
+    "icu_frequencies_hz": [
+      50,
+      60
+    ],
+    "icu_ka": 50,
+    "icu_ratings": [
+      {
+        "ka": 85,
+        "max_v": 240,
+        "min_v": 220
+      },
+      {
+        "ka": 50,
+        "max_v": 415,
+        "min_v": 380
+      },
+      {
+        "ka": 42,
+        "max_v": 440,
+        "min_v": 440
+      },
+      {
+        "ka": 30,
+        "max_v": 500,
+        "min_v": 500
+      },
+      {
+        "ka": 22,
+        "max_v": 525,
+        "min_v": 525
+      },
+      {
+        "ka": 10,
+        "max_v": 690,
+        "min_v": 660
+      }
+    ],
+    "icu_ref": "https://www.proface.com/en/product/spec/C63N32D630",
+    "icu_standard": "IEC 60947-2",
+    "icu_voltage": "380–415 V AC, 50/60 Hz",
+    "ii_a": 6930,
+    "manufacturer": "Schneider Electric",
+    "model": "ComPacT NSX630N · MicroLogic 2.3",
+    "operating_system": "AC",
+    "order_code": "C63N32D630",
+    "poles": 3,
+    "product_standard": "IEC 60947-2",
+    "protection_model": "nsx630n_micrologic_2_3",
+    "rating": 630,
+    "short_pickup_ir_range": [
+      1.5,
+      10
+    ],
+    "thermal_setting_range_a": [
+      225,
+      630
+    ],
+    "tr_s": 16,
+    "trip_class": "Elektronisk · LSoI",
+    "trip_unit": "MicroLogic 2.3"
+  },
+  "id": "Schneider Electric-C63N32D630",
+  "kind": "breaker",
+  "name": "ComPacT NSX630N · MicroLogic 2.3"
+}

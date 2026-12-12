@@ -1,0 +1,60 @@
+{
+  "data": {
+    "curve_conditions": "24 V DC. 1,1–1,3 × In, typisk 30 s (29,5–30,5 s). Over 1,3 × In, typisk 20 ms (5–50 ms). Den raske sonen starter over markert terskel. Aktiv strømbegrensning typisk 2 × In. Maks. 40 A ved 70 °C. Kortslutningskoblingsevne 300 A. Kontroller forankoblet sikring.",
+    "curve_ref": "Phoenix Contact 2905743, Electrical properties / Load circuit / Shutdown time. https://www.phoenixcontact.com/en-us/products/device-circuit-breakers-cbm-e4-24dc05-10a-no-r-2905743",
+    "curve_setting_a": 0.5,
+    "dc_channels": 4,
+    "dc_limit_factor": 2,
+    "dc_module_max_a": 40,
+    "dc_nominal_v": 24,
+    "dc_settings_a": [
+      0.5,
+      1,
+      2,
+      4,
+      6,
+      10
+    ],
+    "dc_switching_capacity_a": 300,
+    "dc_trip_points": [
+      {
+        "condition": "1,1–1,3 × In, typisk 30 s (29,5–30,5 s).",
+        "current_a": 0.55,
+        "label": "OL",
+        "lower_s": 29.5,
+        "outcome": "Overlastområde",
+        "upper_s": 30.5
+      },
+      {
+        "above_threshold": true,
+        "condition": "Over 1,3 × In, typisk 20 ms (5–50 ms). Den raske sonen starter over markert terskel.",
+        "current_a": 0.65,
+        "label": "SC",
+        "lower_s": 0.005,
+        "outcome": "I > 1,3 × In",
+        "upper_s": 0.05
+      }
+    ],
+    "dc_voltage_range_v": [
+      16.5,
+      30
+    ],
+    "description": "4 kanaler. Valgt kanal 0,5 A. 24 V DC (16,5–30 V). Maks. 40 A per enhet før eventuell reduksjon. Kontroller forsyning, temperatur og samlet last. Tidene gjelder elektronisk utkobling. Total brytetid må dokumenteres separat.",
+    "device_class": "Elektronisk vern DC",
+    "equipment_ref": "https://www.phoenixcontact.com/en-us/products/device-circuit-breakers-cbm-e4-24dc05-10a-no-r-2905743",
+    "etim_class": "EC003538",
+    "etim_release": "10.0",
+    "gtin": "4046356992350",
+    "manufacturer": "Phoenix Contact",
+    "model": "CBM E4 24DC/0.5-10A NO-R",
+    "operating_system": "DC",
+    "order_code": "2905743",
+    "poles": 1,
+    "product_standard": "UL 2367",
+    "rating": 0.5,
+    "trip_class": "Elektronisk"
+  },
+  "id": "phoenix-2905743-0_5A",
+  "kind": "breaker",
+  "name": "CBM E4 24DC/0.5-10A NO-R · kanal 0,5 A"
+}

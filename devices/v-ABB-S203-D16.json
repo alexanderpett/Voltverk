@@ -1,0 +1,90 @@
+{
+  "data": {
+    "characteristic": "D",
+    "curve_conditions": "S200, D, 30 °C, kaldt vern. Felleskurve for flere merkestrømmer. Avlest fra heltrukne AC-kurver. Magnetområdet angir utløsestrøm.",
+    "curve_points": [
+      [
+        25.6,
+        11,
+        1100
+      ],
+      [
+        28.0,
+        8.4,
+        650
+      ],
+      [
+        32,
+        5.3,
+        300
+      ],
+      [
+        36.0,
+        3.7,
+        170
+      ],
+      [
+        40.8,
+        2.5,
+        99
+      ],
+      [
+        48,
+        1.6,
+        56
+      ],
+      [
+        64,
+        0.9,
+        26
+      ],
+      [
+        80,
+        0.63,
+        14
+      ],
+      [
+        96,
+        0.46,
+        9.2
+      ],
+      [
+        128,
+        0.26,
+        4.6
+      ],
+      [
+        144,
+        0.22,
+        3.8
+      ],
+      [
+        152.0,
+        0.2,
+        3.5
+      ]
+    ],
+    "curve_ref": "ABB MCBs technical details, s. 1/7, D. https://library.e.abb.com/public/c874b174d67c4892b7d28f5b94aa48b9/B_ELSB_Cat_2022_01_MCBs.pdf#page=7",
+    "curve_time_kind": "trip",
+    "device_class": "Automatsikring",
+    "equipment_ref": "https://library.e.abb.com/public/e1feaf53e4b99c8ac1257e36003719a4/Modular%20DIN%20Comps%20MCB%20RCB%20Meters%20Surge%209AKK106354A1400.pdf#page=16",
+    "icn_ka": 6,
+    "icn_ref": "https://library.e.abb.com/public/e2e2eb42763647a6bdfb893b0a5472d8/Certificate%20AENOR_S200_B-C-D_UNE-EN%2060898_030-002431_G.pdf#page=9",
+    "icn_standard": "IEC/EN 60898-1",
+    "icn_voltage": "400 V AC, 50/60 Hz",
+    "instantaneous_a": [
+      160,
+      320
+    ],
+    "manufacturer": "ABB",
+    "model": "S203-D16",
+    "operating_system": "AC",
+    "order_code": "2CDS253001R0161",
+    "poles": 3,
+    "product_standard": "IEC/EN 60898-1",
+    "rating": 16
+  },
+  "id": "ABB-S203-D16",
+  "kind": "breaker",
+  "name": "S203-D16"
+}

@@ -1,0 +1,70 @@
+{
+  "data": {
+    "adjustable_ir": true,
+    "curve_conditions": "Eaton kurve 051, NZM1(-4)-A. Avleste tider fra termisk toleransebånd ved referanseinnstilling Ir = 63 A. Vernets Ii velges separat.",
+    "curve_points": [
+      [
+        101.43,
+        78,
+        1050
+      ],
+      [
+        115.29,
+        46,
+        450
+      ],
+      [
+        136.71,
+        28,
+        210
+      ],
+      [
+        166.32,
+        17,
+        110
+      ],
+      [
+        216.09,
+        9.5,
+        55
+      ],
+      [
+        277.2,
+        5.6,
+        31
+      ],
+      [
+        337.05,
+        3.8,
+        19
+      ]
+    ],
+    "curve_ref": "https://www.eaton.com/content/dam/eaton/products/electrical-circuit-protection/circuit-breakers/molded-case-circuit-breakers/eaton-circuit-breaker-nzm-mccb-characteristic-curve-051.eps",
+    "curve_setting_a": 63,
+    "curve_time_kind": "trip",
+    "description": "NZM1 termomagnetisk · Ir 50–63 A · justerbar Ii 378–630 A. Tidskurven gjelder Ir = 63 A. Kontroller den installerte innstillingen.",
+    "device_class": "Effektbryter",
+    "equipment_ref": "https://www.eaton.com/gr/en-gb/skuPage.259077.html",
+    "icu_ka": 25,
+    "icu_ref": "https://www.eaton.com/gr/en-gb/skuPage.259077.html",
+    "icu_standard": "IEC 60947-2",
+    "icu_voltage": "400/415 V AC, 50/60 Hz",
+    "magnetic_setting_range_a": [
+      378,
+      630
+    ],
+    "manufacturer": "Eaton",
+    "model": "NZMB1-A63",
+    "operating_system": "AC",
+    "order_code": "259077",
+    "poles": 3,
+    "rating": 63,
+    "thermal_setting_range_a": [
+      50,
+      63
+    ]
+  },
+  "id": "Eaton-259077",
+  "kind": "breaker",
+  "name": "NZMB1-A63"
+}

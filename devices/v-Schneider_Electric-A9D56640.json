@@ -1,0 +1,54 @@
+{
+  "data": {
+    "characteristic": "B",
+    "curve_conditions": "230–240 V AC, 50 Hz. Magnetisk terskel. Termisk referansetemperatur 30 °C.",
+    "curve_ref": "Schneider Electric Acti 9, mai 2017, s. 66. https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=43",
+    "description": "1P+N, én beskyttet fase og nøytral. Katalog 2017. Kontroller lokal leveringsstatus.",
+    "device_class": "Jordfeilautomat",
+    "equipment_ref": "https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=42",
+    "icn_ka": 6,
+    "icn_ref": "https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=43",
+    "icn_standard": "IEC/EN 61009-1",
+    "icn_voltage": "230–240 V AC, 50 Hz · 1P+N",
+    "instantaneous_a": [
+      120,
+      200
+    ],
+    "manufacturer": "Schneider Electric",
+    "model": "Acti9 iDPN N Vigi 1P+N B40 · A 30 mA",
+    "operating_system": "AC1",
+    "order_code": "A9D56640",
+    "pole_configuration": "1P+N",
+    "poles": 2,
+    "product_standard": "IEC/EN 61009-1",
+    "rating": 40,
+    "rcd_type": "A",
+    "residual_conditions": "Uten tilsiktet forsinkelse. Sinusformet jordfeilstrøm. Kun tabellpunkter. Gjelder ikke kortslutning eller lysbue.",
+    "residual_ma": 30,
+    "residual_ref": "Schneider Electric Acti 9, versjon 2.0, mai 2017, s. 222. https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=139",
+    "residual_tests": [
+      {
+        "current_ma": 15.0,
+        "outcome": "no_trip"
+      },
+      {
+        "current_ma": 30,
+        "outcome": "trip",
+        "upper_s": 0.3
+      },
+      {
+        "current_ma": 60,
+        "outcome": "trip",
+        "upper_s": 0.15
+      },
+      {
+        "current_ma": 150,
+        "outcome": "trip",
+        "upper_s": 0.04
+      }
+    ]
+  },
+  "id": "Schneider Electric-A9D56640",
+  "kind": "breaker",
+  "name": "Acti9 iDPN N Vigi 1P+N B40 · A 30 mA"
+}

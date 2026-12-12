@@ -1,0 +1,234 @@
+{
+  "data": {
+    "characteristic": "C",
+    "curve_conditions": "Siemens' termiske utløsebånd ved 30 °C, 50/60 Hz AC. Grafisk avlesning. Magnetområdet viser terskler, uten oppgitt total brytetid.",
+    "curve_graphics": [
+      {
+        "conditions": "Avlest grafikk ved 30 °C, 50/60 Hz AC. Figuren er avgrenset ved 60 min og 10 ms. Hjørnene er omtrentlige.",
+        "name": "Termisk område · opptil 60 min",
+        "points": [
+          [
+            1.13,
+            2140,
+            3600
+          ],
+          [
+            1.15,
+            1210,
+            3600
+          ],
+          [
+            1.19,
+            620,
+            3600
+          ],
+          [
+            1.25,
+            300,
+            3600
+          ],
+          [
+            1.33,
+            165,
+            3600
+          ],
+          [
+            1.36,
+            140,
+            3600
+          ],
+          [
+            1.39,
+            117,
+            3100
+          ],
+          [
+            1.416,
+            98,
+            2300
+          ],
+          [
+            1.447,
+            85,
+            1640
+          ],
+          [
+            1.5,
+            58,
+            1200
+          ]
+        ]
+      },
+      {
+        "conditions": "Avlest grafikk ved 30 °C, 50/60 Hz AC. Figuren er avgrenset ved 60 min og 10 ms. Hjørnene er omtrentlige.",
+        "name": "Magnetisk utløseområde",
+        "points": [
+          [
+            4.8,
+            1.5,
+            10.5
+          ],
+          [
+            4.99,
+            1.4,
+            8.8
+          ],
+          [
+            5.01,
+            1.36,
+            8.8
+          ],
+          [
+            5.03,
+            0.0173,
+            8.8
+          ],
+          [
+            5.19,
+            0.0134,
+            8.2
+          ],
+          [
+            5.41,
+            0.012,
+            7.5
+          ],
+          [
+            5.8,
+            0.0109,
+            6.6
+          ],
+          [
+            6.1,
+            0.01,
+            6
+          ],
+          [
+            7,
+            0.01,
+            4.7
+          ],
+          [
+            8,
+            0.01,
+            3.7
+          ],
+          [
+            9,
+            0.01,
+            2.77
+          ],
+          [
+            9.9,
+            0.01,
+            2.2
+          ],
+          [
+            9.95,
+            0.01,
+            0.017
+          ],
+          [
+            10.19,
+            0.01,
+            0.0146
+          ],
+          [
+            10.8,
+            0.01,
+            0.012
+          ],
+          [
+            11.5,
+            0.01,
+            0.0112
+          ],
+          [
+            12.12,
+            0.01,
+            0.0106
+          ]
+        ]
+      }
+    ],
+    "curve_points": [
+      [
+        1.5,
+        58,
+        1200
+      ],
+      [
+        1.6,
+        40,
+        540
+      ],
+      [
+        1.75,
+        25,
+        240
+      ],
+      [
+        2,
+        15,
+        110
+      ],
+      [
+        2.25,
+        10,
+        68
+      ],
+      [
+        2.55,
+        7.2,
+        49
+      ],
+      [
+        3,
+        4.8,
+        32
+      ],
+      [
+        3.5,
+        3.2,
+        21
+      ],
+      [
+        4,
+        2.4,
+        16
+      ],
+      [
+        4.5,
+        1.8,
+        13
+      ],
+      [
+        4.8,
+        1.5,
+        10.5
+      ]
+    ],
+    "curve_ref": "Siemens L1V30914799-01, s. 68. https://cache.industry.siemens.com/dl/files/792/45302792/att_1130773/v1/MAN_L1V30914799-01_en_en-US.pdf#page=70",
+    "curve_time_kind": "trip",
+    "device_class": "Automatsikring",
+    "equipment_ref": "https://cache.industry.siemens.com/dl/files/638/109750638/att_1102893/v1/03_Leitungsschutzschalter_LV10_042022_DE_202204291518002943.pdf#page=16",
+    "icn_ka": 6,
+    "icn_ref": "https://cache.industry.siemens.com/dl/files/638/109750638/att_1102893/v1/03_Leitungsschutzschalter_LV10_042022_DE_202204291518002943.pdf#page=16",
+    "icn_standard": "IEC/EN 60898-1",
+    "icn_voltage": "400 V AC, 50/60 Hz",
+    "instantaneous_a": [
+      5,
+      10
+    ],
+    "manufacturer": "Siemens",
+    "model": "5SL6 2P C1 · 5SL6201-7",
+    "operating_system": "AC",
+    "order_code": "5SL6201-7",
+    "poles": 2,
+    "product_standard": "IEC/EN 60898-1",
+    "rating": 1
+  },
+  "id": "Siemens-5SL6201-7",
+  "kind": "breaker",
+  "name": "5SL6 2P C1 · 5SL6201-7"
+}

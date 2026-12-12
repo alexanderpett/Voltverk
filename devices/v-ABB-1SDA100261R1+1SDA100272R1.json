@@ -1,0 +1,71 @@
+{
+  "data": {
+    "adjustable_ir": true,
+    "breaking_designation": "V",
+    "curve_conditions": "XT4V 160, 3P, Ekip Dip LSI, 50/60 Hz AC. Kald utløser med tilbakestilt termisk minne. ABBs toleranser gjelder ved full egenforsyning fra to eller tre faser. t1 gjelder ved 3 × I1. Kortslutningstersklene I2 og I3 er multipler av utløserens In. ABB oppgir I-trinnets utløsertid til høyst 40 ms. Total brytetid må dokumenteres separat.",
+    "curve_ref": "ABB 1SDC210100D0206, s. 3/25 og 3/27. https://library.e.abb.com/public/946efedf6071472681c39488ef6b2f12/1SDC210100D0206_Tmax%20XT_IEC_EN_08_2024.pdf#page=63",
+    "description": "Bryterdel 1SDA100261R1 med frontklemmer og separat utløser 1SDA100272R1. In = 160 A. Icu og Ics ved 690 V AC er 50 kA for denne kombinasjonen. ABB s. 2/2–3, fotnote 2 og 3. https://library.e.abb.com/public/946efedf6071472681c39488ef6b2f12/1SDC210100D0206_Tmax%20XT_IEC_EN_08_2024.pdf#page=24",
+    "device_class": "Effektbryter",
+    "equipment_ref": "ABB 1SDC210100D0206, s. 8/40, 8/45–46. https://library.e.abb.com/public/946efedf6071472681c39488ef6b2f12/1SDC210100D0206_Tmax%20XT_IEC_EN_08_2024.pdf#page=277",
+    "frame_iu_a": 160,
+    "icu_frequencies_hz": [
+      50,
+      60
+    ],
+    "icu_ka": 50,
+    "icu_ratings": [
+      {
+        "ka": 200,
+        "max_v": 240,
+        "min_v": 220
+      },
+      {
+        "ka": 150,
+        "max_v": 415,
+        "min_v": 380
+      },
+      {
+        "ka": 150,
+        "max_v": 440,
+        "min_v": 440
+      },
+      {
+        "ka": 85,
+        "max_v": 500,
+        "min_v": 500
+      },
+      {
+        "ka": 70,
+        "max_v": 525,
+        "min_v": 525
+      },
+      {
+        "ka": 50,
+        "max_v": 690,
+        "min_v": 690
+      }
+    ],
+    "icu_ref": "https://library.e.abb.com/public/946efedf6071472681c39488ef6b2f12/1SDC210100D0206_Tmax%20XT_IEC_EN_08_2024.pdf#page=25",
+    "icu_standard": "IEC 60947-2",
+    "icu_voltage": "690 V AC, 50/60 Hz",
+    "manufacturer": "ABB",
+    "max_operating_ac_ref": "https://library.e.abb.com/public/946efedf6071472681c39488ef6b2f12/1SDC210100D0206_Tmax%20XT_IEC_EN_08_2024.pdf#page=25",
+    "max_operating_ac_v": 690,
+    "model": "Tmax XT4V 160 · Ekip Dip LSI 160 A 3P",
+    "operating_system": "AC3",
+    "order_code": "1SDA100261R1 + 1SDA100272R1",
+    "poles": 3,
+    "product_standard": "IEC 60947-2",
+    "protection_model": "abb_xt4v_160_3p_ekip_dip_lsi",
+    "rating": 160,
+    "thermal_setting_range_a": [
+      64.0,
+      160
+    ],
+    "trip_class": "Elektronisk · LSI",
+    "trip_unit": "Ekip Dip LSI"
+  },
+  "id": "ABB-1SDA100261R1+1SDA100272R1",
+  "kind": "breaker",
+  "name": "Tmax XT4V 160 · Ekip Dip LSI 160 A 3P"
+}

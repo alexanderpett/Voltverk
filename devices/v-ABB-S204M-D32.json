@@ -1,0 +1,97 @@
+{
+  "data": {
+    "characteristic": "D",
+    "curve_conditions": "ABB S200M. Termisk utløsekurve for kaldt vern ved 30 °C, 50/60 Hz AC. Magnetiske terskler iht. ABB 9AKK107991A8329, s. 1/4.",
+    "curve_points": [
+      [
+        51.2,
+        11,
+        1100
+      ],
+      [
+        56.0,
+        8.4,
+        650
+      ],
+      [
+        64,
+        5.3,
+        300
+      ],
+      [
+        72.0,
+        3.7,
+        170
+      ],
+      [
+        81.6,
+        2.5,
+        99
+      ],
+      [
+        96,
+        1.6,
+        56
+      ],
+      [
+        128,
+        0.9,
+        26
+      ],
+      [
+        160,
+        0.63,
+        14
+      ],
+      [
+        192,
+        0.46,
+        9.2
+      ],
+      [
+        256,
+        0.26,
+        4.6
+      ],
+      [
+        288,
+        0.22,
+        3.8
+      ],
+      [
+        304.0,
+        0.2,
+        3.5
+      ]
+    ],
+    "curve_ref": "https://library.e.abb.com/public/c874b174d67c4892b7d28f5b94aa48b9/B_ELSB_Cat_2022_01_MCBs.pdf#page=7",
+    "curve_time_kind": "trip",
+    "description": "S200M · 4 beskyttede poler · D",
+    "device_class": "Automatsikring",
+    "equipment_ref": "https://library.e.abb.com/public/c9c80efae9d545f19a5c64653076699d/ABB%20Bruttopreisliste%202026_PDF.pdf#page=231",
+    "icn_ka": 10,
+    "icn_ref": "https://library.e.abb.com/public/e1feaf53e4b99c8ac1257e36003719a4/Modular%20DIN%20Comps%20MCB%20RCB%20Meters%20Surge%209AKK106354A1400.pdf#page=14",
+    "icn_standard": "IEC/EN 60898-1",
+    "icn_voltage": "400 V AC, 50/60 Hz",
+    "icu_ka": 15,
+    "icu_ref": "https://new.abb.com/products/2CDS274001R0321/s204m-d32",
+    "icu_standard": "IEC/EN 60947-2",
+    "icu_voltage": "440 V AC, 50/60 Hz",
+    "instantaneous_a": [
+      320,
+      640
+    ],
+    "manufacturer": "ABB",
+    "max_operating_ac_ref": "https://new.abb.com/products/2CDS274001R0321/s204m-d32",
+    "max_operating_ac_v": 440,
+    "model": "S204M-D32",
+    "operating_system": "AC",
+    "order_code": "2CDS274001R0321",
+    "poles": 4,
+    "product_standard": "IEC/EN 60898-1",
+    "rating": 32
+  },
+  "id": "ABB-S204M-D32",
+  "kind": "breaker",
+  "name": "S204M-D32"
+}

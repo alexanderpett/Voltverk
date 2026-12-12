@@ -1,0 +1,74 @@
+{
+  "data": {
+    "characteristic": "D",
+    "curve_conditions": "0,5–4 A, 30 °C, 50/60 Hz AC. Grafisk avlest termisk bånd. Øvre total brytetid 10 ms kun i dokumentert magnetområde.",
+    "curve_points": [
+      [
+        3.0,
+        44,
+        880
+      ],
+      [
+        3.2,
+        31,
+        330
+      ],
+      [
+        3.5,
+        20,
+        160
+      ],
+      [
+        4,
+        12,
+        78
+      ],
+      [
+        4.5,
+        9.1,
+        51
+      ],
+      [
+        5.1,
+        6.7,
+        35
+      ],
+      [
+        5.6,
+        5.4,
+        28
+      ],
+      [
+        6,
+        4.8,
+        24
+      ]
+    ],
+    "curve_ref": "Schneider Electric CA908024E v4.1, s. 2–3. https://ckm-content.se.com/ckmContent/sfc/servlet.shepherd/document/download/0691H00000F9sX6QAJ#page=2",
+    "curve_time_kind": "clearing",
+    "description": "VDE 40029044, bestillingsliste s. 7–12. https://download.se.com/files?p_Doc_Ref=C_Licence_VDE_iC60NH_Ales&p_File_name=VDE_CERTIFICATE_0040029044_60898-1-Ales.pdf#page=3",
+    "device_class": "Automatsikring",
+    "equipment_ref": "https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=8",
+    "icn1_ka": 6,
+    "icn1_ref": "https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=9",
+    "icn1_voltage": "230 V AC, 50/60 Hz",
+    "icn_ka": 6,
+    "icn_ref": "https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=8",
+    "icn_standard": "IEC/EN 60898-1",
+    "icn_voltage": "400 V AC, 50/60 Hz",
+    "instantaneous_a": [
+      19.2,
+      28.8
+    ],
+    "manufacturer": "Schneider Electric",
+    "model": "Acti9 iC60N 2P D2",
+    "operating_system": "AC",
+    "order_code": "A9F75202",
+    "poles": 2,
+    "product_standard": "EN 60898-1:2019",
+    "rating": 2
+  },
+  "id": "Schneider Electric-A9F75202",
+  "kind": "breaker",
+  "name": "Acti9 iC60N 2P D2"
+}

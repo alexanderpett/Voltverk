@@ -1,0 +1,62 @@
+{
+  "data": {
+    "curve_conditions": "24 V DC. Utkobling ved 1,2–2 × In er oppgitt til 1 s. Ved kortslutning over 2 × In er utkoblingstiden ≤ 10 ms. Punktet markerer terskelen. Kortslutningskoblingsevne 300 A. Kontroller forankoblet sikring, temperatur og samlet strøm ved IN+.",
+    "curve_ref": "Phoenix Contact 2906032, Electrical properties / Load circuit / Shutdown time. https://www.phoenixcontact.com/en-us/products/device-circuit-breakers-cbmc-e4-24dc1-10a-no-2906032",
+    "curve_setting_a": 1,
+    "dc_channels": 4,
+    "dc_module_max_a": 40,
+    "dc_nominal_v": 24,
+    "dc_settings_a": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "dc_switching_capacity_a": 300,
+    "dc_trip_points": [
+      {
+        "condition": "Utkobling ved 1,2–2 × In er oppgitt til 1 s.",
+        "current_a": 1.2,
+        "label": "OL",
+        "lower_s": 1,
+        "outcome": "Oppgitt overlasttid",
+        "upper_s": 1
+      },
+      {
+        "above_threshold": true,
+        "condition": "Ved kortslutning over 2 × In er utkoblingstiden ≤ 10 ms. Punktet markerer terskelen.",
+        "current_a": 2,
+        "label": "SC",
+        "outcome": "Kortslutning > 2 × In",
+        "upper_s": 0.01
+      }
+    ],
+    "dc_voltage_range_v": [
+      18,
+      30
+    ],
+    "description": "4 kanaler. Valgt kanal 1 A. 24 V DC (18–30 V). Maks. 40 A per enhet før eventuell reduksjon. Kontroller forsyning, temperatur og samlet last. Tidene gjelder elektronisk utkobling. Total brytetid må dokumenteres separat.",
+    "device_class": "Elektronisk vern DC",
+    "equipment_ref": "https://www.phoenixcontact.com/en-us/products/device-circuit-breakers-cbmc-e4-24dc1-10a-no-2906032",
+    "etim_class": "EC003538",
+    "etim_release": "10.0",
+    "gtin": "4055626149356",
+    "manufacturer": "Phoenix Contact",
+    "model": "CBMC E4 24DC/1-10A NO",
+    "operating_system": "DC",
+    "order_code": "2906032",
+    "poles": 1,
+    "product_standard": "UL 2367",
+    "rating": 1,
+    "trip_class": "Elektronisk"
+  },
+  "id": "phoenix-2906032-1A",
+  "kind": "breaker",
+  "name": "CBMC E4 24DC/1-10A NO · kanal 1 A"
+}

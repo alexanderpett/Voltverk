@@ -1,0 +1,74 @@
+{
+  "data": {
+    "characteristic": "B",
+    "curve_conditions": "iC60N 6–63 A, IEC/EN 60898-1, 30 °C, 50/60 Hz AC. Grafisk avlest total brytetid i det termiske området. Magnetområdet viser utløsestrøm.",
+    "curve_points": [
+      [
+        24.0,
+        39,
+        1900
+      ],
+      [
+        25.6,
+        23,
+        820
+      ],
+      [
+        28.0,
+        12,
+        340
+      ],
+      [
+        32,
+        6.2,
+        140
+      ],
+      [
+        36.0,
+        3.7,
+        72
+      ],
+      [
+        40.8,
+        2.3,
+        42
+      ],
+      [
+        44.8,
+        1.7,
+        30
+      ],
+      [
+        48,
+        1.4,
+        23
+      ]
+    ],
+    "curve_ref": "Schneider Electric CA908024E v4.1, s. 2–3. https://ckm-content.se.com/ckmContent/sfc/servlet.shepherd/document/download/0691H00000F9sX6QAJ#page=2",
+    "curve_time_kind": "clearing",
+    "description": "To beskyttede poler. Icn ved 400 V fase–fase. Bryteevne for én pol (Icn1) ved 230 V fase–nøytral.",
+    "device_class": "Automatsikring",
+    "equipment_ref": "https://download.se.com/files?p_Doc_Ref=C_Licence_VDE_iC60NH_Ales&p_File_name=VDE_CERTIFICATE_0040029044_60898-1-Ales.pdf#page=8",
+    "icn1_ka": 6,
+    "icn1_ref": "https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=9",
+    "icn1_voltage": "230 V AC, 50/60 Hz",
+    "icn_ka": 6,
+    "icn_ref": "https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=8",
+    "icn_standard": "IEC/EN 60898-1",
+    "icn_voltage": "400 V AC, 50/60 Hz",
+    "instantaneous_a": [
+      48,
+      80
+    ],
+    "manufacturer": "Schneider Electric",
+    "model": "Acti9 iC60N 2P B16",
+    "operating_system": "AC",
+    "order_code": "A9F73216",
+    "poles": 2,
+    "product_standard": "EN 60898-1:2019",
+    "rating": 16
+  },
+  "id": "Schneider Electric-A9F73216",
+  "kind": "breaker",
+  "name": "Acti9 iC60N 2P B16"
+}

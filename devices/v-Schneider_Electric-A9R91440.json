@@ -1,0 +1,42 @@
+{
+  "data": {
+    "description": "400–415 V AC 50/60 Hz. Krever separat overstrømsvern. Momentan jordfeilutløsning.",
+    "device_class": "Jordfeilbryter",
+    "equipment_ref": "https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=35",
+    "manufacturer": "Schneider Electric",
+    "model": "Acti9 iID 4P 40 A · SI 30 mA",
+    "operating_system": "AC3",
+    "order_code": "A9R91440",
+    "poles": 4,
+    "product_standard": "IEC/EN 61008-1",
+    "rating": 40,
+    "rcd_type": "SI",
+    "residual_conditions": "Uten tilsiktet forsinkelse. Sinusformet jordfeilstrøm. Kun tabellpunkter. Gjelder ikke kortslutning eller lysbue.",
+    "residual_ma": 30,
+    "residual_ref": "Schneider Electric Acti 9, versjon 2.0, mai 2017, s. 222. https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=139",
+    "residual_tests": [
+      {
+        "current_ma": 15.0,
+        "outcome": "no_trip"
+      },
+      {
+        "current_ma": 30,
+        "outcome": "trip",
+        "upper_s": 0.3
+      },
+      {
+        "current_ma": 60,
+        "outcome": "trip",
+        "upper_s": 0.15
+      },
+      {
+        "current_ma": 150,
+        "outcome": "trip",
+        "upper_s": 0.04
+      }
+    ]
+  },
+  "id": "Schneider Electric-A9R91440",
+  "kind": "rcd",
+  "name": "Acti9 iID 4P 40 A · SI 30 mA"
+}

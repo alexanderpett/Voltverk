@@ -1,0 +1,54 @@
+{
+  "data": {
+    "characteristic": "B",
+    "curve_conditions": "S200, 2 beskyttede poler, 50/60 Hz AC. Termisk familiekurve ved kaldt vern, 30 °C.",
+    "curve_points": [
+      [
+        18.8,
+        8,
+        550
+      ],
+      [
+        21.9,
+        4.7,
+        230
+      ],
+      [
+        25.5,
+        3.2,
+        120
+      ],
+      [
+        28.8,
+        2.3,
+        80
+      ]
+    ],
+    "curve_ref": "ABB, S200, s. 1/7. https://library.e.abb.com/public/c874b174d67c4892b7d28f5b94aa48b9/B_ELSB_Cat_2022_01_MCBs.pdf#page=7",
+    "curve_time_kind": "trip",
+    "description": "S200 · 2P · B · to beskyttede poler",
+    "device_class": "Automatsikring",
+    "equipment_ref": "https://library.e.abb.com/public/c9c80efae9d545f19a5c64653076699d/ABB%20Bruttopreisliste%202026_PDF.pdf#page=213",
+    "icn1_ka": 6,
+    "icn1_ref": "https://library.e.abb.com/public/e2e2eb42763647a6bdfb893b0a5472d8/Certificate%20AENOR_S200_B-C-D_UNE-EN%2060898_030-002431_G.pdf#page=6",
+    "icn1_voltage": "230 V AC, 50/60 Hz",
+    "icn_ka": 6,
+    "icn_ref": "https://library.e.abb.com/public/e2e2eb42763647a6bdfb893b0a5472d8/Certificate%20AENOR_S200_B-C-D_UNE-EN%2060898_030-002431_G.pdf#page=6",
+    "icn_standard": "EN 60898-1:2003",
+    "icn_voltage": "400 V AC, 50/60 Hz",
+    "instantaneous_a": [
+      30,
+      50
+    ],
+    "manufacturer": "ABB",
+    "model": "S202-B10",
+    "operating_system": "AC",
+    "order_code": "2CDS252001R0105",
+    "poles": 2,
+    "product_standard": "EN 60898-1:2003",
+    "rating": 10
+  },
+  "id": "ABB-S202-B10",
+  "kind": "breaker",
+  "name": "S202-B10"
+}

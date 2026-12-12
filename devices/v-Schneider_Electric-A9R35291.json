@@ -1,0 +1,51 @@
+{
+  "data": {
+    "description": "230–240 V AC 50/60 Hz. Krever separat overstrømsvern. Selektiv S.",
+    "device_class": "Jordfeilbryter",
+    "equipment_ref": "https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=35",
+    "manufacturer": "Schneider Electric",
+    "model": "Acti9 iID 2P 100 A · SI S 300 mA",
+    "operating_system": "AC1",
+    "order_code": "A9R35291",
+    "poles": 2,
+    "product_standard": "IEC/EN 61008-1",
+    "rating": 100,
+    "rcd_type": "SI",
+    "residual_conditions": "Selektiv S. Sinusformet jordfeilstrøm. Kun tabellpunkter. Gjelder ikke kortslutning eller lysbue.",
+    "residual_ma": 300,
+    "residual_ref": "Schneider Electric Acti 9, versjon 2.0, mai 2017, s. 223. https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=140",
+    "residual_tests": [
+      {
+        "current_ma": 150.0,
+        "outcome": "no_trip"
+      },
+      {
+        "current_ma": 300,
+        "lower_s": 0.13,
+        "outcome": "trip",
+        "upper_s": 0.5
+      },
+      {
+        "current_ma": 600,
+        "lower_s": 0.06,
+        "outcome": "trip",
+        "upper_s": 0.2
+      },
+      {
+        "current_ma": 1500,
+        "lower_s": 0.05,
+        "outcome": "trip",
+        "upper_s": 0.15
+      },
+      {
+        "current_ma": 500000,
+        "lower_s": 0.04,
+        "outcome": "trip",
+        "upper_s": 0.15
+      }
+    ]
+  },
+  "id": "Schneider Electric-A9R35291",
+  "kind": "rcd",
+  "name": "Acti9 iID 2P 100 A · SI S 300 mA"
+}

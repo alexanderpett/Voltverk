@@ -1,0 +1,70 @@
+{
+  "data": {
+    "characteristic": "C",
+    "curve_conditions": "C120N/H, 30 °C, 50/60 Hz AC. Grafisk avlest termisk bånd. Øvre total brytetid 10 ms kun i dokumentert magnetområde.",
+    "curve_points": [
+      [
+        94.5,
+        94,
+        2000
+      ],
+      [
+        100.8,
+        50,
+        1100
+      ],
+      [
+        110.25,
+        26,
+        510
+      ],
+      [
+        126,
+        12,
+        220
+      ],
+      [
+        141.75,
+        6.9,
+        120
+      ],
+      [
+        160.65,
+        4,
+        68
+      ],
+      [
+        176.4,
+        2.8,
+        48
+      ],
+      [
+        189,
+        2.2,
+        38
+      ]
+    ],
+    "curve_ref": "Schneider Electric CA908024E v4.1, s. 2–3. https://ckm-content.se.com/ckmContent/sfc/servlet.shepherd/document/download/0691H00000F9sX6QAJ#page=2",
+    "curve_time_kind": "clearing",
+    "device_class": "Automatsikring",
+    "equipment_ref": "https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=18",
+    "icn_ka": 10,
+    "icn_ref": "https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=18",
+    "icn_standard": "IEC/EN 60898-1",
+    "icn_voltage": "230 V AC, 50/60 Hz",
+    "instantaneous_a": [
+      315,
+      630
+    ],
+    "manufacturer": "Schneider Electric",
+    "model": "Acti9 C120N 1P C63",
+    "operating_system": "AC",
+    "order_code": "A9N18356",
+    "poles": 1,
+    "product_standard": "IEC/EN 60898-1",
+    "rating": 63
+  },
+  "id": "Schneider Electric-A9N18356",
+  "kind": "breaker",
+  "name": "Acti9 C120N 1P C63"
+}

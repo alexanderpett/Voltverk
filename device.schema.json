@@ -1,0 +1,531 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "adjustable_ir": {
+          "type": "boolean"
+        },
+        "breaking_designation": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "characteristic": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "curve_conditions": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "curve_graphics": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "conditions": {
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string"
+              },
+              "points": {
+                "items": {
+                  "items": {
+                    "exclusiveMinimum": 0,
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "maxItems": 1024,
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": [
+              "name",
+              "points",
+              "conditions"
+            ],
+            "type": "object"
+          },
+          "maxItems": 1024,
+          "minItems": 1,
+          "type": "array"
+        },
+        "curve_points": {
+          "items": {
+            "items": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "maxItems": 1024,
+          "minItems": 1,
+          "type": "array"
+        },
+        "curve_ref": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "curve_setting_a": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "curve_time_kind": {
+          "enum": [
+            "trip",
+            "clearing"
+          ],
+          "type": "string"
+        },
+        "dc_channels": {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "dc_limit_factor": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "dc_module_max_a": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "dc_nominal_v": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "dc_settings_a": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "maxItems": 1024,
+          "minItems": 1,
+          "type": "array"
+        },
+        "dc_switching_capacity_a": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "dc_trip_points": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "above_threshold": {
+                "type": "boolean"
+              },
+              "condition": {
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string"
+              },
+              "current_a": {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              "label": {
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string"
+              },
+              "lower_s": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "outcome": {
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string"
+              },
+              "upper_s": {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "current_a",
+              "label",
+              "condition",
+              "outcome",
+              "upper_s"
+            ],
+            "type": "object"
+          },
+          "maxItems": 1024,
+          "minItems": 1,
+          "type": "array"
+        },
+        "dc_voltage_range_v": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "description": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "device_class": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "equipment_ref": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "etim_class": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "etim_release": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "frame_iu_a": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "gtin": {
+          "pattern": "^(?:[0-9]{8}|[0-9]{12,14})$",
+          "type": "string"
+        },
+        "icn1_ka": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "icn1_ref": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "icn1_standard": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "icn1_voltage": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "icn_ka": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "icn_ref": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "icn_standard": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "icn_voltage": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "icu_frequencies_hz": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "maxItems": 1024,
+          "minItems": 1,
+          "type": "array"
+        },
+        "icu_ka": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "icu_ratings": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "ka": {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              "max_v": {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              "min_v": {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "min_v",
+              "max_v",
+              "ka"
+            ],
+            "type": "object"
+          },
+          "maxItems": 1024,
+          "minItems": 1,
+          "type": "array"
+        },
+        "icu_ref": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "icu_standard": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "icu_voltage": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "ii_a": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "instantaneous_a": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "magnetic_setting_a": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "magnetic_setting_range_a": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "manufacturer": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "max_operating_ac_ref": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "max_operating_ac_v": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "model": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "operating_system": {
+          "enum": [
+            "AC",
+            "AC1",
+            "AC3",
+            "DC"
+          ],
+          "type": "string"
+        },
+        "order_code": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "pole_configuration": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "poles": {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "product_standard": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "protection_model": {
+          "enum": [
+            "micrologic_5_0_ns_standard",
+            "abb_xt4v_160_3p_ekip_dip_lsi",
+            "nsx630n_micrologic_2_3"
+          ],
+          "type": "string"
+        },
+        "rating": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "rating_plug": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "rcd_type": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "residual_conditions": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "residual_ma": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "residual_ref": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "residual_tests": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "current_ma": {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              "lower_s": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "outcome": {
+                "enum": [
+                  "no_trip",
+                  "trip"
+                ],
+                "type": "string"
+              },
+              "upper_s": {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "current_ma",
+              "outcome"
+            ],
+            "type": "object"
+          },
+          "maxItems": 1024,
+          "minItems": 1,
+          "type": "array"
+        },
+        "short_delay_range_s": {
+          "items": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "short_pickup_ir_range": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "thermal_setting_range_a": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "tr_s": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "trip_class": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "trip_unit": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "manufacturer",
+        "model",
+        "order_code",
+        "equipment_ref",
+        "operating_system",
+        "rating",
+        "poles"
+      ],
+      "type": "object"
+    },
+    "id": {
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._ +()-]{0,119}$",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "breaker",
+        "motor_protection",
+        "rcd"
+      ],
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 4096,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "kind",
+    "data"
+  ],
+  "title": "Voltverk protection device v1",
+  "type": "object"
+}

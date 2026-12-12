@@ -1,0 +1,97 @@
+{
+  "data": {
+    "characteristic": "D",
+    "curve_conditions": "ABB S200M. Termisk utløsekurve for kaldt vern ved 30 °C, 50/60 Hz AC. Magnetiske terskler iht. ABB 9AKK107991A8329, s. 1/4.",
+    "curve_points": [
+      [
+        0.8,
+        11,
+        1100
+      ],
+      [
+        0.875,
+        8.4,
+        650
+      ],
+      [
+        1.0,
+        5.3,
+        300
+      ],
+      [
+        1.125,
+        3.7,
+        170
+      ],
+      [
+        1.275,
+        2.5,
+        99
+      ],
+      [
+        1.5,
+        1.6,
+        56
+      ],
+      [
+        2.0,
+        0.9,
+        26
+      ],
+      [
+        2.5,
+        0.63,
+        14
+      ],
+      [
+        3.0,
+        0.46,
+        9.2
+      ],
+      [
+        4.0,
+        0.26,
+        4.6
+      ],
+      [
+        4.5,
+        0.22,
+        3.8
+      ],
+      [
+        4.75,
+        0.2,
+        3.5
+      ]
+    ],
+    "curve_ref": "https://library.e.abb.com/public/c874b174d67c4892b7d28f5b94aa48b9/B_ELSB_Cat_2022_01_MCBs.pdf#page=7",
+    "curve_time_kind": "trip",
+    "description": "S200M · 3 beskyttede poler · D",
+    "device_class": "Automatsikring",
+    "equipment_ref": "https://library.e.abb.com/public/c9c80efae9d545f19a5c64653076699d/ABB%20Bruttopreisliste%202026_PDF.pdf#page=226",
+    "icn_ka": 10,
+    "icn_ref": "https://library.e.abb.com/public/e1feaf53e4b99c8ac1257e36003719a4/Modular%20DIN%20Comps%20MCB%20RCB%20Meters%20Surge%209AKK106354A1400.pdf#page=14",
+    "icn_standard": "IEC/EN 60898-1",
+    "icn_voltage": "400 V AC, 50/60 Hz",
+    "icu_ka": 15,
+    "icu_ref": "https://new.abb.com/products/2CDS273001R0981/s203m-d0-5",
+    "icu_standard": "IEC/EN 60947-2",
+    "icu_voltage": "440 V AC, 50/60 Hz",
+    "instantaneous_a": [
+      5.0,
+      10.0
+    ],
+    "manufacturer": "ABB",
+    "max_operating_ac_ref": "https://new.abb.com/products/2CDS273001R0981/s203m-d0-5",
+    "max_operating_ac_v": 440,
+    "model": "S203M-D0.5",
+    "operating_system": "AC",
+    "order_code": "2CDS273001R0981",
+    "poles": 3,
+    "product_standard": "IEC/EN 60898-1",
+    "rating": 0.5
+  },
+  "id": "ABB-S203M-D0.5",
+  "kind": "breaker",
+  "name": "S203M-D0.5"
+}

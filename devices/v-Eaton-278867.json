@@ -1,0 +1,75 @@
+{
+  "data": {
+    "characteristic": "C",
+    "curve_conditions": "AC. Termisk utløsetid avlest ved 1,5–4 × In på FAZ-diagrammet for B/C/D. Magnetisk terskel for C er 5–10 × In.",
+    "curve_points": [
+      [
+        9.0,
+        120,
+        670
+      ],
+      [
+        9.6,
+        78,
+        365
+      ],
+      [
+        10.5,
+        46,
+        190
+      ],
+      [
+        12,
+        23,
+        91
+      ],
+      [
+        13.5,
+        14,
+        54
+      ],
+      [
+        15.3,
+        8.9,
+        34
+      ],
+      [
+        18,
+        5.2,
+        20
+      ],
+      [
+        21.0,
+        3.4,
+        13.1
+      ],
+      [
+        24,
+        2.4,
+        9.5
+      ]
+    ],
+    "curve_ref": "Eaton CA003028DE, s. 17 (terskel) og 20 (tidsbånd). https://www.eaton.com/content/dam/eaton/products/electrical-circuit-protection/circuit-breakers/faz-xeffect-miniature-circuit-breaker/eaton-xeffect-faz-mcb-catalog-ca003028de-de-de.pdf#page=21",
+    "curve_time_kind": "trip",
+    "device_class": "Automatsikring",
+    "equipment_ref": "Eaton CA003028DE, s. 6. https://www.eaton.com/content/dam/eaton/products/electrical-circuit-protection/circuit-breakers/faz-xeffect-miniature-circuit-breaker/eaton-xeffect-faz-mcb-catalog-ca003028de-de-de.pdf#page=7",
+    "icu_ka": 15,
+    "icu_ref": "https://www.eaton.com/content/dam/eaton/products/electrical-circuit-protection/circuit-breakers/faz-xeffect-miniature-circuit-breaker/eaton-xeffect-faz-mcb-catalog-ca003028de-de-de.pdf#page=7",
+    "icu_standard": "IEC/EN 60947-2",
+    "icu_voltage": "400 V AC, 50/60 Hz",
+    "instantaneous_a": [
+      30,
+      60
+    ],
+    "manufacturer": "Eaton",
+    "model": "FAZ-C6/3",
+    "operating_system": "AC",
+    "order_code": "278867",
+    "poles": 3,
+    "product_standard": "IEC/EN 60947-2",
+    "rating": 6
+  },
+  "id": "Eaton-278867",
+  "kind": "breaker",
+  "name": "FAZ-C6/3 · 278867"
+}
