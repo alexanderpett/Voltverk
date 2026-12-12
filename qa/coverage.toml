@@ -131,6 +131,8 @@ check = "Åpen kurs, feil vern, uegnet spenning eller en ideell kildereferanse g
 boundary = "Avgrenset til de modellerte vernene, kurssløyfene og kabelkandidatene i testene."
 tests = [
     "test_endpoint_protection.ACSeriesEndpointTests.test_ambiguous_and_open_cable_ends_remain_visible",
+    "test_endpoint_protection.ACSeriesEndpointTests.test_magnetic_clearing_uses_maximum_at_installed_breaker_for_same_fault",
+    "test_endpoint_protection.ACSeriesEndpointTests.test_magnetic_clearing_requires_terminal_max_and_permitted_board_temperature",
     "test_endpoint_protection.ACSeriesEndpointTests.test_external_total_time_requires_same_fault_and_device",
     "test_cable_screening.CableCandidateTests.test_inadequate_voltage_rating_blocks_a_positive_suggestion",
     "test_cable_screening.CableCandidateTests.test_full_candidate_check_does_not_promote_ideal_source_reference",
@@ -196,6 +198,8 @@ check = "Gjenskap korrigert Iz for BFOU M 2×2,5/6 og BFOU-E 2×6/6 på stige, m
 boundary = "Tabellverdier for dokumenterte Cu/EPR-flerlederkabler i luft. Sammenlignes med de avrundede Febdok-verdiene og med et uavhengig produkt av temperatur- og gruppefaktorene."
 tests = [
     "test_cable_method_e.MethodE.test_reference_current_and_factors_follow_the_installed_circuit",
+    "test_cable_method_e.MethodE.test_signal_cables_stay_out_of_the_power_network_when_rating_is_unavailable",
+    "test_cable_method_e.MethodE.test_legacy_catalogue_match_cannot_override_conflicting_product_data",
     "test_cable_method_e.MethodE.test_group_geometry_uses_specific_support_and_spacing",
     "test_cable_method_e.MethodE.test_product_and_number_of_loaded_conductors_are_checked",
     "test_cable_method_e.MethodE.test_opening_older_project_recalculates_at_current_route_without_mutating_file",
@@ -505,6 +509,7 @@ tests = [
     "test_cable_table.CableTemperature.test_neutral_model_respects_phase_count_pe_and_reduced_neutral",
     "test_circuit_fields.NativeCircuitTabTests.test_advanced_cable_controls_preserve_scopes_and_legacy_e_inputs",
     "test_circuit_fields.CircuitFieldValues.test_first_cable_tab_hides_manual_impedance_and_blocks_stale_iz",
+    "test_circuit_fields.CircuitFieldValues.test_manual_ampacities_follow_method_e_layout_edits",
     "test_circuit_fields.CircuitFieldValues.test_changing_manual_ambient_requires_new_phase_and_neutral_ampacities",
 ]
 
@@ -531,6 +536,8 @@ check = "Behold originalen ved første åpning, ugyldige inndata, tilbakeføring
 boundary = "Tk-navigasjon og syntetiske prosjektdata. Funksjonell kontroll av lagret eller forkastet utkast."
 tests = [
     "test_cable_editor_ui.CableEditorWorkflow.test_advanced_sections_remain_scrollable_after_expansion",
+    "test_cable_editor_ui.CableEditorWorkflow.test_legacy_e_route_shows_same_factor_and_circuits_as_its_rating",
+    "test_cable_editor_ui.CableEditorWorkflow.test_inherited_method_e_regrouping_invalidates_manual_ratings",
     "test_cable_editor_ui.CableEditorWorkflow.test_values_follow_draft_length_and_advanced_data",
     "test_cable_editor_ui.CableEditorWorkflow.test_switching_installation_method_ignores_only_inactive_values",
     "test_cable_editor_ui.CableEditorWorkflow.test_catalogue_route_cancel_save_undo_and_reopen",
@@ -832,6 +839,7 @@ tests = [
     "test_protection_picker.CandidateTests.test_replacement_requires_its_own_confirmation_of_dc_pole_wiring",
     "test_protection_picker.CandidateTests.test_unverified_application_and_changed_setting",
     "test_protection_picker.CandidateTests.test_breaking_capacity_matches_conditions_and_fault_type",
+    "test_protection_picker.CandidateTests.test_breaking_checks_each_terminal_fault_against_its_own_rating",
     "test_protection_picker.CandidateTests.test_catalogue_conditions_and_sources_for_screening",
     "test_protection_picker.CandidateTests.test_two_pole_alternative_needs_confirmation_and_correct_per_pole_duty",
 ]
@@ -1179,6 +1187,8 @@ tests = [
     "test_arc_flash.ArcFlashStudyTests.test_open_sibling_motor_and_dynamic_supply_boundaries",
     "test_arc_flash.ArcFlashStudyTests.test_curve_lookup_does_not_substitute_trip_threshold_or_unconfirmed_time",
     "test_arc_flash_example.ArcFlashExampleTests.test_installed_breakers_give_different_energy_on_identical_busbars",
+    "test_arc_flash_example.ArcFlashExampleTests.test_invalid_extra_current_preserves_known_exceedance_without_completing_study",
+    "test_arc_flash_example.ArcFlashExampleTests.test_breaker_cannot_use_bus_as_a_terminal_side",
     "test_arc_flash_example.ArcFlashExampleTests.test_open_branch_and_changed_project_limit_use_the_current_study_scope",
 ]
 
@@ -1289,6 +1299,8 @@ check = "Koble like terminaler, legg til en matevei, roter vern, flytt knekkpunk
 boundary = "Syntetiske forgreninger med og uten eksisterende kabel. Sammenligner topologi og beregningsresultat før og etter geometriske endringer."
 tests = [
     "test_editor_connections.EditorConnections.test_existing_cable_survives_branch_and_open_sibling",
+    "test_editor_connections.EditorConnections.test_cut_single_cable_warns_about_endpoint_copies",
+    "test_editor_connections.EditorConnections.test_cancel_partial_cut_preserves_both_cables_and_clipboard",
     "test_editor_connections.EditorConnections.test_common_input_before_supply_and_more_branches",
     "test_editor_connections.EditorConnections.test_join_two_pairs_then_add_one_supply",
     "test_editor_connections.EditorConnections.test_short_feeder_hits_branch_dot_without_overlap",
