@@ -160,7 +160,7 @@ Utstyr → Kabler lar deg opprette bedriftens kabelrader og importere/eksportere
 
 Velg fabrikat **IEC** for [generiske prøvegrenser for B, C, D og gG](docs/iec-referanser.md). For [elektroniske 24 V-vern](docs/elektroniske-vern.md) velger du kanalstrøm. Kontroller samlet belastning på modulen separat.
 
-Vernkurven viser tilgjengelige strøm–tid-punkter og magnetisk terskel på logaritmiske akser. For de medfølgende ABB-profilene er det termiske båndet avlest fra en kaldstartkurve. For enkelte profiler finnes bare magnetisk utløseområde. Total brytetid, selektivitet og kaskadebeskyttelse krever dokumentasjon for den aktuelle verninnstillingen og vernparet.
+Vernkurven viser tidsbånd, prøvepunkter og terskler. Stiplede hjelpelinjer under **Antatt forløp** binder sammen sammenlignbare punkter og forlenger enkelte kurver. Fjern haken for å skjule dem. For de medfølgende ABB-profilene er det termiske båndet avlest fra en kaldstartkurve. For enkelte profiler finnes bare magnetisk utløseområde. Total brytetid, selektivitet og kaskadebeskyttelse krever dokumentasjon for den aktuelle verninnstillingen og vernparet.
 
 ## Resultater og tiltak
 
@@ -210,9 +210,23 @@ Kolonnen **Produsenttabell** gjelder nabovern med dokumentert parkombinasjon. Lo
 
 Bruk **Bare valgt** for å lese ett vern, eller **Hele vernkjeden** for å sammenligne vern i serie. Tegnforklaringen viser produkt, belastningsstrøm, strømføringsevne og tilgjengelige kortslutningsstrømmer. Diagonalene for faseleder og PE følger t = (kS/I)² fra 0,1 til 5 s. Strømmen er strømmen i den enkelte lederen. Linjene krever registrert materiale-/temperaturfaktor k, tverrsnitt S og dokumentreferanse på kabelen. PE krever også at kabelens PE-funksjon er angitt. Ved svært korte brytetider trengs vernets gjennomslupne I²t for kontroll av lederens tåleevne.
 
+### Sammenlign to elektroniske vern på 24 V
+
+1. Åpne [Elektroniske-vern-24V.voltverk](examples/Elektroniske-vern-24V.voltverk) fra **Fil → Åpne beregningseksempel…**. Marker Q1 og åpne **Strøm–tid**. Q1 er en ABB EPD24-E4 på 4 A. Q2 i tegningen er en separat avgang med Phoenix Contact CBM E8.
+2. Velg **CBM E8 · 4 A** under **Sammenlign DC-vern**. Skriv inn for eksempel 4 A i **Innkoblingsstrøm** og 10,5 A i **Ik i kabelenden**. Eksempelverdiene er midlertidige markører. De endrer ingen beregninger. Den ekstra kurven inngår ikke i vernkjeden.
+3. Med **× In** har hvert vern sin egen merkestrøm som referanse. Strømmerkene gjelder valgt vern. Avlesningen under diagrammet viser ampere for begge vern. Slå av **× In** for å sammenligne på felles strømakse i ampere. Ved 7 A viser Q1 typisk 0,5 s. For Q2 med In på 4 A ligger 7 A over typisk strømbegrensning på 6 A.
+4. Velg **Utgangskanal** og **Kanalstrøm In**. Se trinnene flytte seg. **Bruk innstillinger** lagrer valgene i prosjektutkastet. **Avbryt** forkaster forsøket. Lagre anlegget på vanlig måte for å beholde endringene.
+5. Kontroller montasje, betingelser og tider under **Grunnlag**. Hvert symbol representerer én kanal. Felles signaler, total last og temperatur for modulen må kontrolleres samlet.
+
+[ABB EPD24](docs/abb-epd24-innstillinger.md) · [Phoenix Contact CBM og CBMC](docs/phoenix-innstillinger.md) · [Innstillinger for AC-vern](docs/innstillingsdekning.md)
+
+### Prøvegrenser og innstillinger for AC-vern
+
+For jordfeilautomater med dokumenterte differansestrømprøver viser **Jordfeil · IΔ** et eget diagram i mA. Avlesning av en tidsgrense for jordfeil gjelder bare de angitte prøvevilkårene.
+
 For automatsikringer med identifisert IEC/EN 60898-1-grunnlag viser fanen **Prøvestrømmer I1–I5** de anvendelige typeprøvene. I₁ og I₂ er konvensjonell ikke-utløsestrøm og konvensjonell utløsestrøm. I₃ har et tidsintervall. I₄ og I₅ gjelder det magnetiske utløseområdet. For C16 er strømverdiene 18,08 A, 23,20 A, 40,80 A, 80 A og 160 A. Les tilstand og tidsvilkår på den enkelte raden. Den tilhørende produsentkurven viser hvordan et konkret produkt oppfører seg over et strømområde.
 
-For **ABB Tmax XT1N TMD** bruker ABB I1 om den termiske innstillingen og I3 om magnetutløseren. Disse betegnelsene tilhører effektbryterens utløser. Ved bruk av den medleverte termiske kurven kreves bekreftet Ir = In og produsentens angitte kaldtilstand. [ABBs karakteristikker, s. 1/24](https://library.e.abb.com/public/3690268915324a179858bc85b3a3e9af/Tmax%20XT_IEC_TECHNICAL%20CHARACTERISTICS_2020_1SDC210099D0205.pdf#page=28)
+For **ABB Tmax XT1N TMD** bruker ABB I1 om den termiske innstillingen og I3 om magnetutløseren. Disse betegnelsene tilhører effektbryterens utløser. Ved det midtre og nedre merket viser diagrammet det kalde termiske båndet skalert etter I1. Skaleringen brukes bare til tegning. Ved tidskontroll med den medleverte kurven kreves bekreftet Ir = In og produsentens angitte kaldtilstand. [ABBs karakteristikker, s. 1/24](https://library.e.abb.com/public/3690268915324a179858bc85b3a3e9af/Tmax%20XT_IEC_TECHNICAL%20CHARACTERISTICS_2020_1SDC210099D0205.pdf#page=28)
 
 For **ComPacT NSX630N med MicroLogic 2.3** gjelder de to fysiske innstillingene Ir og Isd. Ii er fast ved 6 930 A og langtidsforsinkelsen er fast ved 16 s for 6 × Ir. Langtidskurven i diagrammet er avlest fra produsentens figur for 630 A. Terskelsonene er markert. Et tidsbånd eller en dokumentert øvre tidsgrense har egen tegning og kilde. Dette gjør det mulig å se forløpet og samtidig lese hvilke tider som har grunnlag for tallfestet sammenligning. [Schneider Electric, figur på s. 243](https://productinfo.se.com/compactnsxuserguide/doca0187-compact-nsx-user-guide/English/DOCA0187EN-04.pdf#page=243)
 

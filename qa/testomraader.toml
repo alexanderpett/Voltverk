@@ -49,3 +49,7 @@
 "Utveksling og oppdatering av verndata" = ["test_vern_updates", "test_vern_etim"]
 
 "IEC, jordfeilprøver og elektroniske vern" = ["test_iec_references", "test_additional_profiles", "test_electronic_devices"]
+
+"Innstillinger per vern og kanal" = ["test_vern_settings", "test_vern_settings_ui", "test_eaton_settings"]
+
+"Sammenhengende vernkurver" = ["test_curve_steps", "test_curve_rescale", "test_curve_continuation", "test_channel_plot"]

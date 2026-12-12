@@ -209,11 +209,15 @@ for _power_factor in ("pf", "input_pf", "feedthrough_pf"):
     SUGGESTIONS[_power_factor] = ("1", "0,95", "0,9", "0,85", "0,8", "0,75", "0,7")
 
 
-def switch_state_field(field, kind):
+def switch_state_field(field, kind, data=None):
     """Show the engine's normal position without storing an override."""
     from dataclasses import replace
     if field.key != "state":
         return field
+    if kind == "breaker" and data and data.get("device_class") == "Elektronisk vern DC":
+        return replace(field, label="Kanalens normalstilling", choices=(
+            ("", "På · standard"), ("closed", "På"), ("open", "Av"), ("unknown", "Uavklart"),
+        ))
     default = "Åpen" if kind == "bus_tie" else "Lukket"
     return replace(field, choices=(("", f"{default} · standard"), *field.choices[1:]))
 
@@ -274,6 +278,8 @@ def show_required(inputs, kind, data, inherited, inactive):
         required.update(("residual_ma", "rcd_type"))
     if read("adjustable_ir") is True:
         required.add("ir_a")
+        if "magnetic_setting_a" in inputs:
+            required.add("magnetic_setting_a")
     if read("feedthrough_kw") not in (None, ""):
         required.add("feedthrough_pf")
     if read("state") in ("unknown", "invalid"):

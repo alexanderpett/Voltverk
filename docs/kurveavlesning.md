@@ -1,6 +1,16 @@
 # Avlesning av produsentkurver
 
-Figurene nedenfor viser hvordan Voltverk bruker produsentenes kurver for Siemens 5SL6, ABB S200 og S200M samt Schneider Electric Acti9 iC60 og C120. Antall utførelser og kildene til hvert poltall står i katalogoversikten. [Dekning per produktgruppe, merkestrøm og poltall](verndekning.md)
+**Antatt forløp** viser stiplede hjelpelinjer gjennom hull i kurven eller utenfor siste kjente punkt. Fjern avmerkingen for å skjule hjelpelinjene. En hjelpelinje gir ingen utløsetid, tidsmargin eller bekreftelse på selektivitet. Ved avlesning gjelder tidsgrensene og prøvevilkårene for den valgte artikkelen.
+
+Ved endret Ir kan Voltverk vise et skalert termisk bånd for ABB XT1 TMD og Eaton NZMB1-A63. Den magnetiske terskelen følger sin egen innstilling. Skaleringen brukes bare i diagrammet. Se [innstillinger og begrensninger for effektbrytere](innstillingsdekning.md).
+
+## Jordfeil · IΔ
+
+Når vernet har egne jordfeilprøver, viser **Jordfeil · IΔ** differansestrømmen i milliampere. For en jordfeilautomat på 16 A med IΔn = 30 mA tilsvarer 5 × IΔn en differansestrøm på 150 mA. Prøvene beskriver jordfeilfunksjonen. Laststrøm, kortslutningsstrøm og lysbuestrøm hører til andre vurderinger. En holdestrøm uten oppgitt tid vises bare som en grense.
+
+## Termiske kurver for automatsikringer
+
+Tabellen viser områdene som er avlest i produsentens figurer. Se [dekning per produktgruppe, merkestrøm og poltall](verndekning.md) og [elektroniske DC-vern med egen visning i × In](elektroniske-vern.md).
 
 | Produkt | Figur som er avlest | Avlest termisk område | Tidsdefinisjon |
 | --- | --- | --- | --- |
@@ -11,7 +21,7 @@ Figurene nedenfor viser hvordan Voltverk bruker produsentenes kurver for Siemens
 | Schneider Electric iC60N/H/L | CA908024E v4.1, s. 3, øvre høyre figur for 6–63 A | 1,5–3,0 × In | Total brytetid i figurens termiske område ved 30 °C og 50/60 Hz |
 | Schneider Electric C120N/H | CA908024E v4.1, s. 3, nedre venstre figur | 1,5–3,0 × In | Total brytetid i figurens termiske område ved 30 °C og 50/60 Hz |
 
-Siemens viser en felles figur for automatsikringer i den angitte familien og klassen. ABB viser felleskurver for flere merkestrømmer. Grensene for den enkelte merkestrømmen ved prøvestrømmene I1–I5 kan være snevrere. Schneider bruker forskjellige figurer for ulike merkestrømmer og standarder. For Acti9 bruker Voltverk figurene for IEC/EN 60898-1 ved 30 °C. [Artikler og grenser for total brytetid](total-brytetid-kilder.md) [Siemens s. 67–68](https://cache.industry.siemens.com/dl/files/792/45302792/att_1130773/v1/MAN_L1V30914799-01_en_en-US.pdf#page=69) · [ABB s. 1/7](https://library.e.abb.com/public/c874b174d67c4892b7d28f5b94aa48b9/B_ELSB_Cat_2022_01_MCBs.pdf#page=7) · [Schneider Electric s. 3](https://ckm-content.se.com/ckmContent/sfc/servlet.shepherd/document/download/0691H00000F9sX6QAJ#page=2)
+Siemens viser en felles figur for automatsikringer i den angitte familien og klassen. ABB viser felleskurver for flere merkestrømmer. Grensene for den enkelte merkestrømmen ved prøvestrømmene I1–I5 kan være snevrere. Schneider bruker forskjellige figurer for ulike merkestrømmer og standarder. For Acti9 bruker Voltverk figurene for IEC/EN 60898-1 ved 30 °C. [Artikler og grenser for total brytetid](total-brytetid-kilder.md) · [Siemens s. 67–68](https://cache.industry.siemens.com/dl/files/792/45302792/att_1130773/v1/MAN_L1V30914799-01_en_en-US.pdf#page=69) · [ABB s. 1/7](https://library.e.abb.com/public/c874b174d67c4892b7d28f5b94aa48b9/B_ELSB_Cat_2022_01_MCBs.pdf#page=7) · [Schneider Electric s. 3](https://ckm-content.se.com/ckmContent/sfc/servlet.shepherd/document/download/0691H00000F9sX6QAJ#page=2)
 
 ## Avlesning og presisjon
 

@@ -4,6 +4,10 @@ Velg **IEC** som fabrikat i vernvelgeren, velg en automatsikring eller en gG-sme
 
 **Skravuren viser usikkerheten mellom standardiserte prøvepunkter.** Ruter og piler viser hvilke strømmer, tidsgrenser og forsøksbetingelser som er oppgitt. Klikk på en rad under diagrammet for å se betingelsene. Ved avlesning mellom punktene forblir brytetiden uavklart.
 
+Slå av **Antatt forløp** for å skjule de stiplede hjelpelinjene. De binder sammen eller forlenger utvalgte prøvegrenser slik at du kan følge formen på kurven. En loddrett strek ved en terskel gir ingen bestemt utløsetid. Prøvepunktene og skravuren har samme betydning med og uten hjelpelinjer.
+
+Se også [avlesning av produsentkurver og jordfeilprøver](kurveavlesning.md) og [hvilke vern som kan stilles inn](innstillingsdekning.md).
+
 ## Hvorfor 160 A ikke er en garantert startstrøm for C16
 
 En kald C16-automat har to ulike magnetiske prøver. Ved 80 A (5 × In) skal den holde i 0,1 s. Ved 160 A (10 × In) skal den løse ut på under 0,1 s. Allerede mellom disse punktene kan den løse ut momentant. En vurdering av motorstart krever også strømforløp, varighet, termisk tilstand og produktets egne grenser.

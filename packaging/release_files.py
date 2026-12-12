@@ -6,6 +6,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_ICONS = ("assets/voltverk-16.png", "assets/voltverk-32.png", "assets/voltverk.ico", "assets/voltverk.svg")
 GUIDE_FILES = (
+    "docs/abb-epd24-innstillinger.md", "docs/phoenix-innstillinger.md", "docs/innstillingsdekning.md",
     "docs/vernbibliotek.md", "docs/vernformater.md", "docs/elektroniske-vern.md", "docs/iec-referanser.md",
     "docs/iec-c16.png", "docs/iec-gg16.png", "docs/nye-vern.md", "docs/ovelser.md",
     "docs/abb-epd.png", "docs/phoenix-cbm.png",
@@ -23,6 +24,7 @@ GUIDE_FILES = (
     "docs/vernkoordinering.png", "docs/vernvalg.png", "docs/automatsikring-C16.png", "docs/kabelvern-C16-avvik.png", "docs/nsx630n.png",
 )
 PUBLIC_PROJECTS = (
+    "examples/Elektroniske-vern-24V.voltverk",
     "examples/Motortavle.voltverk",
     "examples/AB-fordeling.voltverk", "examples/Selektivitet.voltverk",
     "examples/Automatsikring-C16.voltverk", "examples/NSX630N.voltverk",
@@ -30,6 +32,9 @@ PUBLIC_PROJECTS = (
     "examples/Lysbuestudie-690V.voltverk", "examples/Febdok-referanse-230V-IT.voltverk", "examples/Lysbuestudie-8-cal.voltverk",
 )
 PUBLIC_TESTS = (
+    "tests/test_curve_steps.py", "tests/test_curve_rescale.py", "tests/test_curve_continuation.py",
+    "tests/test_vern_settings.py", "tests/test_vern_settings_ui.py", "tests/test_eaton_settings.py",
+    "tests/test_channel_plot.py",
     "tests/test_vern_etim.py", "tests/test_vern_updates.py", "tests/test_additional_profiles.py",
     "tests/test_electronic_devices.py", "tests/test_iec_references.py",
     "tests/test_app_settings.py", "tests/test_editor_connections.py", "tests/test_form_suggestions.py",

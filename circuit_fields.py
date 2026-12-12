@@ -63,6 +63,7 @@ from inspector import (
     VOLTAGE,
     Field,
     electronic_channel_fields,
+    trip_inputs,
 )
 
 F = Field
@@ -614,7 +615,7 @@ def _groups_for(project, scope, obj):
         return [
             ("Vern", [
                 ("Utgangskanal", (*electronic_channel_fields(data), STATE),
-                 "Bruk «Velg vern…» for å bytte kanalstrøm og utkoblingsdata."),
+                 "" if data.get("dc_trip_points") else "Velg vern for å hente kanalinnstillinger og utkoblingstider."),
                 course,
             ]),
             ("Utløsedata", [
@@ -904,7 +905,8 @@ class _Page(ttk.Frame):
 class CircuitFields:
     """Typed tabs for one object. values() returns edits, with None for explicit clearing."""
 
-    def __init__(self, parent, project, selection, *, results=None, cable_layout=None):
+    def __init__(self, parent, project, selection, *, results=None, cable_layout=None, on_product_change=None):
+        self.product_settings = None
         self.parent = parent
         self.project = project
         self.selection = tuple(selection)
@@ -979,8 +981,8 @@ class CircuitFields:
                 if self.kind == "edge" and self.data.get("kind", "cable") == "cable":
                     self._add_installed_cable(page)
                 if gear_type(self.kind, self.data) == "electronic_dc":
-                    from vern_electronic import channel_details
-                    details = channel_details(self.data)
+                    from vern_settings_ui import channel_readouts
+                    details = channel_readouts(self.data, editable=on_product_change is not None)
                     if details:
                         block = page.block("Valgt elektronisk vern")
                         for row, (caption, value) in enumerate(details):
@@ -989,7 +991,22 @@ class CircuitFields:
                 block = page.block(group_title)
                 if title == SHOCK_TAB and group_title in {info[0] for info in SHOCK_METHODS.values()}:
                     shock_blocks[group_title] = block
+                controls = None
+                if on_product_change and group_title == "Verninnstilling":
+                    inputs = trip_inputs(self.data, self.effective.get("system"))
+                    fields = (RATING, *inputs, *(f for f in fields if f != RATING and f not in TRIP_SETTING))
+                    if not inputs:
+                        from vern_settings_ui import TripSettings
+                        controls = TripSettings
+                elif on_product_change and group_title == "Utgangskanal" and self.data.get("dc_trip_points"):
+                    from vern_settings_ui import ProductSettings
+                    controls = ProductSettings
                 self._fill_group(page, block, fields, hint, title, group_title)
+                if controls:
+                    self.product_settings = controls(block, self.data, on_product_change, on_help=page.help_text.set)
+                    for form in (block, self.product_settings.inputs):
+                        form.columnconfigure(0, minsize=field_label_width(form, "") + 10)
+                    self.product_settings.grid(row=len(fields), column=0, columnspan=2, sticky="ew", pady=(2, 0))
                 if title == "Fordeling":
                     if group_title == "Data for fordelingen":
                         self.result_group = page.block("Belastning i valgt driftsbilde")
@@ -1343,7 +1360,7 @@ class CircuitFields:
         return val
 
     def _add_field(self, page, group, row, field):
-        field = switch_state_field(field, self.kind)
+        field = switch_state_field(field, self.kind, self.data)
         key = field.key
         if key in self.fields:
             raise ValueError(f"Dobbelt felt {key}")

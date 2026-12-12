@@ -920,7 +920,8 @@ class CircuitEditor(tk.Toplevel):
                 from cable_editor_ui import CablePage
                 self.cable = CablePage(self, self.book)
             self.fields = CircuitFields(
-                self.book, self.session.project, self.key, results=self.results, cable_layout=self.cable
+                self.book, self.session.project, self.key, results=self.results, cable_layout=self.cable,
+                on_product_change=self._change_product_setting,
             )
             self._endpoint_navigation()
             if self.fields.is_upstream:
@@ -1065,6 +1066,31 @@ class CircuitEditor(tk.Toplevel):
         idx = self.lookup.current()
         if idx >= 0:
             self.navigate(self.choices[idx])
+
+    def _change_product_setting(self, key, value):
+        """Keep the selected settings and curve together in this circuit draft."""
+        from inspector import affected_trip_fields, edited_setting
+
+        if self.read_only or self.building or not self.commit_fields():
+            return False
+        page = self.fields.pages["Vern"]
+        origin = page.view.yview()[0]
+        try:
+            updated = edited_setting(self.obj["data"], key, value)
+        except ValueError as exc:
+            self.pending_message = str(exc)
+        else:
+            if any(k in self.obj["data"] and k not in updated for k in affected_trip_fields({key})):
+                self.pending_message = "Bekreft utløserdata på nytt etter endring av innstillingen."
+            self.session.change_data(self.key, updated)
+            self.results = None
+        self.render()
+        self.update_idletasks()
+        self.fields.pages["Vern"].view.yview_moveto(origin)
+        if self.fields.product_settings:
+            control = self.fields.product_settings.widgets.get(key)
+            if control:
+                control.focus_set()
 
     def _change_gear_type(self, _event):
         old = gear_type(self.obj.get("kind"), self.obj["data"])
@@ -1258,7 +1284,7 @@ class CircuitEditor(tk.Toplevel):
         for row in available:
             b = row["available_energy_binding"]
             labels = {"rating": "In", "ir_a": "Ir", "tr_s": "tr", "isd_a": "Isd", "short_delay_s": "tsd",
-                      "short_i2t": "I²t", "ii_a": "Ii", "magnetic_setting_a": "Im"}
+                      "short_i2t": "I²t", "ii_a": "Ii", "magnetic_setting_a": "Ii"}
             settings = ", ".join(f"{labels[k]} = {v}" for k, v in b["settings"].items())
             ranges = "\n".join(f"{kind}: {fmt(bound['min_a'])}–{fmt(bound['max_a'])} A ved {fmt(bound['voltage_v'])} V"
                                for kind, bound in b["ranges"].items())

@@ -1401,3 +1401,66 @@ tests = [
     "test_electronic_devices.ElectronicInstallation.test_manual_article_change_invalidates_channel_and_product_evidence",
     "test_electronic_devices.ElectronicInstallation.test_channel_selection_form_save_reopen_and_change_type",
 ]
+
+[[cases]]
+id = "STRESS-VERN-PANEL"
+role = "stress"
+state = "automated"
+check = "Kontroller utgangskanal, profilbytte, IO-Link, FIX og avleste strømverdier ved redigering og ny åpning."
+boundary = "Ett symbol representerer én avgang. Felles signaler og temperaturgrenser krever kontroll på modulnivå."
+tests = [
+    "test_vern_settings.ChannelSettings.test_full_profile_at_every_dial_position",
+    "test_vern_settings.ChannelSettings.test_abb_staggered_start_and_current_limit_are_not_trip_settings",
+    "test_vern_settings.ChannelSettings.test_phoenix_signals_no_c_fixed_and_io_link_controls",
+    "test_vern_settings.ChannelSettings.test_profile_change_discards_installed_timing_without_losing_project_data",
+    "test_vern_settings.ChannelSettings.test_reject_invalid_choices_mixed_catalogues_and_ambiguous_replacements",
+    "test_vern_settings.ChannelSettings.test_future_channel_product_uses_only_its_declared_options",
+    "test_vern_settings.ChannelSettings.test_reselect_eaton_preserves_continuous_values_without_extrapolation",
+    "test_vern_settings_ui.InstalledControls.test_channel_controls_follow_rating_and_survive_save_load",
+    "test_vern_settings_ui.InstalledControls.test_cancel_type_change_readonly_and_invalid_pending_edit",
+    "test_vern_settings_ui.InstalledControls.test_order_option_locks_current_and_iol_controls_are_product_specific",
+    "test_vern_settings_ui.InstalledControls.test_inspector_applies_in_one_reversible_action",
+    "test_vern_settings_ui.InstalledControls.test_eaton_installed_settings_allow_decimal_intermediate_values",
+    "test_vern_settings_ui.InstalledControls.test_documented_ac_dials_follow_long_time_pickup_and_i2t",
+    "test_vern_settings_ui.InstalledControls.test_inspector_keeps_independent_switch_choices_and_clears_dependent_pickup",
+    "test_eaton_settings.EatonSettingTests.test_installed_readings_are_independent_and_do_not_create_dial_steps",
+    "test_eaton_settings.EatonSettingTests.test_closed_limits_and_invalid_values",
+    "test_eaton_settings.EatonSettingTests.test_matching_product_and_ratings_are_required",
+    "test_eaton_settings.EatonSettingTests.test_no_automatic_time_and_no_maximum_setting_selectivity_at_intermediate_values",
+]
+
+[[cases]]
+id = "STRESS-VERN-STEPS"
+role = "stress"
+state = "automated"
+check = "Kontroller terskler, antatte fortsettelser, tidsområder, kanalstrøm, sammenligningskurver og differansestrøm."
+boundary = "Visning, grenseprøver og lagring. Ingen antatt tid eller skalert kurve skal benyttes til beregning av selektivitet eller lysbue."
+tests = [
+    "test_curve_steps.ElectronicSteps.test_e4_strict_thresholds_use_highest_exceeded_step",
+    "test_curve_steps.ElectronicSteps.test_cbm_typical_times_and_bands_stop_at_channel_limit",
+    "test_curve_steps.ElectronicSteps.test_cbmc_short_time_is_only_an_upper_bound",
+    "test_curve_steps.ElectronicSteps.test_a4_and_tb101_three_second_plateau_ends_at_the_device_limit",
+    "test_curve_steps.ElectronicSteps.test_changed_series_or_source_only_gets_illustrative_joins",
+    "test_curve_steps.ElectronicSteps.test_replaced_or_incompatible_curve_cannot_supply_steps",
+    "test_curve_steps.ElectronicSteps.test_invalid_current_does_not_generate_a_readout",
+    "test_curve_steps.ElectronicSteps.test_all_75_projected_presets_preserve_separation_from_clearing_evidence",
+    "test_curve_rescale.ThermalDisplayTest.test_abb_manual_1_24_axes_are_multiples_of_i1_not_i3",
+    "test_curve_rescale.ThermalDisplayTest.test_eaton_curve_051_uses_ir_and_independent_ii",
+    "test_curve_rescale.ThermalDisplayTest.test_no_replacement_or_unverified_curve",
+    "test_curve_rescale.ThermalDisplayTest.test_eaton_rejects_dial_conflicts",
+    "test_curve_continuation.ContinuationTests.test_cold_reference_no_warm_merge_no_inferred_times",
+    "test_curve_continuation.ContinuationTests.test_gG_minimum_and_maximum_gates_remain_separate",
+    "test_curve_continuation.ContinuationTests.test_product_pickup_dominates_iec_and_existing_graphics_are_not_bridged",
+    "test_curve_continuation.ContinuationTests.test_ir_and_ii_follow_current_setting_without_closing_a_real_gap",
+    "test_curve_continuation.ContinuationTests.test_current_only_and_time_only_use_axis_projections",
+    "test_curve_continuation.ContinuationTests.test_all_bundled_characteristics_have_a_separate_plot_path",
+    "test_curve_continuation.ResidualTests.test_residual_axis_is_separate_and_in_amperes",
+    "test_curve_continuation.ResidualTests.test_selective_bounds_include_500_amperes_not_milliamperes",
+    "test_curve_continuation.ResidualTests.test_invalid_current_binding_or_partial_data_suppresses_residual_view",
+    "test_channel_plot.ChannelChart.test_normalized_comparison_and_markers_are_not_installed_equipment",
+    "test_channel_plot.ChannelChart.test_adjust_and_commit_one_channel_only",
+    "test_channel_plot.ChannelChart.test_read_only_or_cancel_does_not_alter_the_profile",
+    "test_channel_plot.ChannelChart.test_scaled_ac_display_survives_edit_without_creating_a_time_band",
+    "test_channel_plot.ChannelChart.test_residual_plot_in_milliamperes",
+    "test_channel_plot.ChannelChart.test_selector_follows_channel_rating_after_adjustment",
+]

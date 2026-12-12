@@ -225,7 +225,7 @@ def voltage_conflict(data, voltage):
     return ""
 
 
-def channel_details(data):
+def channel_details(data, *, include_rating=True):
     """Readouts for one installed channel. Re-selecting the profile also changes its evidence."""
     if not data.get("dc_trip_points") or not _valid(data.get("rating")):
         return []
@@ -233,8 +233,9 @@ def channel_details(data):
         ("Produkt", " ".join(str(data[key]) for key in ("manufacturer", "model") if data.get(key))),
         ("Bestillingsnummer", data.get("order_code")),
         ("Antall kanaler", data.get("dc_channels")),
-        ("Valgt kanalstrøm In", _fmt(data["rating"]) + " A"),
     ]
+    if include_rating:
+        rows.append(("Valgt kanalstrøm In", _fmt(data["rating"]) + " A"))
     limits = _voltage_limits(data)
     if limits:
         rows.append(("Driftsspenning", f"{_fmt(limits[0])}–{_fmt(limits[1])} V DC"))

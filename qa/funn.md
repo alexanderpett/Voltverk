@@ -47,6 +47,14 @@ Etter endring av en Acti9-kurve kunne den tidligere øvre brytetiden følge med.
 
 For elektroniske vern på 24 V tester vi også overgang til feil spenningsområde eller AC etter valg. Kontrollen følger vernet gjennom [lagring, gjenåpning og typebytte](../tests/test_electronic_devices.py). Samlet belastning på en flerkanalsmodul må fremdeles vurderes separat.
 
+## Sammenhengende kurver og utstyrsspesifikke innstillinger
+
+Punktvisningen gjorde de tidsstyrte trinnene vanskelige å lese. [Terskelprøvene](../tests/test_curve_steps.py) kontrollerer nå åpne grenser og oppgitte tidsområder. På CBM begrenses det fargede tidsområdet til det typiske strømbegrensningsnivået. Den stiplede fortsettelsen gir ingen avlesbar tid. Grensene for elektronisk utkobling brukes ikke som dokumentert total brytetid.
+
+[Prøver i vinduet](../tests/test_channel_plot.py) kontrollerer at referansekurver og markører forblir lokale, og at skifte av kanalstrøm bytter hele profilen. [Innstillingstestene](../tests/test_vern_settings_ui.py) følger valg gjennom redigering, lagring, gjenåpning og angre.
+
+Vernvelgeren viste opprinnelig 4 A etter at brukeren hadde justert CBM E8 til 0,5 A i diagrammet. Regresjonstesten kontrollerer at rad, aktivt strømfilter og valgt profil følger den nye innstillingen helt frem til «Bruk justeringer».
+
 ## Forhold som fortsatt trenger underlag
 
 Total brytetid for ABB S200M og spenningsfall og feilstrøm gjennom 690/230 V-matingen står fortsatt åpne. De fire installasjonsverifikasjonene i matrisen trenger også ytterligere anleggsdokumentasjon. [Forutsetninger og sammenligninger](../docs/febdok-referanse.md)

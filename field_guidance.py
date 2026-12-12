@@ -82,7 +82,7 @@ for rows in (
     _group("i2_rule_ref", "Dokument, utgave og punkt", "Angi kravet til forholdet mellom vernets konvensjonelle utløsestrøm og kabelens strømføringsevne i denne kursen."),
     _group("i2_setting_a", "Fra utløserens datablad", "Angi Ir som den dokumenterte I₂-verdien gjelder ved. Kontrollen bruker den aktuelle innstillingen."),
     _group("i2_time_s", "Fra produsentens prøvedata", "Konvensjonell prøvetid for oppgitt I₂ i sekunder. Se prøvetiden i verndokumentasjonen."),
-    _group("rating ir_a i2_a", "Fra verndata", "Bruk vernets merkedata eller faktiske utløserinnstilling. «Velg vern…» henter apparatdata fra produktbiblioteket."),
+    _group("rating ir_a magnetic_setting_a i2_a", "Fra verndata", "Bruk vernets merkedata eller faktiske utløserinnstilling. «Velg vern…» henter apparatdata fra produktbiblioteket."),
     _group("iz neutral_iz", "Fra korrigert kabelgrunnlag", "Bruk strømføringsevnen etter korreksjon for den aktuelle lederens forlegning, omgivelsestemperatur og gruppering."),
     _group("rho neutral_rho ext_rho dc_rho_max", "Fra kabelens lederdata", "Oppgi resistivitet for angitt materiale og temperatur i Ω·mm²/m. Kabelvelgeren kan hente dokumenterte lederdata."),
     _group("x_ohm_km neutral_x_ohm_km ext_x_ohm_km ac_r_hot ac_r_cold mesh_op_r_km", "Fra kabelens impedansdata", "Hent lederens impedanskomponent fra kabeldata ved angitt temperatur og frekvens. Skriv i Ω/km."),

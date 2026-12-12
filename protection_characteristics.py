@@ -57,9 +57,26 @@ def _supported(data):
             and data.get("operating_system") == "AC")
 
 
-def _eaton(data):
-    return (data.get("manufacturer") == "Eaton" and data.get("order_code") == "259077"
-            and _number(data.get("rating")) == 63 and data.get("operating_system") == "AC")
+def setting_ranges(data, system=None):
+    """Closed bounds for registering actual settings, without inferring detents."""
+    if system not in (None, "", "AC", "AC1", "AC3"):
+        return {}
+    if (data.get("manufacturer") != "Eaton" or data.get("order_code") != "259077"
+            or data.get("model") != "NZMB1-A63" or _number(data.get("poles")) != 3
+            or _number(data.get("rating")) != 63 or data.get("operating_system") != "AC"
+            or data.get("adjustable_ir") is not True or data.get("protection_model")):
+        return {}
+    # Eaton CA013003EN (2024), p. 58, 259077. Ii = 6–10 × In, independent of Ir.
+    # https://www.eaton.com/gr/en-gb/skuPage.259077.html gives 378 A for
+    # non-delayed release, but 380 A in a separate Ii field. Use the catalogue
+    # multiplier and the matching explicit 378 A. No time follows from either.
+    bounds = {"ir_a": (50, 63), "magnetic_setting_a": (378, 630)}
+    for key, field in (("ir_a", "thermal_setting_range_a"), ("magnetic_setting_a", "magnetic_setting_range_a")):
+        declared = data.get(field)
+        if declared is not None and (not isinstance(declared, (list, tuple))
+                                     or tuple(map(_number, declared)) != bounds[key]):
+            return {}
+    return bounds
 
 
 def _xt1_current(data):
@@ -95,8 +112,8 @@ def setting_options(data, system=None):
         return xt4.options(data) if system != "AC1" else {}
     if nsx.supported(data):
         return nsx.options(data)
-    if _eaton(data):
-        return {"ir_a": (50, 63), "magnetic_setting_a": (378, 630)}
+    if ranges := setting_ranges(data, system):
+        return ranges
     xt1 = _xt1_current(data)
     if xt1:
         return {"ir_a": _multiples(xt1, (.7, .85, 1))} if system != "AC1" else {}
@@ -121,8 +138,8 @@ def setting_defaults(data):
                 "short_delay_s": .1, "ii_a": 10 * amps}
     if nsx.supported(data):
         return {"ir_a": 630, "isd_a": 5 * (_number(data.get("ir_a")) or 630)}
-    if _eaton(data):
-        return {"ir_a": 63, "magnetic_setting_a": 630}
+    if ranges := setting_ranges(data):
+        return {key: high for key, (_, high) in ranges.items()}
     xt1 = _xt1_current(data)
     if xt1:
         return {"ir_a": xt1}
@@ -135,6 +152,14 @@ def setting_defaults(data):
 
 def apply_setting(data, key, value):
     """Apply one physical dial, preserving an Ir-relative S setting where applicable."""
+    bounds = setting_ranges(data).get(key)
+    if bounds:
+        low, high = bounds
+        amps = _number(value)
+        if amps is None or not low <= amps <= high:
+            name = "Ir" if key == "ir_a" else "Ii"
+            raise ValueError(f"Oppgi avlest {name} i området {low}–{high} A.")
+        return {**data, key: amps}
     values = setting_options(data).get(key, ())
     if value not in ("off", "on"):
         try:

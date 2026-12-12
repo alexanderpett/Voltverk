@@ -2,7 +2,13 @@
 
 Marker vernet i enlinjeskjemaet og klikk **Velg vern…** i egenskapspanelet. Søk etter artikkelnummer, for eksempel **2905744**, og velg kanalstrøm. Bruk ett vernsymbol per beskyttet avgang. En fysisk åttekanalsenhet kan ha forskjellige innstillinger på de åtte kanalene. Gi derfor hver avgang en entydig identifikasjon.
 
-Biblioteket har 75 kanalprofiler for 17 artikler fra ABB og Phoenix Contact. Hver profil viser produsentens utkoblingsdata og forutsetninger. Punktene i strøm–tid-diagrammet viser terskler og angitte tider. Et **>** betyr at strømmen må overstige den viste verdien. Voltverk interpolerer ikke mellom tersklene.
+Biblioteket har 75 kanalprofiler for 17 artikler fra ABB og Phoenix Contact. Velg **Utgangskanal** på flerkanalsvern og **Kanalstrøm In** der strømmen kan stilles inn. Kurven følger den valgte kanalprofilen. Se [ABB EPD24](abb-epd24-innstillinger.md), [Phoenix Contact CBM og CBMC](phoenix-innstillinger.md) og [innstillinger for AC-vern](innstillingsdekning.md).
+
+## Sammenlign to kanalinnstillinger
+
+- Under **Sammenlign DC-vern** kan du legge en ekstra kurve over den valgte. Sammenligningen bytter ikke vern i anlegget. **Innkoblingsstrøm** og **Ik i kabelenden** legger bare til markører.
+- Når diagrammet bare viser elektroniske DC-vern, kan **× In** vise hver kurve i forhold til sin egen kanalstrøm. Ved 1,5 × In er strømmen 3 A for en 2 A-kanal og 9 A for en 6 A-kanal. Markørene følger valgt vern. Under diagrammet vises avlesningsstrømmen for begge vernene. Slå av **× In** for å sammenligne ved samme strøm i ampere.
+- Trinnene viser produktets oppgitte områder og tider. **>** betyr at terskelen må overskrides. Voltverk interpolerer ingen tider mellom trinnene. Slå av **Antatt forløp** for å skjule stiplede hjelpelinjer. En forlengelse forbi typisk strømbegrensning gir ingen bekreftet utkoblingstid.
 
 ## Prøv Phoenix Contact CBM E8 med 2 A på én kanal
 
@@ -11,7 +17,7 @@ Velg **CBM E8 24DC/0.5-10A NO-R** med **2 A** og åpne strøm–tid-diagrammet f
 | Strøm i kanalen | Oppgitt utkoblingstid |
 | --- | --- |
 | 2,2 til og med 2,6 A | 29,5–30,5 s, typisk 30 s |
-| Over 2,6 A | 5–50 ms, typisk 20 ms |
+| Over 2,6 A og opp til typisk strømbegrensning | 5–50 ms, typisk 20 ms |
 
 Strømbegrensningen ved 2 A innstilling er typisk 3 A. Produsenten angir 300 A kortslutningskoblingsevne for enheten. Dette er tre forskjellige størrelser. Kontroller strømforsyningens maksimale strøm og behov for forankoblet sikring. For 80 A samlet kreves dobbel IN+ med minst 2 × 6 mm² og hensyn til temperatur. Ved 40, 50, 60 og 70 °C oppgir produsenten henholdsvis 80, 60, 50 og 40 A.
 

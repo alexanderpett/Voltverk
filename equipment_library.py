@@ -1289,9 +1289,18 @@ class EquipmentDialog:
         if self.pages is not None and self.pages.index("current") != 1:
             return
         row = self.current()
-        if row and self.screening and row["kind"] == "rcd":
-            self.canvas.delete("all")
-            self.study_legend = "Jordfeilbryter · se eget overstrømsvern for strøm–tid-kurve."
+        if row and row["kind"] == "rcd":
+            from coordination_plot import residual_plot
+            from protection_picker import characteristic_data
+            data = self.plot_data(row)
+            if self.screening:
+                data = characteristic_data(data, self.screening.context)
+            records = [data]
+            if self.pinned and self.pinned["kind"] == "rcd" and self.pinned["id"] != row["id"]:
+                extra = self.plot_data(self.pinned)
+                records.append(characteristic_data(extra, self.screening.context) if self.screening else extra)
+            residual_plot(self.canvas, records)
+            self.study_legend = "Jordfeilbryter · differansestrøm i mA. Se eget overstrømsvern for fasefeil."
             self.legend.configure(text=self.study_legend)
         elif row and self.screening:
             from coordination_plot import device_letter, plot
@@ -1309,7 +1318,7 @@ class EquipmentDialog:
                 terminal = screen.context["terminal_by_device"].get(node["id"], screen.context)
                 evidence = characteristic_data(data, terminal)
                 letter = device_letter(i)
-                series.append((letter, curve_evidence(evidence, terminal.get("system")), data))
+                series.append((letter, curve_evidence(evidence, terminal.get("system")), evidence))
                 names.append(f"{letter} · {row['name'] if i == 0 else node['data'].get('tag') or node['name']}")
             self.study_legend = "     ".join(names)
             self.legend.configure(text=self.study_legend)
@@ -1320,7 +1329,7 @@ class EquipmentDialog:
                 self.plot_data(row),
                 self.load,
                 self.plot_data(self.pinned)
-                if self.pinned and self.pinned["id"] != row["id"]
+                if self.pinned and self.pinned["kind"] != "rcd" and self.pinned["id"] != row["id"]
                 else None,
                 context=self.context,
             )
@@ -1347,7 +1356,8 @@ class EquipmentDialog:
         )
         self.pin_button.state(
             ["!disabled"]
-            if self.pinned or d.get("curve_points") or d.get("instantaneous_a")
+            if self.pinned or d.get("curve_points") or d.get("instantaneous_a") or d.get("dc_trip_points")
+            or d.get("reference_family") or d.get("residual_tests") or d.get("protection_model")
             else ["disabled"]
         )
         self.legend.configure(
@@ -1494,7 +1504,25 @@ class EquipmentDialog:
             device = next(n for n in changed["nodes"] if n["id"] == selection[1])
             self.staged_screen = Screening(changed, device)
             self.staged_screen.set_catalogue(profiles)
-            self.details()
+            data = device["data"]
+            if data.get("dc_trip_points") and data["rating"] != row["data"].get("rating"):
+                # A different dial position is a different catalogue profile.
+                # Keep the staged results and main row on the same channel current.
+                target = next(r for r in profiles if r["id"] == data["equipment_profile_id"])
+                self.staged_id = target["id"]
+                self._filtering = True
+                try:
+                    self.fit_filter.set("Alle")
+                    if self.filters["rating"].get() != "Alle":
+                        self.filters["rating"].set(facet_value(target, "rating"))
+                    if not filter_profiles([target], model=self.filters["model"].get()):
+                        self.filters["model"].set(data["order_code"])
+                finally:
+                    self._filtering = False
+                self.refresh(focus=self.staged_id)
+                self.tree.see(self.staged_id)
+            else:
+                self.details()
 
     def use(self):
         row = self.current()
@@ -1622,7 +1650,8 @@ def manage_equipment(master):
 
 def apply_equipment(node, profile):
     """Copy apparatus data while retaining the drawing's instance and case fields."""
-    from protection_characteristics import SETTING_KEYS, setting_options
+    from protection_characteristics import SETTING_KEYS, setting_options, setting_ranges
+    from vern_settings import PRODUCT_KEYS, retained_settings, same_product
 
     row = validate_profile(profile)
     if node["kind"] != row["kind"]:
@@ -1723,6 +1752,7 @@ def apply_equipment(node, profile):
             "start_case",
         )
     )
+    identity.update(PRODUCT_KEYS)
     identity.update(("order_code", "catalogue_version", "reference_family", "pole_configuration",
                      "residual_tests", "residual_conditions", "residual_ref", "dc_trip_points", "dc_channels",
                      "dc_module_max_a", "dc_settings_a", "dc_limit_factor", "dc_switching_capacity_a",
@@ -1755,7 +1785,7 @@ def apply_equipment(node, profile):
     values = {
         k: v
         for k, v in row["data"].items()
-        if k not in instance
+        if k not in instance and k not in PRODUCT_KEYS
         and not k.startswith("skip_")
         and k not in ("equipment_profile_fields", "bound_device_id", "dc_connection_ref")
     }
@@ -1764,6 +1794,11 @@ def apply_equipment(node, profile):
     # The same physical device retains its confirmed settings. A product
     # replacement starts with the new unit's own data and adjustment ranges.
     previous = node["data"]
+    if same_product(previous, values):
+        keep.update(retained_settings(previous, values))
+        if "description" in previous and "description" not in old and "equipment_profile_fields" in previous:
+            keep["description"] = previous["description"]
+            values.pop("description", None)
     if (previous.get("equipment_profile_id") == row["id"]
             and previous.get("rating") == values.get("rating") and values.get("adjustable_ir")):
         from engine import number, protection_current
@@ -1771,13 +1806,17 @@ def apply_equipment(node, profile):
         candidate = protection_current({**values, "ir_a": previous.get("ir_a")})
         if candidate is not None:
             keep["ir_a"] = candidate
-        options = setting_options({**values, **keep, "short_i2t": previous.get("short_i2t")})
+        active = {**values, **keep, "short_i2t": previous.get("short_i2t")}
+        options = setting_options(active)
+        ranges = setting_ranges(active)
         for key in (*SETTING_KEYS, "magnetic_setting_a"):
             if key == "ir_a" or key not in previous:
                 continue
             raw = previous[key]
             candidate = raw if raw in ("on", "off") else number(previous, key, zero=True)
-            if candidate is not None and candidate in options.get(key, ()):
+            bounds = ranges.get(key)
+            in_range = bounds and isinstance(candidate, (float, int)) and bounds[0] <= candidate <= bounds[1]
+            if candidate is not None and (candidate in options.get(key, ()) or in_range):
                 keep[key] = candidate
     if isinstance(keep.get("febdok_equipment"), dict) and keep["febdok_equipment"].get("status") == "source":
         keep["febdok_equipment"]["status"] = "replaced"

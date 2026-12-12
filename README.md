@@ -29,9 +29,11 @@
 | [![Prøvestrømmene I1–I5 og motorstart i C16-diagrammet](docs/automatsikring-C16.png)](docs/automatsikring-C16.png) | [![Strøm–tid-diagram og tidsmarginer for tre effektbrytere](docs/vernkoordinering.png)](docs/vernkoordinering.png) |
 | Sammenlign motorens startstrøm med kurven for **Siemens 5SL6** og kabelens strømføringsevne. | Ved **10 kA** skiller det **60 ms** mellom Q3 og Q2. Prøv å endre forsinkelsen på Q2. |
 
-| [ABB EPD24](docs/elektroniske-vern.md) | [Phoenix Contact CBM E8](docs/elektroniske-vern.md) |
+[**Prøv 24 V-eksemplet**](examples/Elektroniske-vern-24V.voltverk) · Velg Q1 og sammenlign med CBM E8 på 4 A. Bytt mellom ampere og × In. Skjul de stiplede hjelpelinjene med **Antatt forløp**.
+
+| [ABB EPD24-E4 og CBM E8](docs/abb-epd24-innstillinger.md) | [Phoenix Contact CBM E8](docs/phoenix-innstillinger.md) |
 | :--- | :--- |
-| [![ABB EPD24 med 4 A kanal og typisk overlasttid ved 4,4 A](docs/abb-epd.png)](docs/abb-epd.png) | [![Phoenix Contact CBM E8 med to dokumenterte terskler ved 4 A kanalinnstilling](docs/phoenix-cbm.png)](docs/phoenix-cbm.png) |
+| [![ABB EPD24-E4 og Phoenix CBM E8 med 4 A per kanal, startstrøm og Ik i kabelenden](docs/abb-epd.png)](docs/abb-epd.png) | [![Phoenix Contact CBM E8 med to dokumenterte terskler ved 4 A kanalinnstilling](docs/phoenix-cbm.png)](docs/phoenix-cbm.png) |
 
 [Slik leser du kurvene](docs/kurveavlesning.md) · [Kilder for total brytetid](docs/total-brytetid-kilder.md)
 

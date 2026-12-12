@@ -204,9 +204,11 @@ def curve_evidence(data, system=None):
                                                    "graphic"))
     if not bus:
         notes.append("Strømart ved vernestedet er ikke angitt.")
-    if not bands:
-        notes.append("Ingen dokumentert tidskurve ved de valgte innstillingene.")
     mcb_tests = display_points(effective, system)
+    if mcb_tests and effective.get("dc_trip_points"):
+        notes.append("Elektronisk utkobling per kanal. Total brytetid må dokumenteres separat.")
+    elif not bands:
+        notes.append("Ingen dokumentert tidskurve ved de valgte innstillingene.")
     windows = ()
     if (bus or family) != "DC" and not (bands or transitions or thresholds or limits):
         windows = display_windows(mcb_tests)

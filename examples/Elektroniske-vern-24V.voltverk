@@ -1,0 +1,321 @@
+{
+  "version": 2,
+  "name": "Øvingsanlegg · to kanaler på 24 V DC",
+  "settings": {
+    "defaults": {
+      "system": "DC",
+      "voltage": 24
+    }
+  },
+  "nodes": [
+    {
+      "id": "S1",
+      "kind": "source",
+      "name": "Strømforsyning",
+      "x": 160,
+      "y": 110,
+      "data": {
+        "tag": "S1",
+        "voltage": 24,
+        "system": "DC",
+        "source_type": "dc"
+      }
+    },
+    {
+      "id": "T1",
+      "kind": "board",
+      "name": "Styrestrøm",
+      "x": 160,
+      "y": 300,
+      "data": {
+        "tag": "T1",
+        "capacity": 24,
+        "existing_a": 0
+      }
+    },
+    {
+      "id": "Q1",
+      "kind": "breaker",
+      "name": "Ventiler",
+      "x": 460,
+      "y": 185,
+      "data": {
+        "tag": "Q1",
+        "manufacturer": "ABB",
+        "model": "EPD24-E4 1-10",
+        "order_code": "2CDE601102R0110",
+        "etim_class": "EC003538",
+        "etim_release": "10.0",
+        "equipment_ref": "https://new.abb.com/products/2CDE601102R0110/epd24-e4-1-10",
+        "device_class": "Elektronisk vern DC",
+        "operating_system": "DC",
+        "product_standard": "UL 2367",
+        "trip_class": "Elektronisk",
+        "rating": 4.0,
+        "poles": 1,
+        "curve_setting_a": 4,
+        "dc_nominal_v": 24,
+        "dc_channels": 4,
+        "dc_module_max_a": 40,
+        "dc_settings_a": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "dc_voltage_range_v": [
+          18,
+          30
+        ],
+        "dc_trip_points": [
+          {
+            "label": "T1",
+            "current_a": 4.2,
+            "upper_s": 3,
+            "outcome": "Typisk trinntid",
+            "condition": "I > 1,05 × In ved 23 °C. Punktet markerer terskelen.",
+            "lower_s": 3,
+            "above_threshold": true
+          },
+          {
+            "label": "T2",
+            "current_a": 5.4,
+            "upper_s": 0.5,
+            "outcome": "Typisk trinntid",
+            "condition": "I > 1,35 × In ved 23 °C. Punktet markerer terskelen.",
+            "lower_s": 0.5,
+            "above_threshold": true
+          },
+          {
+            "label": "T3",
+            "current_a": 8,
+            "upper_s": 0.1,
+            "outcome": "Typisk trinntid",
+            "condition": "I > 2 × In ved 23 °C. Punktet markerer terskelen.",
+            "lower_s": 0.1,
+            "above_threshold": true
+          },
+          {
+            "label": "T4",
+            "current_a": 10.0,
+            "upper_s": 0.012,
+            "outcome": "Typisk trinntid",
+            "condition": "I > 2,5 × In ved 23 °C. Punktet markerer terskelen.",
+            "lower_s": 0.012,
+            "above_threshold": true
+          },
+          {
+            "label": "T5",
+            "current_a": 12,
+            "upper_s": 0.002,
+            "outcome": "Typisk trinntid",
+            "condition": "I > 3 × In ved 23 °C. Punktet markerer terskelen.",
+            "lower_s": 0.002,
+            "above_threshold": true
+          }
+        ],
+        "curve_ref": "ABB 9AKK108467A7088 rev. B, s. 11 og 14. https://library.e.abb.com/public/0f60694c843848e383a5c844cdfa6043/9AKK108467A7088_Rev_B.pdf#page=14",
+        "curve_conditions": "24 V DC, 23 °C. Én positivt koblet kanal uten galvanisk skille. Tidsstyrt utkobling. Typiske tider ved overskredet terskel, trinnet med høyest overskredet terskel gjelder. ABB angir at enheten ikke er beregnet for batteribufret forsyning.",
+        "description": "4 kanaler. Valgt kanal 4 A. 24 V DC (18–30 V). Maks. 40 A per enhet før eventuell reduksjon. Kontroller forsyning, temperatur og samlet last. Tidene gjelder elektronisk utkobling. Total brytetid må dokumenteres separat.",
+        "gtin": "4053546053135",
+        "equipment_profile_id": "abb-2CDE601102R0110-4A",
+        "equipment_profile_fields": [
+          "manufacturer",
+          "model",
+          "order_code",
+          "etim_class",
+          "etim_release",
+          "equipment_ref",
+          "device_class",
+          "operating_system",
+          "product_standard",
+          "trip_class",
+          "rating",
+          "poles",
+          "curve_setting_a",
+          "dc_nominal_v",
+          "dc_channels",
+          "dc_module_max_a",
+          "dc_settings_a",
+          "dc_voltage_range_v",
+          "dc_trip_points",
+          "curve_ref",
+          "curve_conditions",
+          "description",
+          "gtin"
+        ],
+        "dc_channel": 1
+      }
+    },
+    {
+      "id": "L1",
+      "kind": "load",
+      "name": "Ventiler",
+      "x": 780,
+      "y": 185,
+      "data": {
+        "tag": "L1",
+        "kw": 0.048
+      }
+    },
+    {
+      "id": "Q2",
+      "kind": "breaker",
+      "name": "Instrumenter",
+      "x": 460,
+      "y": 415,
+      "data": {
+        "tag": "Q2",
+        "manufacturer": "Phoenix Contact",
+        "model": "CBM E8 24DC/0.5-10A NO-R",
+        "order_code": "2905744",
+        "etim_class": "EC003538",
+        "etim_release": "10.0",
+        "equipment_ref": "https://www.phoenixcontact.com/en-us/products/device-circuit-breakers-cbm-e8-24dc05-10a-no-r-2905744",
+        "device_class": "Elektronisk vern DC",
+        "operating_system": "DC",
+        "product_standard": "UL 2367",
+        "trip_class": "Elektronisk",
+        "rating": 4.0,
+        "poles": 1,
+        "curve_setting_a": 4,
+        "dc_nominal_v": 24,
+        "dc_channels": 8,
+        "dc_module_max_a": 80,
+        "dc_settings_a": [
+          0.5,
+          1,
+          2,
+          4,
+          6,
+          10
+        ],
+        "dc_voltage_range_v": [
+          16.5,
+          30
+        ],
+        "dc_trip_points": [
+          {
+            "label": "OL",
+            "current_a": 4.4,
+            "upper_s": 30.5,
+            "outcome": "Overlastområde",
+            "condition": "1,1–1,3 × In, typisk 30 s (29,5–30,5 s).",
+            "lower_s": 29.5
+          },
+          {
+            "label": "SC",
+            "current_a": 5.2,
+            "upper_s": 0.05,
+            "outcome": "I > 1,3 × In",
+            "condition": "Over 1,3 × In, typisk 20 ms (5–50 ms). Den raske sonen starter over markert terskel.",
+            "lower_s": 0.005,
+            "above_threshold": true
+          }
+        ],
+        "curve_ref": "Phoenix Contact 2905744, Electrical properties / Load circuit / Shutdown time. https://www.phoenixcontact.com/en-us/products/device-circuit-breakers-cbm-e8-24dc05-10a-no-r-2905744",
+        "curve_conditions": "24 V DC. 1,1–1,3 × In, typisk 30 s (29,5–30,5 s). Over 1,3 × In, typisk 20 ms (5–50 ms). Den raske sonen starter over markert terskel. Aktiv strømbegrensning typisk 1,5 × In. 80 A ved 40 °C krever dobbel IN+ med minst 2 × 6 mm². Maks. 60/50/40 A ved 50/60/70 °C. Kortslutningskoblingsevne 300 A. Kontroller forankoblet sikring.",
+        "description": "8 kanaler. Valgt kanal 4 A. 24 V DC (16,5–30 V). Maks. 80 A per enhet før eventuell reduksjon. Kontroller forsyning, temperatur og samlet last. Tidene gjelder elektronisk utkobling. Total brytetid må dokumenteres separat.",
+        "dc_limit_factor": 1.5,
+        "dc_switching_capacity_a": 300,
+        "gtin": "4046356992367",
+        "equipment_profile_id": "phoenix-2905744-4A",
+        "equipment_profile_fields": [
+          "manufacturer",
+          "model",
+          "order_code",
+          "etim_class",
+          "etim_release",
+          "equipment_ref",
+          "device_class",
+          "operating_system",
+          "product_standard",
+          "trip_class",
+          "rating",
+          "poles",
+          "curve_setting_a",
+          "dc_nominal_v",
+          "dc_channels",
+          "dc_module_max_a",
+          "dc_settings_a",
+          "dc_voltage_range_v",
+          "dc_trip_points",
+          "curve_ref",
+          "curve_conditions",
+          "description",
+          "dc_limit_factor",
+          "dc_switching_capacity_a",
+          "gtin"
+        ],
+        "dc_channel": 2
+      }
+    },
+    {
+      "id": "L2",
+      "kind": "load",
+      "name": "Instrumenter",
+      "x": 780,
+      "y": 415,
+      "data": {
+        "tag": "L2",
+        "kw": 0.048
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "F1",
+      "source": "S1",
+      "target": "T1",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "F2",
+      "source": "T1",
+      "target": "Q1",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "W1",
+      "source": "Q1",
+      "target": "L1",
+      "data": {
+        "kind": "cable",
+        "area": 2.5,
+        "iz": 20,
+        "length": 10
+      },
+      "name": "W1"
+    },
+    {
+      "id": "F3",
+      "source": "T1",
+      "target": "Q2",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "W2",
+      "source": "Q2",
+      "target": "L2",
+      "data": {
+        "kind": "cable",
+        "area": 2.5,
+        "iz": 20,
+        "length": 10
+      },
+      "name": "W2"
+    }
+  ]
+}

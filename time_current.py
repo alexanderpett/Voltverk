@@ -30,6 +30,11 @@ def fields_for_curve(data):
     keys = (
         "reference_family",
         "dc_trip_points",
+        "dc_limit_factor",
+        "dc_channels",
+        "residual_tests",
+        "residual_ref",
+        "residual_conditions",
         "dc_settings_a",
         "dc_voltage_range_v",
         "curve_ref",
@@ -510,7 +515,7 @@ def draw_chart(canvas, data, context=None, compare=None, motor=None, readout=Non
         # characteristic under its own published conditions. A site view must match.
         local = characteristic_data(profile, context) if bus else profile
         curve = curve_evidence(local, bus or profile.get("operating_system"))
-        series.append((device_letter(idx), curve, profile))
+        series.append((device_letter(idx), curve, local))
     plot(canvas, series, context, motor=motor, readout=readout)
 
 

@@ -213,7 +213,7 @@ def handle(msg, model, out, history=None):
             {
                 "protocolVersion": requested if requested in PROTOCOLS else PROTOCOLS[0],
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "voltverk-local", "version": "2026.12.1"},
+                "serverInfo": {"name": "voltverk-local", "version": "2026.12.2"},
             }
         )
     if method == "ping":
