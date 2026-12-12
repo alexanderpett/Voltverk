@@ -33,7 +33,9 @@ class SourceText(tk.Text):
     def __init__(self, master, **kwargs):
         super().__init__(master, **kwargs)
         self.tag_configure("source", underline=True, foreground="#216780")
-        self.tag_bind("source", "<Button-1>", self._open_source)
+        # A tag binding uses Tk's last hover position, which may be stale
+        # after changing products. Resolve the link at the click instead.
+        self.bind("<Button-1>", self._open_source)
         self.tag_bind("source", "<Enter>", lambda _: self.configure(cursor="hand2"))
         self.tag_bind("source", "<Leave>", lambda _: self.configure(cursor=""))
 
@@ -51,9 +53,15 @@ class SourceText(tk.Text):
 
     def _open_source(self, event):
         index = self.index(f"@{event.x},{event.y}")
-        if "source" in self.tag_names(index):
-            start, end = self.tag_prevrange("source", f"{index} + 1 char")
-            webbrowser.open(self.get(start, end))
+        if "source" not in self.tag_names(index):
+            return
+        # @x,y can return the nearest character for a click in the margin.
+        box = self.bbox(index)
+        if box:
+            x, y, width, height = box
+            if x <= event.x < x + width and y <= event.y < y + height:
+                start, end = self.tag_prevrange("source", f"{index} + 1 char")
+                webbrowser.open(self.get(start, end))
 
 
 def _builtins():

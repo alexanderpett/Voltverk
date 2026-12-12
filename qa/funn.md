@@ -55,7 +55,9 @@ Punktvisningen gjorde de tidsstyrte trinnene vanskelige å lese. [Terskelprøven
 
 Vernvelgeren viste opprinnelig 4 A etter at brukeren hadde justert CBM E8 til 0,5 A i diagrammet. Regresjonstesten kontrollerer at rad, aktivt strømfilter og valgt profil følger den nye innstillingen helt frem til «Bruk justeringer».
 
-## Arbeidsflate, DC og rapporter i 2026.12.3
+## Arbeidsflate, DC og rapporter i 2026.12.4
+
+- GitHub-testene i Windows avdekket stiforskjeller fra korte mappenavn, en klikkfeil etter bytte av dokumentlenke og manglende tegneplass ved stor tekst. Testene kontrollerer samme fil med full sti, direkte lenkeklikk og kompakt valg av arbeidssted.
 
 - Når et kabelskjema ble utvidet, fulgte ikke rulleområdet alltid med. [Veksling mellom korte og lange skjemaer](../tests/test_cable_editor_ui.py) kontrollerer at de nederste valgene kan nås.
 - [Hendelsesenergi i hovedvinduet](../tests/test_arc_workspace.py) beholder utvalg og zoom i tegningen ved retur. Utklipp og sletting er sperret for den skjulte tegningen mens studien har fokus.

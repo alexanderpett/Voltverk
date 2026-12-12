@@ -1547,6 +1547,7 @@ check = "Bytt mellom enlinjeskjema og hendelsesenergi i hovedvinduet. Kontroller
 boundary = "Navigering i Tk og tilstand i et syntetisk prosjekt. Beregningene har egne kontrollpunkter."
 tests = [
     "test_arc_workspace.StudyWorkspace.test_first_activation_and_switch_back_to_symbol_library",
+    "test_arc_workspace.StudyWorkspace.test_large_text_keeps_drawing_and_all_sites_reachable",
     "test_arc_workspace.StudyWorkspace.test_one_window_round_trip_preserves_selection_and_pan",
     "test_arc_workspace.StudyWorkspace.test_study_shortcuts_do_not_edit_hidden_circuit",
 ]

@@ -52,6 +52,8 @@ class CanvasArtwork(unittest.TestCase):
         except tk.TclError as error:
             self.skipTest(str(error))
         self.addCleanup(self.root.destroy)
+        # Windows Tk can share a display between successive interpreters.
+        self.addCleanup(self.root.tk.call, "tk", "scaling", self.root.tk.call("tk", "scaling"))
 
     def test_native_tk_renders_at_screen_dpi_and_preserves_hover_background(self):
         root = self.root

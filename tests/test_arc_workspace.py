@@ -69,6 +69,26 @@ class StudyWorkspace(unittest.TestCase):
         self.root.update()
         self.assertIsNone(self.app.arc_window)
 
+    def test_large_text_keeps_drawing_and_all_sites_reachable(self):
+        self.root.geometry("920x600+0+0")
+        self.root.update()
+        study = self.enter()
+        # Simulate the reduced workspace when the scaled ribbon wraps to two rows.
+        extra = tk.Frame(self.root, height=max(0, study.window.winfo_height() - 280))
+        extra.pack(before=study.window, fill="x")
+        self.root.update()
+        self.assertTrue(study.picker.winfo_ismapped())
+        self.assertTrue(study.drawing.winfo_ismapped())
+        self.assertGreaterEqual(study.drawing.winfo_height(), 120)
+        study.picker.current(1)
+        study.picker.event_generate("<<ComboboxSelected>>")
+        self.root.update()
+        self.assertEqual(study.uid, "T2")
+        self.assertEqual(study.site_table.selection(), ("T2",))
+        extra.destroy()
+        self.root.update()
+        self.assertEqual(study.uid, "T2")
+
     def test_first_activation_and_switch_back_to_symbol_library(self):
         app = self.app
         app.project["settings"].pop("arc_flash")

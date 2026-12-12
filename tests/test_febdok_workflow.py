@@ -20,7 +20,9 @@ class FebdokFileMenuTests(unittest.TestCase):
         self.addCleanup(root.destroy)
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        directory = Path(folder.name)
+        # Windows TEMP may use an 8.3 directory alias. Project sessions
+        # canonicalize the path before checking ownership or reopening.
+        directory = Path(folder.name).resolve()
         preferences = patch.dict(os.environ, LOCALAPPDATA=folder.name)
         preferences.start()
         self.addCleanup(preferences.stop)

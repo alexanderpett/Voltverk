@@ -316,21 +316,24 @@ class ArcWindow:
         self.back_button = bar.switch
         ttk.Button(bar, text="Prosjektgrense…", command=app.arc_limit).pack(side="right", padx=8)
         self.summary = tk.Label(bar, font=("TkDefaultFont", 10, "bold"), bg="#e7edf0", fg=INK)
-        self.summary.pack(side="left", padx=10)
+        self.summary.configure(width=1, anchor="w")
+        self.summary.pack(side="left", padx=10, fill="x", expand=True)
+        self.summary.bind("<Configure>", lambda e: self.fit_summary(e.width))
         body = tk.PanedWindow(window, orient="horizontal", sashwidth=5, bd=0, bg="#d4dfe3", opaqueresize=False)
         body.pack(fill="both", expand=True)
         left = ttk.Frame(body)
         body.add(left, minsize=350, stretch="always")
         top = tk.Frame(left, bg=PAPER, padx=9, pady=5)
         top.pack(fill="x")
-        tk.Label(top, text="Arbeidssteder", bg=PAPER, fg=INK, font=("TkDefaultFont", 10, "bold")).pack(side="left")
+        self.picker = ttk.Combobox(top, state="readonly", width=14, exportselection=False)
+        self.picker.bind("<<ComboboxSelected>>", self.choose_site)
+        heading = tk.Label(top, text="Arbeidssteder", bg=PAPER, fg=INK, font=("TkDefaultFont", 10, "bold"))
         for text, command in (("Tilpass", lambda: self.drawing.fit()), ("+", lambda: self.drawing.zoom_by(1.2)),
                               ("−", lambda: self.drawing.zoom_by(1 / 1.2))):
             ttk.Button(top, text=text, width=6 if text == "Tilpass" else 3, command=command).pack(side="right")
         self.drawing = ArcDrawing(left, lambda item: self.select_point(item[1]))
         self.drawing.bind("<Escape>", lambda _event: (app.show_diagram(), "break")[1])
         legend = tk.Frame(left, bg=PAPER, padx=8, pady=5)
-        legend.pack(side="bottom", fill="x")
         items = [tk.Label(legend, text="NFEA · cal/cm²", fg=MUTED, bg=PAPER)]
         bounds = ("PPE 0 ≤ 1,2", "PPE 1 ≤ 4", "PPE 2 ≤ 8", "PPE 3 ≤ 25", "PPE 4 ≤ 40", "Over 40")
         for ppe, caption in zip(PPE_COLORS, bounds):
@@ -338,8 +341,16 @@ class ArcWindow:
             items.append(tk.Label(legend, text=caption, fg=ink, bg=fill, padx=4))
         items.append(tk.Label(legend, text="Uavklart", fg=NEUTRAL[0], bg=NEUTRAL[1], padx=4))
 
-        def arrange_legend(event):
-            width = max(200, event.width - 16)
+        site_frame, self.site_table = make_table(left, [
+            ("name", "Arbeidssted", 115), ("side", "Feilsted", 85), ("energy", "cal/cm²", 65),
+            ("ppe", "NFEA", 55), ("status", "Prosjektgrense", 115)], 3)
+        self.drawing.pack(fill="both", expand=True)
+        self.site_table.bind("<<TreeviewSelect>>", self.choose_table_point)
+
+        def arrange(event):
+            # Reserve usable drawing height before allocating the summary table.
+            # At high DPI keep every site reachable through a compact selector.
+            width = max(180, event.width - 16)
             row = col = used = 0
             for item in items:
                 need = item.winfo_reqwidth() + 2
@@ -348,23 +359,30 @@ class ArcWindow:
                 item.grid(row=row, column=col, padx=1, pady=1, sticky="w")
                 col += 1
                 used += need
-        legend.bind("<Configure>", arrange_legend)
-        site_frame, self.site_table = make_table(left, [
-            ("name", "Arbeidssted", 115), ("side", "Feilsted", 85), ("energy", "cal/cm²", 65),
-            ("ppe", "NFEA", 55), ("status", "Prosjektgrense", 115)], 3)
-        site_frame.pack(side="bottom", fill="x", before=legend)
-        self.drawing.pack(fill="both", expand=True)
-        self.site_table.bind("<<TreeviewSelect>>", self.choose_table_point)
+            room = event.height - top.winfo_reqheight() - 150
+            legend_height = 10 + (row + 1) * (items[0].winfo_reqheight() + 2)
+            table = room >= legend_height + site_frame.winfo_reqheight()
+            for widget in (heading, self.picker, site_frame, legend):
+                widget.pack_forget()
+            if table:
+                heading.pack(side="left")
+                site_frame.pack(side="bottom", fill="x", before=self.drawing)
+            else:
+                self.picker.pack(side="left", fill="x", expand=True, padx=(0, 5))
+            if room >= legend_height:
+                legend.pack(side="bottom", fill="x", before=self.drawing)
+        left.bind("<Configure>", arrange)
 
         self.book = ttk.Notebook(body)
         body.add(self.book, minsize=325, width=min(550, max(415, app.root.winfo_width() * 43 // 100)),
                  stretch="never")
         point = ScrollableForm(self.book, horizontal=False)
-        self.book.add(point, text="Valgt arbeidssted")
+        large_text = app.root.winfo_fpixels("1i") >= 144
+        self.book.add(point, text="Arbeidssted" if large_text else "Valgt arbeidssted")
         self.details = ttk.Frame(point.content, padding=12)
         self.details.pack(fill="both", expand=True)
         self.overview = ttk.Frame(self.book, padding=10)
-        self.book.add(self.overview, text="Alle driftsbilder")
+        self.book.add(self.overview, text="Driftsbilder" if large_text else "Alle driftsbilder")
         ttk.Label(self.overview, text="Prosjektkontroll", font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
         self.all_button = ttk.Button(self.overview, text="Kontroller alle driftsbilder", command=self.run_all)
         self.all_button.pack(anchor="w", pady=7)
@@ -415,7 +433,8 @@ class ArcWindow:
             summary = "Ugyldig prosjektgrense · Uavklart"
         else:
             summary = "Ingen prosjektgrense angitt"
-        self.summary.configure(text=summary)
+        self.summary_text = summary
+        self.fit_summary(self.summary.winfo_width())
         self.drawing.sites = self.sites
         self.drawing.limit = limit
         self.drawing.set_model(self.project, ("node", self.uid) if self.uid else None)
@@ -426,6 +445,7 @@ class ArcWindow:
             self.site_table.insert("", "end", iid=uid, values=(site["name"], SIDES.get(site.get("side"), "—"),
                 site_energy(site, limit), site.get("ppe") or "—",
                 STATUS.get(site["status"], "Uavklart")))
+        self.picker.configure(values=[site["name"] for site in self.sites.values()])
         self.select_point(self.uid, open_details=False)
         if viewing_results:
             self.run_all()
@@ -433,6 +453,18 @@ class ArcWindow:
             self.all_result = None
             self.all_table.delete(*self.all_table.get_children())
             self.all_summary.configure(text="Kontrollen omfatter grunnstilling og lagrede driftsbilder.")
+
+    def fit_summary(self, width):
+        import tkinter.font as tkfont
+        limit = self.result.get("limit_cal_cm2")
+        font = tkfont.Font(root=self.window, font=self.summary["font"])
+        short = f"{limit_text(limit)} cal/cm²" if limit is not None else "Uten grense"
+        self.summary.configure(text=self.summary_text if font.measure(self.summary_text) + 5 <= width else short)
+
+    def choose_site(self, _event):
+        index = self.picker.current()
+        if 0 <= index < len(self.sites):
+            self.select_point(tuple(self.sites)[index], reveal=True)
 
     def choose_table_point(self, _event):
         ids = self.site_table.selection()
@@ -442,7 +474,9 @@ class ArcWindow:
     def select_point(self, uid, *, reveal=False, open_details=True):
         self.uid = uid
         self.drawing.set_selected([("node", uid)] if uid else [])
+        self.picker.set("")
         if uid in self.sites:
+            self.picker.current(tuple(self.sites).index(uid))
             self.site_table.selection_set(uid)
             self.site_table.see(uid)
         elif self.site_table.selection():
@@ -504,11 +538,19 @@ class ArcWindow:
         fg, bg = PPE_COLORS.get(ppe, NEUTRAL)
         card = tk.Frame(target, bg=bg, padx=9, pady=7)
         card.pack(fill="x")
-        tk.Label(card, text=(f"{energy_text(energy, limit)} cal/cm²" if energy is not None else
+        reading = tk.Label(card, text=(f"{energy_text(energy, limit)} cal/cm²" if energy is not None else
                             STATUS.get(site["status"], "Uavklart")), bg=bg, fg=fg,
-                 font=("TkDefaultFont", 15, "bold")).pack(side="left")
+                 font=("TkDefaultFont", 15, "bold"))
+        reading.pack(side="left")
         if ppe:
-            tk.Label(card, text="NFEA · " + ppe, font=("TkDefaultFont", 11, "bold"), bg=bg, fg=fg).pack(side="right")
+            badge = tk.Label(card, text="NFEA · " + ppe, font=("TkDefaultFont", 11, "bold"), bg=bg, fg=fg)
+            badge.pack(side="right")
+
+            def arrange_badge(event):
+                stacked = event.width < reading.winfo_reqwidth() + badge.winfo_reqwidth() + 24
+                reading.pack_configure(side="top" if stacked else "left", anchor="w")
+                badge.pack_configure(side="top" if stacked else "right", anchor="w")
+            card.bind("<Configure>", arrange_badge)
         limit_status = STATUS.get(site["status"], "Uavklart")
         if site["status"] == "pass":
             limit_status += " ved prøvde strømmer"
