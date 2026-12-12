@@ -3,9 +3,9 @@ from copy import deepcopy
 from pathlib import Path
 import unittest
 
-from cable_catalog import standard_rows
+from cable_catalog import GENERAL, GROUPS, standard_rows
 from cable_method_e import CLEARANCE, LADDER, PERFORATED, SOLID, SPACED, TOUCHING
-from cable_table import cable_network, larger_installations, select_installed_cable, source_row
+from cable_table import cable_network, larger_installations, select_installed_cable, source_row, update_cable_route
 from engineering import evaluate
 from project import load_project
 
@@ -103,6 +103,25 @@ class MethodE(unittest.TestCase):
                 self.assertIsNone(row.get("limit"))
                 self.assertEqual(source_row(data)[key], value)
                 self.assertEqual(project, before)
+
+    def test_switch_from_legacy_e_to_b4_never_reuses_installed_table_current(self):
+        path = Path(__file__).resolve().parents[1] / "examples" / "Febdok-referanse-230V-IT.voltverk"
+        for field, value, expected in (("conductor_limit", "90", 26), ("cores", "2,0", 26),
+                                       ("material", "Al", None), ("conductor_limit", 70, None)):
+            with self.subTest(field=field, value=value):
+                project = load_project(path)
+                project["nodes"][-1]["data"]["kw"] = 6.9  # 30 A at 230 V
+                edge = project["edges"][-1]
+                data = edge["data"] = select_installed_cable(
+                    edge["data"], edge["data"]["cable_product"], cable_network(project, edge))
+                self.assertEqual(data["cable_basis"]["ampacity"], 36)
+                data.pop("cable_product")
+                data["cable_basis"][field] = value
+                route = dict(installation=GENERAL, cable_grouping=GROUPS[0], ambient_temp=45, cable_extra_factor=1)
+                edge["data"] = update_cable_route(project, edge, data, dict(data, **route), set(route))
+                row = next(r for r in evaluate(project) if r["id"] == "W1" and r["key"] == "ampacity")
+                self.assertEqual(row.get("limit"), expected)
+                self.assertEqual(row["status"], "fail" if expected else "pending")
 
     def test_opening_older_project_recalculates_at_current_route_without_mutating_file(self):
         path = Path(__file__).resolve().parents[1] / "examples" / "Febdok-referanse-230V-IT.voltverk"

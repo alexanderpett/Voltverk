@@ -339,11 +339,26 @@ def _catalogue_products():
 
 def _legacy_product(basis):
     """Recover missing product details without replacing contrary evidence in a saved row."""
-    product = _catalogue_products().get(product_key(basis))
     fields = ("method", "conductor_limit", "material", "voltage", "cores", "equal_working_cores")
-    if product and any(basis.get(k) not in (None, "") and basis[k] != product.get(k) for k in fields):
-        return basis
-    return product
+    saved = dict(basis)
+    for key in ("area", "cores", "equal_working_cores", "conductor_limit"):
+        if saved.get(key) not in (None, ""):
+            try:
+                saved[key] = float(str(saved[key]).replace(",", "."))
+            except ValueError:
+                pass  # A nonnumeric value cannot match a numeric catalogue entry.
+    product = _catalogue_products().get(product_key(saved))
+    if product and all(saved.get(k) in (None, "", product.get(k)) for k in fields):
+        return product
+    if not product and basis.get("installation") != "E":
+        return None
+    # An installed rating (e.g. 36 A in method E) is not the base current for
+    # another table. Preserve conflicting details for review, never the rating.
+    for key in ("ampacity", "ampacity_dc", "factor", "ampacity_table_ref"):
+        saved.pop(key, None)
+    saved.update(usage=unrated_usage(basis), rating_status="no_table",
+                 rating_reason="Lagrede kabeldata samsvarer ikke med katalogen. Velg kabel på nytt.")
+    return saved
 
 
 def source_row(data):

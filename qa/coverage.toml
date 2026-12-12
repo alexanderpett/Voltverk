@@ -200,6 +200,7 @@ tests = [
     "test_cable_method_e.MethodE.test_reference_current_and_factors_follow_the_installed_circuit",
     "test_cable_method_e.MethodE.test_signal_cables_stay_out_of_the_power_network_when_rating_is_unavailable",
     "test_cable_method_e.MethodE.test_legacy_catalogue_match_cannot_override_conflicting_product_data",
+    "test_cable_method_e.MethodE.test_switch_from_legacy_e_to_b4_never_reuses_installed_table_current",
     "test_cable_method_e.MethodE.test_group_geometry_uses_specific_support_and_spacing",
     "test_cable_method_e.MethodE.test_product_and_number_of_loaded_conductors_are_checked",
     "test_cable_method_e.MethodE.test_opening_older_project_recalculates_at_current_route_without_mutating_file",
