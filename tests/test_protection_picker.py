@@ -297,6 +297,36 @@ class CandidateTests(unittest.TestCase):
         screen.context["ik_max_for_breaking"] = False
         self.assertEqual(screen.breaking(installed).label, "Mangler Ik")
 
+    def test_breaking_checks_each_terminal_fault_against_its_own_rating(self):
+        from test_endpoint_protection import circuit
+
+        # Ik3 = 3.834 kA. Vary the loop impedance so the largest current
+        # is sometimes within duty while the smaller current exceeds it.
+        for loop, r, x, icn, icn1, largest, expected in (
+            ("LN", .10, .05, 6, 1, "3P", "1 kA · for lav"),
+            ("LN", .04, .02, 3, 6, "LN", "3 kA · for lav"),
+            ("LPE", .10, .05, 6, 1, "3P", "1 kA · for lav"),
+            ("LN", .10, .05, 6, None, "3P", "Uavklart"),
+            ("LN", .10, .05, 6, 3, "3P", "OK"),
+        ):
+            with self.subTest(loop=loop, largest=largest, icn=icn, icn1=icn1):
+                p = circuit("AC3")
+                source, q = p["nodes"][:2]
+                source["data"].update(loop_kind=loop, loop_r_min=r, loop_x_min=x)
+                q["data"] = dict(poles=3, operating_system="AC", rating=16,
+                                 icn_ka=icn, icn_standard="EN 60898-1", icn_voltage="400 V AC",
+                                 icn_ref="Synthetic 3P test", icn1_ka=icn1,
+                                 icn1_voltage="230 V AC", icn1_ref="Synthetic per-pole test")
+                screen = Screening(p, q)
+                self.assertEqual(screen.context["ik_max_kind"], largest)
+                result = screen.breaking({"installed": True})
+                if expected == "OK":
+                    self.assertTrue(result.label.endswith("· OK"))
+                else:
+                    self.assertEqual(result.label, expected)
+                self.assertIn("3P", result.reason)
+                self.assertIn(loop, result.reason)
+
     def test_catalogue_conditions_and_sources_for_screening(self):
         p, q, _, installed, _ = fixture()
         for hz, volts, operating, expected in (

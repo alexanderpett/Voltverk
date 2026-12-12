@@ -46,6 +46,54 @@ def endpoints(p, id_="wire-end"):
 
 
 class ACSeriesEndpointTests(unittest.TestCase):
+    def _acti9_circuit(self, kind="3P"):
+        p = circuit("AC1" if kind == "LN" else "AC3", length={"3P": 20, "LL": 18, "LN": 6}[kind])
+        source, device, _ = p["nodes"]
+        device["data"] = deepcopy(next(d for d in PROFILES.values() if d.get("order_code") == "A9F84363"))
+        p["nodes"].append(node("B", "board", board_temperature_c=30))
+        p["edges"][0]["target"] = "B"
+        p["edges"].append(edge("bus", "B", "Q"))
+        cable = p["edges"][1]["data"]
+        cable.update(ac_r_hot=9.64, ac_r_cold=7.56, x_ohm_km=.107, ac_cable_ref="R/X per fase",
+                     endpoint_time_limit=.1, endpoint_time_ref="Krav til total brytetid")
+        if kind == "LL":
+            source["data"].update(loop_kind="LL", loop_u=400)
+            cable.update(loop_kind="LL", phase="L1-L2")
+        return p
+
+    def test_magnetic_clearing_uses_maximum_at_installed_breaker_for_same_fault(self):
+        for kind in ("3P", "LL", "LN"):
+            with self.subTest(kind=kind):
+                p = self._acti9_circuit(kind)
+                valid = endpoints(p)[kind]
+                self.assertEqual((valid["pickup_status"], valid["time_status"], valid["upper_s"]),
+                                 ("pass", "pass", .010))
+                # Lower the source impedance for the upper bound only. The
+                # minimum at the cable end stays inside the magnetic band.
+                prefix = "ac" if kind == "3P" else "loop"
+                p["nodes"][0]["data"].update({prefix + "_r_min": .01, prefix + "_x_min": .005})
+                blocked = endpoints(p)[kind]
+                self.assertEqual(blocked["ik_min_a"], valid["ik_min_a"])
+                self.assertGreater(blocked["evidence_context"]["prospective_max_a"], 10000)
+                self.assertEqual((blocked["pickup_status"], blocked["time_status"], blocked["upper_s"]),
+                                 ("pending", "pending", None))
+                self.assertIn("bryteevne", blocked["detail"])
+
+    def test_magnetic_clearing_requires_terminal_max_and_permitted_board_temperature(self):
+        p = self._acti9_circuit()
+        board = p["nodes"][-1]["data"]
+        board["board_temperature_c"] = 80
+        hot = endpoints(p)["3P"]
+        self.assertEqual((hot["pickup_status"], hot["status"], hot["upper_s"]), ("pending", "pending", None))
+        self.assertIn("80 °C", hot["detail"])
+        board["board_temperature_c"] = 70
+        self.assertEqual(endpoints(p)["3P"]["upper_s"], .010)
+        del p["nodes"][0]["data"]["ac_r_min"]
+        missing = endpoints(p)["3P"]
+        self.assertIsNotNone(missing["ik_min_a"])
+        self.assertEqual(missing["time_status"], "pending")
+        self.assertNotEqual(missing["time_kind"], "total_clearing")
+
     def test_hot_far_end_controls_response_as_length_changes(self):
         p=circuit()
         initial=deepcopy(p)

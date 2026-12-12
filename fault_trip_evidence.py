@@ -279,6 +279,11 @@ def assess_fault(data, context, current_a, fault_type, required_s=None):
                      fault_voltage=context.get("fault_voltage_v"))
     if duty is None:
         return replace(result, reason="Mangler dokumentert bryteevne ved den aktuelle polkoblingen, spenningen eller frekvensen.")
+    # A lower far-end current cannot qualify a fallback trip or electronic
+    # clearing time if the fault duty at the installed breaker is too high.
+    prospective = _positive(context.get("prospective_max_a"))
+    if prospective is not None and prospective > duty:
+        return replace(result, reason="Ik,maks ved vernet overstiger dokumentert bryteevne for denne feiltypen.")
     cold = context.get("thermal_state") == "cold"
     if model is not None:
         return _electronic(model, current, duty, cold, result, required_kind)

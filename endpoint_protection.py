@@ -234,7 +234,14 @@ def scope_fault_rows(model, rows):
 
 def _fault_index(rows):
     by_id = defaultdict(dict)
+    terminal_max = {}
     for r in rows:
+        if r["scope"] == "node" and r["status"] != "skipped":
+            # A pending capacity check can still have a calculated terminal current.
+            if r["key"] == "ac_fault":
+                terminal_max[r["id"], "3P"] = number(r.get("fault_bounds_a") or {}, "max")
+            elif r["key"] == "loop_fault" and r.get("bound") == "maks." and r["status"] == "calculated":
+                terminal_max[r["id"], r["fault_type"]] = number(r, "actual")
         if r["scope"] != "edge":
             continue
         if r["key"] == "ac_fault":
@@ -244,7 +251,7 @@ def _fault_index(rows):
         elif r["key"] == "loop_fault" and r.get("bound") == "min.":
             if number(r, "actual") and r["status"] == "calculated":
                 by_id[r["id"]][r["fault_type"]] = (r["actual"], r)
-    return by_id
+    return by_id, terminal_max
 
 
 def _evidence_context(root, device, phase, kind, cfg):
@@ -265,7 +272,11 @@ def endpoint_rows(project, model, rows, basis, voltage_failures):
     from fault_trip_evidence import assess_fault, documented_ac_breaking_capacity, operating_voltage_conflict
 
     results = []
-    available = _fault_index(rows)
+    available, terminal_max = _fault_index(rows)
+    # Only a direct internal connection locates the breaker in that board.
+    boards = {n["id"]: n["data"].get("board_temperature_c") for n in model["nodes"] if n["kind"] == "board"}
+    ambient = {e["target"]: boards[e["source"]] for e in model["edges"]
+               if e["data"].get("kind") == "wire" and e["source"] in boards}
     disabled = set(project.get("settings", {}).get("disabled_checks") or ())
     timed = defaultdict(list)
     for r in rows:
@@ -298,8 +309,13 @@ def endpoint_rows(project, model, rows, basis, voltage_failures):
                 device_data=data, frequency_hz=number(cfg, "frequency"))
             need, criterion, missing_rule = endpoint_requirement(d, kind)
             ctx = _evidence_context(root, device, phase, kind, cfg)
-            if device and device["id"] in voltage_failures:
-                ctx["operating_voltage_v"] = voltage_failures[device["id"]]["actual"]
+            if device:
+                uid = device["id"]
+                if uid in voltage_failures:
+                    ctx["operating_voltage_v"] = voltage_failures[uid]["actual"]
+                ctx["board_temperature_c"] = ambient.get(uid)
+                skip = "skip_ac_fault" if kind == "3P" else "skip_loop_fault"
+                ctx["prospective_max_a"] = None if data.get(skip) is True else terminal_max.get((uid, kind))
             voltage_issue = operating_voltage_conflict(data, ctx.get("operating_voltage_v", ctx["voltage_v"]))
             observed, fault_row = available[id_].get(kind, (None, {}))
             prevented = ("ac_fault" in disabled or d.get("skip_ac_fault") is True) if kind == "3P" else (
@@ -355,7 +371,7 @@ def endpoint_rows(project, model, rows, basis, voltage_failures):
             if dynamic and observed is not None:
                 message.append("Generator- eller omformermating krever også dokumentert feilstrømsforløp gjennom utkoblingstiden.")
             elif confirmed and device and observed is not None and not duty_conflict:
-                if evidence.status == "documented" and evidence.stage in ("S", "I", "I5"):
+                if evidence.status == "documented" and evidence.stage in ("S", "I", "I5", "Magnetutløser"):
                     pickup_status = "pass"
                 if evidence.requirement == "met":
                     time_status = "pass"

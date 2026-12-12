@@ -304,10 +304,34 @@ class Screening:
         voltage = ctx.get("voltage_v")
         if not voltage:
             return Result("Mangler Un", "Nominell spenning ved vernet mangler.")
+        # The largest current need not be the limiting duty. A smaller LN or
+        # LPE fault can exceed the rating of a single protected pole.
+        pair = ctx.get("fault_type")
+        primary = pair or ctx.get("ik_max_kind")
+        checks = {primary: self._breaking_at(data, primary, fault, ctx.get("fault_voltage_v"))}
+        for point in ctx["fault_points"]:
+            kind = point["kind"]
+            if (point["scope"] != "node" or point["id"] != self.installed["id"]
+                    or kind in checks or point["max_a"] is None):
+                continue
+            # A confirmed single-phase branch cannot use other phase pairs
+            # calculated for its board. An earth fault remains relevant.
+            if pair and kind != "LPE":
+                continue
+            checks[kind] = self._breaking_at(data, kind, point["max_a"], point.get("fault_voltage_v"))
+        if len(checks) == 1:
+            return checks[primary]
+        labels = [result.label for result in checks.values()]
+        label = next((v for v in labels if "for lav" in v), None)
+        if not label:
+            label = next((v for v in labels if not v.endswith("· OK")), "Alle · OK")
+        return Result(label, "\n".join(f"{kind} · {result.reason}" for kind, result in checks.items()))
+
+    def _breaking_at(self, data, kind, fault, fault_voltage):
+        ctx = self.context
         details = []
-        system, voltage, keys = breaking_test_scope(
-            data, system, voltage, ctx.get("fault_type") or ctx.get("ik_max_kind"), ctx.get("fault_voltage_v")
-        )
+        voltage = fault_voltage if kind == "LPE" and fault_voltage else ctx["voltage_v"]
+        system, voltage, keys = breaking_test_scope(data, ctx["system"], voltage, kind, fault_voltage)
         if not voltage:
             return Result("Mangler Un", "Spenningen i den aktuelle feilsløyfen mangler.")
         for key in keys:
