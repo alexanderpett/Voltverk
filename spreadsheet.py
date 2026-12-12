@@ -200,6 +200,7 @@ def save_workbook(path, sheets):
 
 def project_workbook(path, project, results, statuses):
     from report import RULE_COLUMNS, rule_values, standard_name
+    from report_basis import assess
     from standard_basis import installation_bases
 
     settings = installation_bases(project)
@@ -211,20 +212,36 @@ def project_workbook(path, project, results, statuses):
     nodes = {n["id"]: n for n in project["nodes"]}
     objects = {**nodes, **{edge["id"]: edge for edge in project["edges"]}}
     basis_headers = [RULE_COLUMNS[0], RULE_COLUMNS[1], RULE_COLUMNS[4]]
-    components = [["Objekt-ID", "Tag", "Navn", "Objekttype", "Beskrivelse", "Nominell spenning (V)", "Aktiv effekt (kW)", *basis_headers]]
+    from dc_supply import DC_GROUND, MID_CONDUCTOR, psu_count, source_voltage
+    from engine import number
+    components = [["Objekt-ID", "Tag", "Navn", "Objekttype", "Beskrivelse", "Nominell spenning (V)", "Aktiv effekt (kW)", *basis_headers,
+                   "Fordelingssystem", "Innstilt DC-spenning (V)", "Antall PSU-er", "Tilgjengelig strøm totalt (A)",
+                   "Kapasitetsgrunnlag", "DC-systemjording", "Midtleder"]]
+    incoming = {edge["target"] for edge in project["edges"]}
     for node in nodes.values():
         d = node["data"]
+        dc = []
+        if d.get("system") == "DC" and (node["kind"] == "source" or node["kind"] == "board" and node["id"] not in incoming):
+            dc = [source_voltage(d, number(d, "voltage")), psu_count(d), d.get("dc_bank_current_a"), d.get("dc_bank_ref"),
+                  DC_GROUND.get(d.get("network_ground")), MID_CONDUCTOR.get(d.get("dc_mid_conductor"))]
         components.append([node["id"], d.get("tag"), node["name"], NAMES.get(node["kind"], node["kind"]),
-                           d.get("description"), d.get("voltage"), d.get("kw"), *object_basis("node", node["id"])])
+                           d.get("description"), d.get("voltage"), d.get("kw"), *object_basis("node", node["id"]),
+                           d.get("earthing"), *dc])
     edges = [["Forbindelse-ID", "Navn", "Fra ID", "Til ID", "Kabel / forbindelse", "Lengde (m)", *basis_headers]]
     for edge in project["edges"]:
         d = edge["data"]
         edges.append([edge["id"], edge.get("name"), edge["source"], edge["target"], (d.get("cable_basis") or {}).get("name") or d.get("kind"), d.get("length"),
                       *object_basis("edge", edge["id"])])
     checks = [["Objekt-ID", "Navn", "Kontroll", "Status", "Grunnlag", "Verdi", "Grense", "Detaljer", "Tallverdi", "Tallgrense", "Enhet", *RULE_COLUMNS]]
-    for r in results:
+    assessment = assess(project, results)
+    for r in assessment.exports():
         checks.append([r["id"], objects.get(r["id"], {}).get("name"), r["title"], statuses.get(r["status"], r["status"]),
                        requirement(r), quantity(r, "actual"), quantity(r, "limit"), r.get("detail"),
                        r.get("actual") if isinstance(r.get("actual"), (int,float)) else None,
                        r.get("limit") if isinstance(r.get("limit"), (int,float)) else None, r.get("unit"), *rule_values(r)])
+    for sheet in (components, edges, checks):
+        sheet[0].insert(0, "Rapportstatus")
+        for row in sheet[1:]:
+            row.insert(0, assessment.label)
     save_workbook(path, {"Komponenter": components, "Forbindelser": edges, "Kontroller": checks})
+    return assessment.label

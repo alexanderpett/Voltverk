@@ -14,6 +14,7 @@ from uuid import uuid4
 
 from native_layout import show_tree_labels, ui_font
 from drawing import Drawing
+from ribbon_icons import icon
 from result_values import requirement, quantity
 from engineering import evaluate, active_edges
 from equipment_types import DRAW_TOOLS, NAMES, PREFIX, draw_component, remap_node_references
@@ -43,64 +44,6 @@ def identity(prefix):
 
 def light_label(parent, text, **kwargs):
     return tk.Label(parent, text=text, bg=WHITE, fg=INK, font=(FONT, 10), **kwargs)
-
-
-def icon(canvas, kind, color):
-    """Small line symbols, with vector strokes for reliable Windows rendering."""
-
-    def ln(*points, **kwargs):
-        canvas.create_line(*points, fill=color, width=1.7, **kwargs)
-
-    def rect(*points):
-        canvas.create_rectangle(*points, outline=color, width=1.5)
-
-    from diagram_symbols import SYMBOL_KINDS, draw_symbol_tk, equipment_symbol
-
-    stored_kind, data = draw_component(kind)
-    if stored_kind in SYMBOL_KINDS:
-        state = "open" if stored_kind == "bus_tie" else "closed"
-        symbol = equipment_symbol(stored_kind, data, pin=18, state=state, horizontal=stored_kind == "bus_tie")
-        draw_symbol_tk(canvas, symbol, 11, 12, .6, color, canvas.cget("background"))
-    elif kind == "select":
-        ln(5, 2, 7, 19, 11, 14, 15, 20, 18, 18, 14, 12, 20, 11, 5, 2)
-    elif kind == "connect":
-        ln(4, 5, 4, 13, 17, 13, 17, 18)
-        rect(2, 2, 6, 6)
-        rect(15, 17, 19, 21)
-    elif kind == "pan":
-        ln(11, 2, 11, 20, arrow="both", arrowshape=(3, 4, 2))
-        ln(2, 11, 20, 11, arrow="both", arrowshape=(3, 4, 2))
-    elif kind == "board":
-        canvas.create_line(1, 10, 21, 10, fill=color, width=3)
-        ln(11, 3, 11, 9)
-        ln(5, 11, 5, 18)
-        ln(17, 11, 17, 18)
-    elif kind == "load":
-        ln(11, 1, 11, 6)
-        rect(4, 6, 18, 19)
-        ln(5, 18, 17, 7)
-    elif kind == "junction":
-        ln(11, 1, 11, 21)
-        ln(11, 11, 21, 11)
-        canvas.create_oval(8, 8, 14, 14, fill=color, outline=color)
-    elif kind in NAMES:
-        rect(2, 3, 20, 19)
-        canvas.create_text(11, 11, text=PREFIX[kind], fill=color, font=(FONT, 7, "bold"))
-    elif kind == "fit":
-        for x, y, sx, sy in ((3, 3, 1, 1), (19, 3, -1, 1), (3, 19, 1, -1), (19, 19, -1, -1)):
-            ln(x + 5 * sx, y, x, y, x, y + 5 * sy)
-    elif kind == "check":
-        ln(2, 11, 8, 17, 20, 4)
-    elif kind == "save":
-        rect(3, 2, 19, 19)
-        rect(6, 3, 15, 8)
-        rect(6, 12, 16, 19)
-    elif kind == "undo":
-        ln(8, 4, 2, 9, 8, 14)
-        ln(2, 9, 15, 9, 19, 12, 19, 18)
-    elif kind == "redo":
-        ln(14, 4, 20, 9, 14, 14)
-        ln(20, 9, 7, 9, 3, 12, 3, 18)
 
 
 class App(HistoryMixin, EditorMixin):
@@ -238,9 +181,9 @@ class App(HistoryMixin, EditorMixin):
             "Vis",
             [
                 ("Finn objekt eller kurs…", self.find, "Ctrl+F"),
-                ("Tilpass tegning", lambda: self.drawing.fit(), "F"),
-                ("Zoom inn", lambda: self.drawing.zoom_by(1.2)),
-                ("Zoom ut", lambda: self.drawing.zoom_by(1 / 1.2)),
+                ("Tilpass tegning", lambda: self.visible_drawing.fit(), "F"),
+                ("Zoom inn", lambda: self.visible_drawing.zoom_by(1.2)),
+                ("Zoom ut", lambda: self.visible_drawing.zoom_by(1 / 1.2)),
             ],
         )
         menu(
@@ -249,7 +192,7 @@ class App(HistoryMixin, EditorMixin):
                 ("Brukerveiledning", self.guide),
                 ("Faggrunnlag", lambda: webbrowser.open((BASE / "Faggrunnlag.html").as_uri())),
                 ("Importmerknader", self.import_notes),
-                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2026.12.2 · PC-utgave\nProsjektformat 2", parent=self.root)),
+                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2026.12.3 · PC-utgave\nProsjektformat 2", parent=self.root)),
             ],
         )
         view = menubar.nametowidget(menubar.entrycget("Vis", "menu"))
@@ -301,15 +244,8 @@ class App(HistoryMixin, EditorMixin):
         shell.add(center, minsize=365, stretch="always")
         work = tk.Frame(center, bg=WHITE)
         center.add(work, minsize=180, stretch="always")
-        tab = tk.Frame(work, bg="#e7edf0", height=38)
-        tab.pack(fill="x")
-        tab.pack_propagate(False)
-        tk.Label(tab, text="   Enlinjeskjema   ", fg=INK, bg=WHITE, font=(FONT, 10, "bold")).pack(
-            side="left", fill="y", pady=(4, 0), padx=(6, 0)
-        )
-        self.open_button = ttk.Button(tab, text="Åpne kurs…", command=self.open_circuit)
-        self.open_button.pack(side="left", padx=8)
-        self.arc_button = ttk.Button(tab, text="Lysbuestudie…", command=self.open_arc_study)
+        tab = self.view_bar(work)
+        self.arc_button = tab.switch
         zoom = tk.Frame(tab, bg="#e7edf0")
         zoom.pack(side="right", padx=5)
         self.zoom_text = tk.Label(zoom, text="100 %", bg="#e7edf0", fg=MUTED, font=(FONT, 9))
@@ -429,7 +365,6 @@ class App(HistoryMixin, EditorMixin):
                     pass
 
     def refresh_inspector(self):
-        self.open_button.state(["!disabled"] if len(self.selected_items) == 1 else ["disabled"])
         if self.show_properties.get():
             self.inspector.show(self.project, self.selection, self.results)
             if self.is_reader():
@@ -441,7 +376,7 @@ class App(HistoryMixin, EditorMixin):
             ("<Control-o>", self.open),
             ("<Control-n>", self.new),
             ("<Control-f>", self.find),
-            ("<F5>", self.run_checks),
+            ("<F5>", lambda: self.arc_window.refresh() if self.arc_window else self.run_checks()),
             ("<Control-p>", self.report),
         ]:
             self.root.bind(seq, lambda e, f=fn: (f(), "break")[1])
@@ -454,7 +389,7 @@ class App(HistoryMixin, EditorMixin):
             "r": self.rotate_selection,
             "v": lambda: self.set_tool("select"),
             "c": lambda: self.set_tool("connect"),
-            "f": lambda: self.drawing.fit(),
+            "f": lambda: self.visible_drawing.fit(),
         }
         for seq, fn in shortcuts.items():
 
@@ -467,7 +402,13 @@ class App(HistoryMixin, EditorMixin):
                     "Spinbox",
                     "TSpinbox",
                 ):
-                    f()
+                    if self.arc_window and f not in (self.undo, self.redo):
+                        if e.keysym == "Escape":
+                            self.show_diagram()
+                        elif e.keysym == "f":
+                            self.arc_window.drawing.fit()
+                    else:
+                        f()
                     return "break"
 
             self.root.bind(seq, run)
@@ -489,6 +430,55 @@ class App(HistoryMixin, EditorMixin):
             return None
         collection = self.project["nodes" if selected[0] == "node" else "edges"]
         return next((obj for obj in collection if obj["id"] == selected[1]), None)
+
+    def view_bar(self, parent, study=False):
+        bar = tk.Frame(parent, bg="#e7edf0", height=37)
+        bar.pack(fill="x")
+        bar.pack_propagate(False)
+        for name, active, action in (("Enlinjeskjema", not study, self.show_diagram),
+                                     ("Hendelsesenergi", study, self.open_arc_study)):
+            if active:
+                widget = tk.Label(bar, text=name, bg=WHITE, fg=INK, font=(FONT, 10, "bold"), padx=10)
+            else:
+                widget = bar.switch = tk.Button(bar, text=name, command=action, bg="#e7edf0",
+                    fg="#006579", font=(FONT, 10), activebackground="#d2e7ed", cursor="hand2",
+                    bd=0, relief="flat", padx=9, highlightbackground="#e7edf0")
+            widget.pack(side="left", fill="y", pady=(4, 0), padx=(4, 0))
+        return bar
+
+    @property
+    def visible_drawing(self):
+        return self.arc_window.drawing if self.arc_window else self.drawing
+
+    def show_diagram(self):
+        if self.arc_window is not None:
+            self.arc_window.close()
+        self.drawing.focus_set()
+
+    def arc_limit(self):
+        from arc_flash_ui import configure_project, enabled
+        return configure_project(self, activate=not enabled(self.project))
+
+    def arc_site(self):
+        self.open_arc_study()
+        if self.arc_window is not None:
+            self.arc_window.book.select(0)
+            if self.arc_window.edit_site() is None:
+                messagebox.showinfo("Studiegrunnlag", "Velg en tavle eller et vern i enlinjeskjemaet.", parent=self.root)
+
+    def arc_all(self):
+        self.open_arc_study()
+        if self.arc_window is not None:
+            self.arc_window.book.select(self.arc_window.overview)
+            self.arc_window.run_all()
+
+    def arc_export(self):
+        self.open_arc_study()
+        if self.arc_window is not None:
+            if self.arc_window.uid not in self.arc_window.sites:
+                messagebox.showinfo("Tidsgrunnlag", "Velg et arbeidssted i studien først.", parent=self.root)
+                return
+            self.arc_window.export_catalogue_times()
 
     def open_arc_study(self):
         from arc_flash_ui import open_study
@@ -576,6 +566,8 @@ class App(HistoryMixin, EditorMixin):
         return self.editor_select(selection)
 
     def find(self):
+        if self.arc_window:
+            self.show_diagram()
         if not self.inspector.flush():
             return
         selection = find_object(self.root, self.project)
@@ -619,6 +611,8 @@ class App(HistoryMixin, EditorMixin):
         open_starter(self)
 
     def set_tool(self, tool):
+        if self.arc_window:
+            self.show_diagram()
         if not self.inspector.flush():
             return
         if self.is_reader() and tool not in ("select", "pan"):
@@ -1248,30 +1242,39 @@ class App(HistoryMixin, EditorMixin):
     def export_excel(self):
         if not self.run_checks():
             return
+        project = self.project
         path = filedialog.asksaveasfilename(parent=self.root, defaultextension=".xlsx",
                                             filetypes=[("Excel-arbeidsbok", "*.xlsx")])
         if path:
             from spreadsheet import project_workbook
             try:
-                project_workbook(path, self.project, self.results, STATUS)
-                self.note("Excel-arbeidsbok lagret i " + str(path))
+                if self.project is not project and not self.run_checks():
+                    return
+                label = project_workbook(path, self.project, self.results, STATUS)
+                self.note(f"{label} · Excel-arbeidsbok lagret i {path}")
             except (OSError, ValueError) as err:
                 self.error(err)
 
     def export_csv(self):
         from report import RULE_COLUMNS, rule_values
+        from report_basis import assess
 
         if not self.run_checks():
             return
+        project = self.project
         path = filedialog.asksaveasfilename(
             defaultextension=".csv", filetypes=[("CSV", "*.csv")], parent=self.root
         )
         if path:
             try:
+                if self.project is not project and not self.run_checks():
+                    return
+                assessment = assess(self.project, self.results)
                 with open(path, "w", newline="", encoding="utf-8-sig") as f:
                     w = csv.writer(f, delimiter=";")
                     w.writerow(
                         [
+                            "Rapportstatus",
                             "Objekt-ID",
                             "Navn",
                             "Kontroll",
@@ -1283,11 +1286,12 @@ class App(HistoryMixin, EditorMixin):
                             *RULE_COLUMNS,
                         ]
                     )
-                    for r in self.results:
-                        obj = self.item((r["scope"], r["id"])) or {}
+                    for r in assessment.exports():
+                        obj = self.item((r["scope"], r["id"])) if r["id"] else None
                         vals = [
+                            assessment.label,
                             r["id"],
-                            obj.get("name", ""),
+                            (obj or {}).get("name", ""),
                             r["title"],
                             STATUS[r["status"]],
                             r["detail"],
@@ -1298,12 +1302,12 @@ class App(HistoryMixin, EditorMixin):
                         ]
                         w.writerow(
                             [
-                                "'" + s if str(s).lstrip().startswith(("=", "+", "-", "@")) else s
+                                "'" + str(s) if str(s).lstrip().startswith(("=", "+", "-", "@")) else s
                                 for s in vals
                             ]
                         )
-                self.note("CSV lagret i " + str(path))
-            except OSError as err:
+                self.note(f"{assessment.label} · CSV lagret i {path}")
+            except (OSError, ValueError) as err:
                 self.error(err)
 
     def report(self):
@@ -1456,46 +1460,16 @@ class App(HistoryMixin, EditorMixin):
         review_result(self)
 
     def agent_config(self):
-        if not self.save():
-            return
-        runtime = BASE.parent / "runtime" / "python.exe"
-        config = {
-            "mcpServers": {
-                "voltverk": {
-                    "command": str(runtime if runtime.exists() else Path(sys.executable)),
-                    "args": [
-                        "-I",
-                        "-B",
-                        str(BASE / "mcp_server.py"),
-                        "--project",
-                        str(self.path.resolve()),
-                        "--proposal",
-                        str(self.path.with_suffix(".voltforslag").resolve()),
-                    ],
-                }
-            }
-        }
-        pretty = json.dumps(config, indent=2, ensure_ascii=False)
-        self.text_window(
-            "Lokal MCP-tilkobling",
-            "Kopier dette oppsettet til en MCP-klient. Klienten starter prosessen med standard inn/ut. Prosjektfilen leses ved oppstart. Endringer kommer som en separat forslagsfil som kan åpnes fra Fil-menyen. Start tilkoblingen på nytt for å lese en nyere revisjon.\n\n"
-            + pretty,
-        )
+        from copilot_setup import CopilotSetup
+
+        if self.inspector.flush():
+            return CopilotSetup(self)
 
     def review_proposal(self):
-        if not self.inspector.flush():
-            return
-        from mcp_server import read_proposal
+        from copilot_setup import ProposalPicker
 
-        path = filedialog.askopenfilename(parent=self.root, filetypes=[("Agentforslag", "*.voltforslag")])
-        if not path:
-            return
-        try:
-            obj = read_proposal(Path(path), self.project)
-        except (ValueError, OSError, KeyError, TypeError) as exc:
-            self.error(exc)
-            return
-        preview_changes(self, obj)
+        if self.inspector.flush():
+            return ProposalPicker(self, preview_changes)
 
     def guide(self):
         self.text_window("Brukerveiledning", (BASE / "Brukerveiledning.md").read_text(encoding="utf-8"))
@@ -1591,6 +1565,10 @@ def preview_changes(app, proposal):
     ttk.Button(bar, text="Avvis", command=win.destroy).pack(side="right")
 
     def apply():
+        from mcp_server import fingerprint
+        if fingerprint(app.project) != proposal["base_sha256"]:
+            messagebox.showerror("Prosjektet er endret", "Oppdater forslaget før du bruker det.", parent=win)
+            return False
         if app.record() is False:
             return False
         app.project = model
@@ -1602,7 +1580,10 @@ def preview_changes(app, proposal):
         win.destroy()
         app.note("Forslag tatt inn i arbeidskopien. Velg Lagre for å skrive prosjektfilen.")
 
-    ttk.Button(bar, text="Bruk i tegningen", command=apply).pack(side="right", padx=5)
+    if app.is_reader():
+        ttk.Label(bar, text="Lesetilgang. Reserver prosjektet for å ta i bruk forslag.").pack(side="left")
+    else:
+        ttk.Button(bar, text="Bruk i tegningen", command=apply).pack(side="right", padx=5)
     win.grab_set()
 
 

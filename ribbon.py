@@ -4,6 +4,7 @@ from tkinter import ttk
 import sys
 
 from equipment_types import DRAW_TOOLS, GEAR_GROUPS
+from ribbon_icons import icon_size
 
 
 FONT = "Segoe UI" if sys.platform == "win32" else "DejaVu Sans"
@@ -23,11 +24,13 @@ LABELS = {
     "vern_updates": "Verndata", "cable_library": "Kabler", "open_circuit": "Åpne kurs", "connect_spare": "Ledig avgang",
     "motor_starter": "Motorstarter / feeder", "run_checks": "Beregn", "drawing_mode": "Tegning",
     "end_results": "Kursender", "fix": "Vurder tiltak", "current_chart": "Selektivitet",
+    "arc_limit": "Prosjektgrense", "arc_site": "Studiegrunnlag", "arc_all": "Alle driftsbilder",
+    "arc_export": "Tidsgrunnlag (CSV)", "show_diagram": "Enlinjeskjema",
     "open_arc_study": "Lysbuestudie", "scenarios": "Driftsscenario", "upstream": "Nettdata",
     "project_checks": "Kontrollvalg", "basis": "Dimensjonsgrunnlag", "settings": "Innstillinger",
     "report": "Rapport og utskrift", "export_svg": "Tegning (SVG)", "export_excel": "Excel",
     "export_csv": "Resultater (CSV)", "review_proposal": "Gjennomgå forslag",
-    "agent_config": "Oppsett for lokal MCP-server", "import_csv": "Importer kursliste",
+    "agent_config": "Koble til Copilot", "import_csv": "Importer kursliste",
     "febdok_new": "Nytt fra Febdok", "febdok_merge": "Sett inn fra Febdok",
     "insert_network": "Sett inn nett", "revision_new": "Ny revisjon", "revision_view": "Endringslogg",
 }
@@ -62,6 +65,11 @@ TABS = {
         "Eksport": ("export_svg", "export_excel", "export_csv"),
         "Revisjoner": ("revision_new", "revision_view"),
     },
+    "Hendelsesenergi": {
+        "Visning": ("show_diagram", "open_arc_study", "fit"),
+        "Studie": ("arc_limit", "arc_site"),
+        "Kontroll": ("arc_all", "arc_export"),
+    },
     "AI": {"Lokal integrasjon": ("agent_config",), "Prosjektendringer": ("review_proposal",)},
 }
 EXTRA = {
@@ -91,105 +99,6 @@ def _layout(saved):
     return result
 
 
-def _action_icon(canvas, key, pen):
-    """Draw small, scalable toolbar marks without a platform-specific icon font."""
-    def stroke(*points, **kw):
-        canvas.create_line(*points, width=1.7, fill=pen, **kw)
-
-    def box(*points):
-        canvas.create_rectangle(*points, width=1.5, outline=pen)
-
-    def circle(x, y, radius):
-        canvas.create_oval(x-radius, y-radius, x+radius, y+radius, outline=pen, width=1.6)
-
-    if key == "find":
-        circle(9, 9, 6)
-        stroke(13, 13, 21, 21)
-    elif key in ("editor_copy", "duplicate"):
-        stroke(5, 16, 2, 16, 2, 2, 14, 2, 14, 5)
-        box(6, 6, 19, 21)
-        if key == "duplicate":
-            stroke(9, 13, 16, 13)
-            stroke(12.5, 9, 12.5, 17)
-    elif key == "editor_cut":
-        circle(5, 17, 3)
-        circle(17, 17, 3)
-        stroke(7, 15, 19, 2)
-        stroke(15, 15, 3, 2)
-    elif key == "editor_paste":
-        box(4, 4, 18, 21)
-        box(8, 2, 14, 6)
-        for y in (10, 14, 18):
-            stroke(7, y, 15, y)
-    elif key == "editor_select_all":
-        canvas.create_rectangle(2, 2, 20, 20, outline=pen, width=1.5, dash=(3, 2))
-        box(6, 6, 16, 16)
-    elif key == "rotate_selection":
-        canvas.create_arc(3, 3, 20, 20, outline=pen, style="arc", start=5, extent=285, width=1.8)
-        stroke(14, 9, 20, 11, 21, 5)
-    elif key == "delete":
-        stroke(2, 5, 20, 5)
-        stroke(8, 4, 8, 2, 14, 2, 14, 4)
-        stroke(5, 6, 6, 20, 16, 20, 17, 6)
-        for x in (9, 13):
-            stroke(x, 9, x, 17)
-    elif key in ("straighten_route", "reset_route"):
-        stroke(*((4, 5, 18, 17) if key == "straighten_route" else (4, 5, 4, 11, 18, 11, 18, 17)))
-        box(2, 3, 6, 7)
-        box(16, 15, 20, 19)
-    elif key in ("library", "cable_library"):
-        box(2, 3, 7, 20)
-        box(8, 3, 12, 20)
-        stroke(13, 4, 17, 3, 21, 19, 17, 20, 13, 4)
-        stroke(3, 8, 12, 8)
-    elif key in ("cable_table", "connect_spare", "insert_network"):
-        stroke(2, 4, 8, 4, 8, 18, 20, 18)
-        stroke(8, 10, 20, 10)
-        circle(8, 10, 2)
-        if key == "cable_table":
-            stroke(12, 15, 14, 21)
-            stroke(15, 15, 17, 21)
-    elif key == "vern_updates":
-        stroke(2, 7, 6, 3, 16, 3, 20, 7, 20, 10)
-        stroke(15, 6, 20, 10, 23, 5)
-        stroke(21, 16, 17, 20, 7, 20, 3, 16, 3, 13)
-        stroke(0, 17, 3, 13, 8, 17)
-    elif key == "open_arc_study":
-        stroke(13, 1, 4, 13, 10, 13, 8, 22, 19, 9, 13, 9, 13, 1)
-    elif key == "current_chart":
-        stroke(3, 2, 3, 20, 21, 20)
-        stroke(6, 2, 8, 8, 12, 8, 12, 16, 20, 16)
-        stroke(11, 2, 13, 5, 17, 5, 17, 12, 21, 12)
-    elif key == "report":
-        stroke(5, 8, 5, 2, 17, 2, 17, 8)
-        stroke(5, 16, 2, 16, 2, 8, 20, 8, 20, 16, 17, 16)
-        box(5, 13, 17, 21)
-    elif key in ("agent_config", "scenarios", "project_checks", "settings"):
-        for y, x in ((5, 8), (11, 15), (17, 10)):
-            stroke(2, y, x-2, y)
-            circle(x, y, 2)
-            stroke(x+2, y, 20, y)
-    elif key in ("export_excel", "export_csv", "end_results"):
-        box(2, 3, 20, 20)
-        for y in (8, 14):
-            stroke(2, y, 20, y)
-        stroke(9, 3, 9, 20)
-    elif key in ("open", "open_circuit"):
-        stroke(2, 18, 2, 4, 8, 4, 10, 7, 18, 7, 18, 10)
-        stroke(2, 18, 6, 10, 21, 10, 17, 18, 2, 18)
-    elif key in ("fix", "review_proposal"):
-        box(3, 2, 19, 21)
-        stroke(6, 12, 10, 16, 16, 7)
-    elif key in ("drawing_mode", "export_svg"):
-        stroke(2, 20, 4, 14, 16, 2, 20, 6, 8, 18, 2, 20)
-        stroke(13, 5, 17, 9)
-    else:
-        stroke(4, 21, 4, 2, 13, 2, 18, 7, 18, 21, 4, 21)
-        stroke(13, 2, 13, 7, 18, 7)
-        for y in (11, 15):
-            stroke(7, y, 15, y)
-
-
 class Ribbon(tk.Frame):
     def __init__(self, app, saved, icon):
         super().__init__(app.root, bg=WHITE)
@@ -209,28 +118,31 @@ class Ribbon(tk.Frame):
         self._header()
         tabs = tk.Frame(self, bg=WHITE, padx=6)
         tabs.pack(fill="x")
+        self._second_row = tk.Frame(tabs, bg=WHITE)
+        self._tab_layout = None
         for tab in TABS:
             control = tk.Frame(tabs, bg=WHITE)
             control.pack(side="left")
             button = tk.Button(control, text=tab, relief="flat", bd=0, bg=WHITE, activebackground=HOVER,
                                highlightbackground=WHITE, highlightcolor=TEAL,
-                               fg=INK, font=(FONT, 10), cursor="hand2", padx=10, pady=5,
+                               fg=INK, font=(FONT, 10), cursor="hand2", padx=7, pady=5,
                                command=lambda t=tab: self.show(t))
             button.pack(fill="x")
             button.bind("<Double-Button-1>", lambda _event: (self.toggle(), "break")[1])
             line = tk.Frame(control, bg=WHITE, height=3)
             line.pack(fill="x")
             self.tabs[tab] = (button, line)
-        self.toggle_button = tk.Button(tabs, relief="flat", bd=0, bg=WHITE, fg=MUTED,
+        self.toggle_button = tk.Button(tabs, relief="flat", bd=0, bg=WHITE, fg=MUTED, padx=7,
                                        highlightbackground=WHITE, highlightcolor=TEAL,
                                        activebackground=HOVER, cursor="hand2", font=(FONT, 9),
                                        command=self.toggle)
         self.toggle_button.pack(side="right", padx=4)
-        self.custom_button = tk.Button(tabs, text="Tilpass ▾", relief="flat", bd=0, bg=WHITE, fg=INK,
+        self.custom_button = tk.Button(tabs, text="Tilpass ▾", relief="flat", bd=0, bg=WHITE, fg=INK, padx=7,
                                        highlightbackground=WHITE, highlightcolor=TEAL,
                                        activebackground=HOVER, font=(FONT, 9), cursor="hand2",
                                        command=self.customize)
         self.custom_button.pack(side="right", padx=4)
+        tabs.bind("<Configure>", lambda event: self._fit_tabs(event.width))
         tk.Frame(self, height=1, bg=LINE).pack(fill="x")
         self.body = tk.Frame(self, bg=WHITE)
         self.scroller = tk.Canvas(self.body, bg=WHITE, highlightthickness=0, height=1)
@@ -245,13 +157,55 @@ class Ribbon(tk.Frame):
         tk.Frame(self, height=1, bg=LINE).pack(side="bottom", fill="x")
         self._display()
 
+    def _fit_tabs(self, width):
+        """Tighten spacing, then wrap whole tabs without shrinking the user's font."""
+        if width < 2:
+            return  # Not mapped yet.
+        tabs = self._second_row.master
+        buttons = [button for button, _ in self.tabs.values()]
+        actions = [self.toggle_button, self.custom_button]
+
+        def content(button):
+            return button.winfo_reqwidth() - 2 * int(button.cget("padx"))
+
+        widths = [content(button) for button in buttons]
+        # Two 6 px frame margins and two 4 px pack margins per action.
+        room = width - 12
+        tools = sum(map(content, actions)) + 16
+        padding = min(7, (room - sum(widths) - tools) // (2 * (len(buttons) + len(actions))))
+        split = len(buttons)
+        if padding < 3:
+            padding = 7
+            sizes = [w + 2 * padding for w in widths]
+            total = sum(sizes) + tools + 4 * padding
+            split = min(range(1, len(sizes)), key=lambda n: abs(2 * sum(sizes[:n]) - total))
+        if self._tab_layout == (padding, split):
+            return
+        self._tab_layout = padding, split
+        for button in buttons + actions:
+            button.configure(padx=padding)
+        for button in buttons:
+            button.master.pack_forget()
+        for button in actions:
+            button.pack_forget()
+        self._second_row.pack_forget()
+        bottom = tabs
+        if split < len(buttons):
+            bottom = self._second_row
+            bottom.pack(side="bottom", fill="x")
+        for index, button in enumerate(buttons):
+            button.master.pack(in_=tabs if index < split else bottom, side="left")
+        for button in actions:
+            button.pack(in_=bottom, side="right", padx=4)
+
     def _header(self):
         header = tk.Frame(self, bg=NAVY)
         header.pack(fill="x")
         tk.Label(header, image=self.app.logo, bg=NAVY).pack(side="left", padx=(12, 5), pady=3)
-        tk.Label(header, text="Voltverk", font=(FONT, 14, "bold"), fg=WHITE, bg=NAVY).pack(side="left")
+        brand = tk.Label(header, text="Voltverk", font=(FONT, 14, "bold"), fg=WHITE, bg=NAVY)
+        brand.pack(side="left")
         tk.Frame(header, width=1, height=18, bg="#42606e").pack(side="left", padx=15)
-        self.project = tk.Label(header, bg=NAVY, fg="#d6e6ed", anchor="w", font=(FONT, 10))
+        self.project = tk.Label(header, text="Nytt prosjekt", bg=NAVY, fg="#d6e6ed", anchor="w", font=(FONT, 10))
         tk.Button(header, text="Konfigurer…", bg="#2b4858", fg=WHITE,
                   activebackground="#3b6378", activeforeground=WHITE, relief="flat", bd=0,
                   highlightbackground=NAVY, highlightcolor=WHITE,
@@ -260,9 +214,25 @@ class Ribbon(tk.Frame):
         self.scenario = ttk.Combobox(header, state="readonly", width=18, exportselection=False)
         self.scenario.pack(side="right")
         self.scenario.bind("<<ComboboxSelected>>", self._choose_scenario)
-        tk.Label(header, text="Driftsscenario", bg=NAVY, fg="#d6e6ed",
-                 font=(FONT, 9)).pack(side="right", padx=(12, 7))
+        caption = tk.Label(header, text="Driftsscenario", bg=NAVY, fg="#d6e6ed", font=(FONT, 9))
+        caption.pack(side="right", padx=(12, 7))
         self.project.pack(side="left", expand=True, fill="x")
+
+        # Reserve a title even when an open project's full name is very long.
+        margins = 17 + 30 + 20 + 19
+        preferred = margins + sum(child.winfo_reqwidth() for child in header.winfo_children())
+
+        caption.configure(text="")
+        self.scenario.configure(width=13)
+        compact_width = margins + sum(child.winfo_reqwidth() for child in header.winfo_children())
+
+        def fit_header(event):
+            compact = event.width < preferred
+            self.scenario.configure(width=13 if compact else 18)
+            caption.configure(text="" if compact else "Driftsscenario")
+            brand.configure(text="" if event.width < compact_width else "Voltverk")
+
+        header.bind("<Configure>", fit_header)
 
     def refresh(self, name):
         self.project.configure(text=name)
@@ -300,6 +270,8 @@ class Ribbon(tk.Frame):
         return {**self.groups, "collapsed": self.collapsed}
 
     def show(self, tab):
+        if self.app.arc_window and tab in (SYMBOLS, "Rediger"):
+            self.app.arc_window.close(restore_tab=False)
         save = self.collapsed
         self.tab = tab
         self.collapsed = False
@@ -323,6 +295,7 @@ class Ribbon(tk.Frame):
             button.configure(fg=TEAL if active else INK)
             line.configure(bg=ACCENT if active else WHITE)
         self.toggle_button.configure(text="Vis bånd" if self.collapsed else "Skjul bånd")
+        self._fit_tabs(self.winfo_width())
         if self.collapsed:
             self.body.pack_forget()
             return
@@ -366,14 +339,10 @@ class Ribbon(tk.Frame):
         button = tk.Frame(parent, bg=bg, cursor="hand2", takefocus=1, highlightthickness=1,
                           highlightcolor=TEAL, highlightbackground=bg, padx=5, pady=1)
         button.pack(side="left", padx=1)
-        canvas = tk.Canvas(button, bg=bg, width=24, height=24, highlightthickness=0)
+        size = icon_size(button)
+        canvas = tk.Canvas(button, bg=bg, width=size, height=size, highlightthickness=0)
         canvas.pack()
-        alias = {"run_checks": "check", "upstream": "source", "equipment": "breaker",
-                 "motor_starter": "motor"}.get(key, key)
-        if alias in TOOL_LABELS or alias in ("check", "save", "undo", "redo", "fit"):
-            self.icon(canvas, alias, TEAL)
-        else:
-            _action_icon(canvas, key, "#ae3434" if key == "delete" else TEAL)
+        self.icon(canvas, key, "#ae3434" if key == "delete" else TEAL)
         label = tk.Label(button, text=LABELS[key], font=(FONT, 9), fg=INK, bg=bg)
         label.pack()
         widgets = (button, canvas, label)
@@ -444,6 +413,16 @@ class Ribbon(tk.Frame):
         self.invoke(key)
 
     def invoke(self, key):
+        if self.app.arc_window:
+            if key == "fit":
+                self.app.arc_window.drawing.fit()
+                return "break"
+            if key in TOOL_LABELS or key in {
+                "reset_route", "straighten_route", "editor_cut", "editor_copy", "editor_paste",
+                "editor_select_all", "duplicate", "delete", "rotate_selection", "find",
+                "open_circuit", "equipment", "cable_table", "motor_starter", "connect_spare", "drawing_mode"
+            }:
+                self.app.show_diagram()
         if key in TOOL_LABELS:
             self.app.set_tool(key)
         elif key in ("reset_route", "straighten_route", "fit"):

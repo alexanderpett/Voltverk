@@ -52,7 +52,7 @@ for rows in (
     _group("network_vector_group", "Fra transformatorens merkeskilt", "Velg eller skriv dokumentert koblingsgruppe og klokketall.", ("Dyn11","Dyn5","Yyn0","Dd0")),
     _group("system output_system bound_system", "Velg strømsystem", "Velg vekselstrøm med angitt faseantall eller likestrøm for dette tilkoblingspunktet."),
     _group("earthing output_earthing", "Velg fordelingssystem", "Velg eller skriv fordelingssystemet som er dokumentert for installasjonen.",
-           ("IT", "TN-S", "TN-C", "TN-C-S", "TT", "DC isolert", "DC poljordet")),
+           ("IT", "TN-S", "TN-C", "TN-C-S", "TT")),
     _group("standard", "Velg eller skriv standard", "Oppgi aktuelle standarder, deler og utgaver fra prosjektets normgrunnlag. Et valg i listen kan utvides med delnummer og utgave.", STANDARD_SUGGESTIONS),
     _group("voltage output_voltage ups_bypass_voltage", "Velg eller skriv volt", "Bruk nominell spenning ved det aktuelle tilkoblingspunktet. For trefase oppgis spenningen mellom to faseledere.", VOLTAGES),
     _group("frequency output_frequency ups_bypass_frequency", "Velg eller skriv Hz", "Bruk nominell frekvens på den aktuelle siden av utstyret. Frekvens gjelder vekselstrøm.", ("50", "60")),
@@ -89,6 +89,11 @@ for rows in (
     _group("loop_r_cold loop_r_hot loop_x ext_fault_r_km ext_fault_x_km", "Impedans for hel feilsløyfe", "Bruk resistans eller reaktans for hele feilsløyfen, inkludert returleder, ved oppgitt temperatur i Ω/km."),
     _group("ac_r_min ac_r_max ac_x_min ac_x_max", "Fra kortslutningsrapport", "Bruk kildeimpedans per fase i ohm for angitt feiltilfelle. På fanen «Kortslutningsdata» kan også feilstrøm og cos φ registreres."),
     _group("ac_cmin ac_cmax", "c fra feilberegningen", "Bruk spenningsfaktoren som hører til dette tilfellet i kortslutningsberegningen."),
+    _group("dc_set_voltage", "Følger Un", "Oppgi innstilt spenning mellom L+ og L−. Tomt felt følger Un. Laststrøm og prosentvis spenningsfall beregnes ved Un."),
+    _group("dc_psu_count", "Én PSU", "Antall strømforsyninger koblet til samme DC-skinne. Registrer samlet kapasitet og kortslutningsdata.", ("1", "2", "3", "4")),
+    _group("dc_bank_current_a", "Fra strømforsyningens data", "Dokumentert tilgjengelig kontinuerlig strøm etter reduksjon for temperatur, lastdeling og eventuell reserve."),
+    _group("dc_bank_ref", "Datablad eller beregning", "Oppgi dokument og side for tilgjengelig strøm ved innstilt spenning. Dokumenter lastdelingen ved parallellkobling."),
+    _group("dc_mid_conductor", "Velg midtleder", "M er en separat midtleder. PEM kombinerer beskyttelsesleder (PE) og midtleder (M). Registrer om lederen er fremført."),
     _group("dc_umin dc_rmax", "Fra DC-kildens data", "Bruk dokumentert minimumsspenning eller maksimal indre resistans fra DC-kildens modell for feiltilfellet."),
     _group("ac_breaking_ka", "Fra vernets datablad", "Bruk dokumentert bryteevne i kA for apparatets aktuelle spenning, strømtype og driftsbetingelser."),
     _group("dc_trip_max_a", "Øvre grense i DC-verndokumentet", "Bruk bare et sammenhengende område med samme dokumenterte maksimale brytetid. La feltet stå tomt når dokumentasjonen kun viser ett prøvepunkt."),
@@ -234,6 +239,14 @@ def advice_for(key, *, label="", choices=None, numeric=False, kind="", data=None
         short = f"Fra primærsiden · {value} Hz"
         detail = f"En transformator endrer ikke frekvensen. Beregningen bruker {value} Hz fra primærsiden."
         options = (value, *options)
+    elif key == "dc_set_voltage" and (nominal := number_from_data(data, eff, "voltage")):
+        value = format_value(nominal)
+        short = f"Følger Un · {value} V"
+        options = (value,)
+    elif key in ("earthing", "output_earthing") and not choices and (
+            data.get("output_system") if key == "output_earthing" else data.get("system") or eff.get("system")) == "DC":
+        from dc_supply import DC_SCHEMES
+        options = DC_SCHEMES
     elif key == "dc_rho_max" and eff.get("system") == "DC":
         product = data.get("cable_product") or data.get("cable_basis") or {}
         area = number_from_data(product, {}, "area")
@@ -318,7 +331,7 @@ def guided_input(parent, variable, key, *, label="", choices=None, suggestions=(
                           effective=effective, project=project, kind=kind)
 
     initial = advice()
-    dynamic = key in ("rated_kva", "generator_pf", "generator_kw", "transformer_uk_pct",
+    dynamic = key in ("dc_set_voltage", "rated_kva", "generator_pf", "generator_kw", "transformer_uk_pct",
                       "transformer_ur_pct", "transformer_ux_pct")
     args = dict(textvariable=variable, width=width)
     if name:

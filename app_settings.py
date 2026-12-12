@@ -8,9 +8,10 @@ from native_layout import ScrollableForm, place_dialog
 from project import new_project, start_supply
 from standard_basis import DEFAULT_PROFILE, PROFILE_LABELS
 from standard_profile_ui import ProfileEditor, patched
-from upstream import NETWORK_PRESETS
+from upstream import LEGACY_DC_PRESETS, NETWORK_PRESETS
 
 
+ALL_PRESETS = {**NETWORK_PRESETS, **LEGACY_DC_PRESETS}
 LAYOUTS = {
     "": "Tom tegning",
     "network": "Foranliggende nett og første fordeling",
@@ -19,7 +20,7 @@ LAYOUTS = {
     "dc": "DC-kilde og første fordeling",
 }
 AC_PRESET = "230 V IT · 3L + PE"
-DC_PRESET = "110 V DC · isolert"
+DC_PRESET = "110 V DC IT · isolert"
 ROUTES = {"orthogonal": "Rettvinklet", "direct": "Direkte"}
 WHEEL_MODES = ("Rull med hjulet, zoom med Ctrl", "Zoom med hjulet, rull med Ctrl")
 DRAWING_DEFAULTS = {"wheel_zoom": False, "snap": True, "grid": True, "routing": "orthogonal"}
@@ -47,6 +48,9 @@ def preferences(saved):
         ("network", NETWORK_PRESETS, AC_PRESET), ("standard_profile", PROFILE_LABELS, DEFAULT_PROFILE),
     ):
         value = saved.get(key)
+        if key == "network" and isinstance(value, str) and value in LEGACY_DC_PRESETS:
+            value = DC_PRESET if value == "110 V DC · isolert" else value
+            allowed = ALL_PRESETS
         result[key] = value if isinstance(value, str) and value in allowed else default
     if result["standard_profile"] == "custom":
         custom = saved.get("standard")
@@ -54,7 +58,7 @@ def preferences(saved):
             result["standard"] = custom.strip()
         else:
             result["standard_profile"] = DEFAULT_PROFILE
-    dc = NETWORK_PRESETS[result["network"]]["system"] == "DC"
+    dc = ALL_PRESETS[result["network"]]["system"] == "DC"
     if result["layout"] and (result["layout"] == "dc") != dc:
         result["layout"] = "dc" if dc else "network"
     try:
@@ -68,7 +72,7 @@ def initial_project(saved):
     prefs = preferences(saved)
     project = new_project()
     defaults = project["settings"]["defaults"]
-    network = NETWORK_PRESETS[prefs["network"]]
+    network = ALL_PRESETS[prefs["network"]]
     defaults.update({key: network[key] for key in ("system", "voltage", "earthing")})
     if network["system"] != "DC":
         defaults["frequency"] = prefs["frequency"]
@@ -89,11 +93,14 @@ class ProjectDefaults(ttk.Frame):
         super().__init__(parent)
         defaults = preferences(saved)
         self.last_ac, self.last_dc = AC_PRESET, DC_PRESET
+        self.presets = dict(NETWORK_PRESETS)
+        if defaults["network"] in LEGACY_DC_PRESETS:
+            self.presets[defaults["network"]] = LEGACY_DC_PRESETS[defaults["network"]]
         network = ttk.LabelFrame(self, text="Forsyning og tegning", padding=(12, 8))
         network.pack(fill="x", padx=10, pady=(5, 8))
         network.columnconfigure(1, weight=1)
         self.layout = ttk.Combobox(network, values=tuple(LAYOUTS.values()), state="readonly")
-        self.network = ttk.Combobox(network, values=tuple(NETWORK_PRESETS), state="readonly")
+        self.network = ttk.Combobox(network, values=tuple(self.presets), state="readonly")
         self.frequency = ttk.Combobox(network, values=("50", "60"), width=9)
         self.frequency_label = ttk.Label(network, text="Frekvens (Hz)")
         for row, (label, widget) in enumerate((
@@ -121,7 +128,7 @@ class ProjectDefaults(ttk.Frame):
 
     def _network_changed(self, _event=None):
         code = self.network.get()
-        if NETWORK_PRESETS[code]["system"] == "DC":
+        if self.presets[code]["system"] == "DC":
             self.last_dc = code
             self.frequency.grid_remove()
             self.frequency_label.grid_remove()
@@ -138,7 +145,7 @@ class ProjectDefaults(ttk.Frame):
         profile = patched(self.norms.data, self.norms.changes())
         values = {key: profile[key] for key in ("standard_profile", "standard") if key in profile}
         values.update(network=self.network.get(), layout=tuple(LAYOUTS)[self.layout.current()])
-        if NETWORK_PRESETS[values["network"]]["system"] != "DC":
+        if self.presets[values["network"]]["system"] != "DC":
             values["frequency"] = _frequency(self.frequency.get())
         return values
 
@@ -149,7 +156,7 @@ class ProjectDefaults(ttk.Frame):
         if prefs["layout"]:
             start_supply(project, prefs["layout"])
             source = project["nodes"][0]["data"]
-            source.update(NETWORK_PRESETS[prefs["network"]], network_profile=prefs["network"])
+            source.update(ALL_PRESETS[prefs["network"]], network_profile=prefs["network"])
             if "frequency" in prefs:
                 source["frequency"] = prefs["frequency"]
         return project

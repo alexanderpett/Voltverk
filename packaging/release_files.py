@@ -6,6 +6,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_ICONS = ("assets/voltverk-16.png", "assets/voltverk-32.png", "assets/voltverk.ico", "assets/voltverk.svg")
 GUIDE_FILES = (
+    "docs/dc-nett.md", "docs/copilot.md", "docs/rapportgrunnlag.md", "docs/dc-nett.png", "docs/rapport.png",
     "docs/abb-epd24-innstillinger.md", "docs/phoenix-innstillinger.md", "docs/innstillingsdekning.md",
     "docs/vernbibliotek.md", "docs/vernformater.md", "docs/elektroniske-vern.md", "docs/iec-referanser.md",
     "docs/iec-c16.png", "docs/iec-gg16.png", "docs/nye-vern.md", "docs/ovelser.md",
@@ -32,6 +33,8 @@ PUBLIC_PROJECTS = (
     "examples/Lysbuestudie-690V.voltverk", "examples/Febdok-referanse-230V-IT.voltverk", "examples/Lysbuestudie-8-cal.voltverk",
 )
 PUBLIC_TESTS = (
+    "tests/test_arc_workspace.py", "tests/test_ribbon_icons.py", "tests/test_copilot_setup.py",
+    "tests/test_dc_network.py", "tests/test_report_basis.py",
     "tests/test_curve_steps.py", "tests/test_curve_rescale.py", "tests/test_curve_continuation.py",
     "tests/test_vern_settings.py", "tests/test_vern_settings_ui.py", "tests/test_eaton_settings.py",
     "tests/test_channel_plot.py",

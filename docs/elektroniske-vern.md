@@ -4,10 +4,10 @@ Marker vernet i enlinjeskjemaet og klikk **Velg vern…** i egenskapspanelet. S�
 
 Biblioteket har 75 kanalprofiler for 17 artikler fra ABB og Phoenix Contact. Velg **Utgangskanal** på flerkanalsvern og **Kanalstrøm In** der strømmen kan stilles inn. Kurven følger den valgte kanalprofilen. Se [ABB EPD24](abb-epd24-innstillinger.md), [Phoenix Contact CBM og CBMC](phoenix-innstillinger.md) og [innstillinger for AC-vern](innstillingsdekning.md).
 
-## Sammenlign to kanalinnstillinger
+## Les av strøm og tid for en kanal
 
-- Under **Sammenlign DC-vern** kan du legge en ekstra kurve over den valgte. Sammenligningen bytter ikke vern i anlegget. **Innkoblingsstrøm** og **Ik i kabelenden** legger bare til markører.
-- Når diagrammet bare viser elektroniske DC-vern, kan **× In** vise hver kurve i forhold til sin egen kanalstrøm. Ved 1,5 × In er strømmen 3 A for en 2 A-kanal og 9 A for en 6 A-kanal. Markørene følger valgt vern. Under diagrammet vises avlesningsstrømmen for begge vernene. Slå av **× In** for å sammenligne ved samme strøm i ampere.
+- **Innkoblingsstrøm** og **Ik i kabelenden** legger til midlertidige markører i diagrammet. Markørene påvirker ingen beregninger.
+- Med **× In** viser strømaksen forholdet mellom strøm og innstilt kanalstrøm. På en 2 A-kanal er 1,5 × In lik 3 A. Slå av **× In** for å lese av strømmen direkte i ampere.
 - Trinnene viser produktets oppgitte områder og tider. **>** betyr at terskelen må overskrides. Voltverk interpolerer ingen tider mellom trinnene. Slå av **Antatt forløp** for å skjule stiplede hjelpelinjer. En forlengelse forbi typisk strømbegrensning gir ingen bekreftet utkoblingstid.
 
 ## Prøv Phoenix Contact CBM E8 med 2 A på én kanal

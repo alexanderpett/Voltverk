@@ -135,7 +135,7 @@ class DesktopInstallationWorkflows(unittest.TestCase):
             self.assertFalse(window.winfo_exists(), window.note["text"] if window.winfo_exists() else "")
 
         self.assertEqual(self.app.selection, selection)
-        self.modal(self.app.open_button.invoke, CircuitEditor, fill)
+        self.modal(lambda: self.app.ribbon.invoke("open_circuit"), CircuitEditor, fill)
 
     def pick_protection(self, ident, amps, *, breaking_status, installed=False):
         self.choose_node(ident)

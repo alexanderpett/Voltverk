@@ -275,7 +275,7 @@ def _pe(edges):
     return checked
 
 
-def _alternative(data, method, cfg, has_socket, receiver_count, *, ground=""):
+def _alternative(data, method, cfg, has_socket, receiver_count, *, ground="", supply=None):
     checks = []
     if method == "insulation":
         checks.append(_affirmed(data, "shock_insulation", "shock_insulation_ref", "Dobbel eller forsterket isolasjon"))
@@ -291,7 +291,7 @@ def _alternative(data, method, cfg, has_socket, receiver_count, *, ground=""):
     elif earth == "earthed" and method != "pelv":
         checks.append(("fail", "Spenningsførende deler er angitt som jordet."))
     network = _earth_scheme(cfg)
-    grounded = ground in ("neutral", "pole", "mid", "impedance") or network in (
+    grounded = ground in ("neutral", "pole", "positive", "negative", "mid", "impedance") or network in (
         "TN", "TN-C", "TN-S", "TN-C-S", "TT", "DC POLJORDET", "DC MIDTPUNKTSJORDET", "IMPEDANSJORDET",
     )
     if earth == "isolated" and grounded:
@@ -309,6 +309,11 @@ def _alternative(data, method, cfg, has_socket, receiver_count, *, ground=""):
         maximum = 120 if system == "DC" else 50
         checks.append(("pass" if voltage <= maximum else "fail",
                        f"{fmt(voltage)} V {'DC' if system == 'DC' else 'AC'} mot øvre grense {maximum} V i avsnitt 414."))
+        if system == "DC" and supply:
+            from dc_supply import source_voltage
+            setting = source_voltage(supply, voltage)
+            if not setting or setting > maximum and voltage <= maximum:
+                checks.append(("pending", "Kontroller innstilt DC-spenning mot spenningsgrensen for ekstra lav spenning."))
         if system == "DC" and ref(data, f"shock_{method}_dc") != "yes":
             checks.append(("fail" if ref(data, f"shock_{method}_dc") == "no" else "pending",
                            "Bekreft den dokumenterte utførelsen med rippelfri likespenning."))
@@ -356,9 +361,9 @@ def _ads(data, cfg, upstream, circuit, settings, case, signature, invalid_device
     direct = DIRECT_AC_SCHEMES | DIRECT_DC_SCHEMES
     dc_schemes = DIRECT_DC_SCHEMES | {"DC ISOLERT"}
     if ((system == "DC" and ground == "neutral")
-            or (system != "DC" and (ground in ("pole", "mid") or bool({network, supply_scheme} & dc_schemes)))):
+            or (system != "DC" and (ground in ("pole", "positive", "negative", "mid") or bool({network, supply_scheme} & dc_schemes)))):
         return [("pending", "Jordreferansen ved aktiv kilde eller kursens jordingssystem strider mot strømarten.")]
-    if ((network in IT_SCHEMES and (ground in ("neutral", "pole", "mid") or supply_scheme in direct))
+    if ((network in IT_SCHEMES and (ground in ("neutral", "pole", "positive", "negative", "mid") or supply_scheme in direct))
             or (network in direct and (ground in ("isolated", "impedance") or supply_scheme in IT_SCHEMES))):
         return [("pending", "Jordreferansen ved aktiv kilde strider mot kursens jordingssystem. Avklar jordingsutførelsen.")]
     if mode not in ("overcurrent", "rcd") or not device:
@@ -372,6 +377,10 @@ def _ads(data, cfg, upstream, circuit, settings, case, signature, invalid_device
         return [("fail", f"{_label(device)} har dokumentert avvik i spenning eller strømart i aktiv krets.")]
     residual = {number(device["data"], k) for k in ("residual_ma", "rcd_ma")} - {None}
     if mode == "rcd":
+        if system == "DC" and not output and source["data"].get("dc_mid_conductor") == "PEM":
+            if network == "TN-C":
+                return [("fail", "Jordfeilvern kan ikke brukes i delen med kombinert PEM.")]
+            return [("pending", "Dokumenter deling av PEM i PE og M foran jordfeilvernet.")]
         neutral, without_neutral = _supply_neutral(circuit[circuit.index(device):], settings)
         if network != "TN-C" and neutral == "PEN" and without_neutral:
             return [("pending", "Dokumenter hvor separat PE er tatt ut fra PEN foran jordfeilvernet på kurs uten nøytralleder.")]
@@ -467,7 +476,8 @@ def shock_rows(project, nodes, edges, settings, existing):
         if method == "ads":
             cfg, bypass_conflict = _bypass_basis(cfg, upstream, settings)
         source = upstream[-1]
-        ground = ref(source["data"], "network_ground") if source["kind"] not in CONVERTERS else ""
+        supply = source["data"] if source["kind"] not in CONVERTERS else {}
+        ground = ref(supply, "network_ground")
         downstream, onward = network.downstream(active)
         conductor_conflict = any(_key(part) in conflicting_conductors for part in (*upstream, *lead, *downstream, *onward))
         devices = upstream[:-1]
@@ -502,7 +512,7 @@ def shock_rows(project, nodes, edges, settings, existing):
                 else:
                     receivers = len(network.separated_receivers(upstream[-1]["id"])) if local == "separation" else 0
                     bond.extend(_alternative(part["data"], local, settings.get(_key(part), {}),
-                                             part.get("kind") == "socket", receivers, ground=ground))
+                                             part.get("kind") == "socket", receivers, ground=ground, supply=supply))
         pe = _pe((*pe_lead, *onward)) if method == "ads" else []
         if method == "ads":
             evidence = [("pending", bypass_conflict)] if bypass_conflict else []
@@ -517,7 +527,7 @@ def shock_rows(project, nodes, edges, settings, existing):
             evidence = _alternative(data, method, cfg,
                                     any(n.get("kind") == "socket" for n in (*area, *downstream)),
                                     len(network.separated_receivers(source["id"])) if method == "separation" else 0,
-                                    ground=ground)
+                                    ground=ground, supply=supply)
         if cfg.get("standard_conflict"):
             evidence.append(("pending", cfg["standard_conflict"]))
         if scope == "node" and active["kind"] in NODE_KINDS and active not in metal:

@@ -306,6 +306,8 @@ class EditorMixin:
         ):
 
             def run(e, fn=action):
+                if getattr(self, "arc_window", None):
+                    return
                 if e.widget.winfo_class() in (
                     "Entry",
                     "TEntry",
@@ -329,6 +331,8 @@ class EditorMixin:
         self._paste_release_time = event.time if event.type == tk.EventType.KeyRelease else None
 
     def _paste_key(self, event):
+        if getattr(self, "arc_window", None):
+            return
         if event.widget.winfo_class() in ("Entry", "TEntry", "Text", "TCombobox", "Spinbox", "TSpinbox"):
             return
         # Windows repeats KeyPress without releasing V. X11 sends a release/press

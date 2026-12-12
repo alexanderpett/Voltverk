@@ -51,9 +51,17 @@ For elektroniske vern på 24 V tester vi også overgang til feil spenningsområd
 
 Punktvisningen gjorde de tidsstyrte trinnene vanskelige å lese. [Terskelprøvene](../tests/test_curve_steps.py) kontrollerer nå åpne grenser og oppgitte tidsområder. På CBM begrenses det fargede tidsområdet til det typiske strømbegrensningsnivået. Den stiplede fortsettelsen gir ingen avlesbar tid. Grensene for elektronisk utkobling brukes ikke som dokumentert total brytetid.
 
-[Prøver i vinduet](../tests/test_channel_plot.py) kontrollerer at referansekurver og markører forblir lokale, og at skifte av kanalstrøm bytter hele profilen. [Innstillingstestene](../tests/test_vern_settings_ui.py) følger valg gjennom redigering, lagring, gjenåpning og angre.
+[Prøver i vinduet](../tests/test_channel_plot.py) kontrollerer at en ekstra DC-kurve ikke kan legges til og at markørene forblir lokale, og at skifte av kanalstrøm bytter hele profilen. [Innstillingstestene](../tests/test_vern_settings_ui.py) følger valg gjennom redigering, lagring, gjenåpning og angre.
 
 Vernvelgeren viste opprinnelig 4 A etter at brukeren hadde justert CBM E8 til 0,5 A i diagrammet. Regresjonstesten kontrollerer at rad, aktivt strømfilter og valgt profil følger den nye innstillingen helt frem til «Bruk justeringer».
+
+## Arbeidsflate, DC og rapporter i 2026.12.3
+
+- Når et kabelskjema ble utvidet, fulgte ikke rulleområdet alltid med. [Veksling mellom korte og lange skjemaer](../tests/test_cable_editor_ui.py) kontrollerer at de nederste valgene kan nås.
+- [Hendelsesenergi i hovedvinduet](../tests/test_arc_workspace.py) beholder utvalg og zoom i tegningen ved retur. Utklipp og sletting er sperret for den skjulte tegningen mens studien har fokus.
+- Ved bytte av DC-profil kunne forrige Uinn følge med, og annen returvei kunne gi et tilsynelatende gyldig spenningsfall. [DC-prøvene](../tests/test_dc_network.py) skiller Un, Uinn og Umin og kontrollerer når beregning må avventes.
+- [Rapportprøvene](../tests/test_report_basis.py) sjekker blant annet at ugyldig DC-grunnlag gir utkast også ved avgrenset nettutskrift, og at utelatte kontroller og ufullstendig grunnlag er synlige ved eksport.
+- [AI-dialogene](../tests/test_copilot_setup.py) tester den lokale MCP-prosessen og gjennomgang av forslag. Copilot-konto, organisasjonstilgang og ekstern chat inngår ikke i testen.
 
 ## Forhold som fortsatt trenger underlag
 

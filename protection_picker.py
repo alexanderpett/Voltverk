@@ -169,7 +169,8 @@ def characteristic_data(data, context):
         reason = "Vernets oppgitte strømart eller fasetall avviker fra kursen."
     elif bus == "DC" and data.get("dc_voltage_range_v"):
         from vern_electronic import voltage_conflict
-        reason = voltage_conflict(data, positive(voltage))
+        reason = (voltage_conflict(data, positive(voltage))
+                  or voltage_conflict(data, positive(context.get("source_voltage_v"))))
     elif bus in ("AC1", "AC3") and (conflict := operating_voltage_conflict(
         data, context.get("operating_voltage_v", voltage if bus == "AC1" or positive(data.get("poles")) in (3, 4) else None)
     )):
@@ -270,7 +271,8 @@ class Screening:
         system = self.context.get("system")
         if system == "DC" and data.get("dc_voltage_range_v"):
             from vern_electronic import voltage_conflict
-            conflict = voltage_conflict(data, positive(self.context.get("voltage_v")))
+            conflict = (voltage_conflict(data, positive(self.context.get("voltage_v")))
+                        or voltage_conflict(data, positive(self.context.get("source_voltage_v"))))
             return Result("Avvik", conflict) if conflict else None
         if system not in ("AC1", "AC3"):
             return None

@@ -18,6 +18,7 @@ from uuid import uuid4
 
 from component_forms import SUGGESTIONS
 from equipment_types import DRAW_TOOLS, NAMES as KINDS, gear_type, stored_gear_kind
+from time_current import is_dc_profile
 from manufacturer_curves import (
     ABB_PRODUCTS, ABB_CURVES, ABB_CERTIFICATE, ABB_SAMPLES, abb_s202_profiles, graphical_mcb_profiles,
 )
@@ -973,8 +974,6 @@ class EquipmentDialog:
         self.pin_button = ttk.Button(
             right, text="Fest kurve for sammenligning", command=self.pin
         )
-        if not self.screening:
-            self.pin_button.pack(anchor="w", pady=(0, 5))
         self.detail_mode = tk.StringVar(win, value="Alle kriterier")
         if self.screening:
             detail_bar = ttk.Frame(right)
@@ -1270,10 +1269,10 @@ class EquipmentDialog:
         self._screening_timer = self.win.after(20, self._screen_next)
 
     def pin(self):
-        if self.pinned:
-            self.pinned = None
-        else:
-            self.pinned = deepcopy(self.current())
+        row = self.current()
+        if self.screening or not row or is_dc_profile(row["data"]):
+            return
+        self.pinned = None if self.pinned else deepcopy(row)
         self.details()
 
     def plot_data(self, row):
@@ -1337,8 +1336,14 @@ class EquipmentDialog:
             self.canvas.delete("all")
 
     def details(self):
-        self.plot()
         row = self.current()
+        dc = bool((self.context or {}).get("system") == "DC" or row and is_dc_profile(row["data"]))
+        if dc:
+            self.pinned = None
+            self.pin_button.pack_forget()
+        elif not self.screening and not self.pin_button.winfo_manager():
+            self.pin_button.pack(after=self.legend, anchor="w", pady=(0, 5))
+        self.plot()
         self.head.configure(text=row["name"] if row else "Ingen treff")
         if self.use_button is not None:
             self.use_button.configure(
@@ -1347,19 +1352,21 @@ class EquipmentDialog:
                 state="normal" if row else "disabled",
             )
         if self.study_button:
-            self.study_button.configure(state="normal" if row and row["kind"] != "rcd" else "disabled")
+            self.study_button.configure(
+                text="Strøm–tid og innstillinger…" if dc else "Sammenlign og juster…",
+                state="normal" if row and row["kind"] != "rcd" else "disabled",
+            )
         d = {**row["data"], **self.plot_data(row)} if row else {}
         self.pin_button.configure(
             text="Fjern sammenligningskurve"
             if self.pinned
             else "Fest kurve for sammenligning"
         )
-        self.pin_button.state(
-            ["!disabled"]
-            if self.pinned or d.get("curve_points") or d.get("instantaneous_a") or d.get("dc_trip_points")
-            or d.get("reference_family") or d.get("residual_tests") or d.get("protection_model")
-            else ["disabled"]
+        can_pin = not dc and not self.screening and (
+            self.pinned or d.get("curve_points") or d.get("instantaneous_a") or d.get("reference_family")
+            or d.get("residual_tests") or d.get("protection_model")
         )
+        self.pin_button.state(["!disabled"] if can_pin else ["disabled"])
         self.legend.configure(
             text=self.study_legend if self.screening else (
                 "Sammenligningsvern · " + self.pinned["name"] if self.pinned else ""

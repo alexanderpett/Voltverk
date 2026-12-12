@@ -104,6 +104,27 @@ class CableEditorWorkflow(unittest.TestCase):
         except ValueError:
             return None
 
+    def test_advanced_sections_remain_scrollable_after_expansion(self):
+        editor = CircuitEditor(self.root, simple_project(), ("edge", "K1"))
+        page = editor.fields.pages["Avansert"]
+        editor.book.select(page)
+        self.root.update()
+        for title in ("Kontrollvalg og referanser", "Kortslutning ved kursende"):
+            button, _ = editor.fields.sections[title]
+            button.invoke()
+            self.root.update()
+            self.assertTrue(page.yscroll.winfo_ismapped(), title)
+            page.canvas.yview_moveto(1)
+            self.root.update()
+            last = editor.fields.sections["Kontroller"][0]
+            self.assertTrue(last.winfo_ismapped(), title)
+            bottom = last.winfo_rooty() + last.winfo_height()
+            self.assertLessEqual(bottom, page.canvas.winfo_rooty() + page.canvas.winfo_height())
+            self.assertGreaterEqual(last.winfo_rooty(), page.canvas.winfo_rooty())
+            button.invoke()
+            self.root.update()
+        editor.cancel()
+
     def test_values_follow_draft_length_and_advanced_data(self):
         path = Path(__file__).resolve().parents[1] / "examples" / "Selektivitet.voltverk"
         model = load_project(path)
@@ -197,7 +218,7 @@ class CableEditorWorkflow(unittest.TestCase):
             self.assertAlmostEqual(self.output(editor, "ib_a"), 2000/230, delta=.01)
             (editor.ok_button if accept else editor.cancel_button).invoke()
 
-        self.modal(app.open_button.invoke, lambda w: isinstance(w, CircuitEditor),
+        self.modal(lambda: app.ribbon.invoke("open_circuit"), lambda w: isinstance(w, CircuitEditor),
                    lambda editor: exercise(editor, False))
         self.assertEqual(app.project, original)
         self.assertFalse(app.history)

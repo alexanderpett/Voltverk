@@ -501,6 +501,13 @@ def tick_label(value):
     return f"{value:g}".replace(".", ",")
 
 
+def is_dc_profile(data):
+    """Identify a DC device also when a local or older record lacks a system code."""
+    return (str(data.get("operating_system") or "").strip().upper() == "DC"
+            or bool(data.get("dc_trip_points"))
+            or str(data.get("device_class") or "").strip().upper().endswith(" DC"))
+
+
 def draw_chart(canvas, data, context=None, compare=None, motor=None, readout=None):
     """Use the same plotted evidence in both the detached catalogue and project studies."""
     from coordination_plot import device_letter, plot
@@ -510,7 +517,10 @@ def draw_chart(canvas, data, context=None, compare=None, motor=None, readout=Non
     context = context or {}
     bus = context.get("system")
     series = []
-    for idx, profile in enumerate([data] + ([compare] if compare else [])):
+    profiles = [data]
+    if compare and bus != "DC" and not is_dc_profile(data) and not is_dc_profile(compare):
+        profiles.append(compare)
+    for idx, profile in enumerate(profiles):
         # A catalogue sheet has no site voltage or frequency; show the product's
         # characteristic under its own published conditions. A site view must match.
         local = characteristic_data(profile, context) if bus else profile

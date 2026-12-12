@@ -232,6 +232,11 @@ def study_context(project, selection, rows=None):
         ctx["notes"].append("Vernet har ingen beregnet aktiv matevei.")
         return ctx
     ctx["terminal_by_device"] = {n["id"]: _terminal_context(n, basis, index) for n in ctx["chain"]}
+    if here and here["kind"] in ("source", "board") and here["id"] not in upstream:
+        from dc_supply import source_voltage
+        for terminal in ctx["terminal_by_device"].values():
+            if terminal["system"] == "DC":
+                terminal["source_voltage_v"] = source_voltage(here["data"], terminal["voltage_v"])
     ctx.update(ctx["terminal_by_device"][ident])
     downstream, cables = [], []
     pending = [(ident, True)]

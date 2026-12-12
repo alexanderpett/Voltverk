@@ -185,17 +185,18 @@ def open_study(app):
         return configure_project(app, activate=True)
     if app.arc_window is None:
         app.arc_window = ArcWindow(app)
-    app.arc_window.window.deiconify()
-    app.arc_window.window.lift()
+        app.shell.pack_forget()
+        app.arc_window.window.pack(fill="both", expand=True)
+        app.arc_window.drawing.fit()
+    if app.ribbon.tab != "Hendelsesenergi" or app.ribbon.collapsed:
+        app.ribbon.show("Hendelsesenergi")
+    app.arc_window.drawing.focus_set()
+    app.note("Velg et arbeidssted for å se hendelsesenergi. Esc går tilbake til enlinjeskjemaet.")
     return app.arc_window
 
 
 def refresh_module(app):
     active = enabled(app.project)
-    if active and not app.arc_button.winfo_manager():
-        app.arc_button.pack(side="left", padx=2)
-    elif not active:
-        app.arc_button.pack_forget()
     if app.arc_window is not None:
         if active:
             app.arc_window.refresh()
@@ -211,7 +212,7 @@ def configure_project(app, *, activate=False, site_window=None):
     previous_focus = parent.focus_get()
     dialog = tk.Toplevel(parent)
     dialog.title("Prosjektgrense for lysbuestudien")
-    dialog.transient(parent)
+    dialog.transient(parent.winfo_toplevel())
     frame = ttk.Frame(dialog, padding=18)
     frame.pack(fill="both", expand=True)
     dialog.active_var = tk.BooleanVar(dialog, enabled(project) or (activate and not app.is_reader()))
@@ -305,42 +306,31 @@ def wrapping_text(parent, **options):
 class ArcWindow:
     def __init__(self, app):
         self.app = app
-        window = self.window = tk.Toplevel(app.root)
-        window.title("Lysbuestudie · Voltverk")
-        window.transient(app.root)
-        window.protocol("WM_DELETE_WINDOW", self.close)
-        place_dialog(window, app.root, (1280, 810), (790, 520))
+        window = self.window = tk.Frame(app.root, bg=WHITE)
+        self.previous_tab = app.ribbon.tab
         selected = app.selection
         self.uid = selected[1] if selected and selected[0] == "node" else None
         self.project = app.project
         self.all_result = None
-        head = tk.Frame(window, background=INK, padx=15, pady=9)
-        head.pack(fill="x")
-        tk.Label(head, text="Lysbuestudie", font=("TkDefaultFont", 16, "bold"), fg=WHITE, bg=INK).pack(side="left")
-        self.scenario_label = tk.Label(head, foreground="#d2e6ea", background=INK)
-        self.scenario_label.pack(side="left", padx=16)
-        ttk.Button(head, text="Tilbake til tegning", command=self.close).pack(side="right")
-        bar = ttk.Frame(window, padding=(10, 7))
-        bar.pack(fill="x")
-        self.summary = ttk.Label(bar, font=("TkDefaultFont", 10, "bold"))
-        self.summary.pack(side="left")
-        ttk.Button(bar, text="Prosjektgrense…", command=lambda: configure_project(app)).pack(side="right")
-        self.scenario_button = ttk.Button(bar, text="Driftsscenario…", command=app.scenarios)
-        self.scenario_button.pack(side="right", padx=4)
+        bar = app.view_bar(window, study=True)
+        self.back_button = bar.switch
+        ttk.Button(bar, text="Prosjektgrense…", command=app.arc_limit).pack(side="right", padx=8)
+        self.summary = tk.Label(bar, font=("TkDefaultFont", 10, "bold"), bg="#e7edf0", fg=INK)
+        self.summary.pack(side="left", padx=10)
         body = tk.PanedWindow(window, orient="horizontal", sashwidth=5, bd=0, bg="#d4dfe3", opaqueresize=False)
         body.pack(fill="both", expand=True)
         left = ttk.Frame(body)
         body.add(left, minsize=350, stretch="always")
         top = tk.Frame(left, bg=PAPER, padx=9, pady=5)
         top.pack(fill="x")
-        tk.Label(top, text="Enlinjeskjema", bg=PAPER, fg=INK, font=("TkDefaultFont", 10, "bold")).pack(side="left")
+        tk.Label(top, text="Arbeidssteder", bg=PAPER, fg=INK, font=("TkDefaultFont", 10, "bold")).pack(side="left")
         for text, command in (("Tilpass", lambda: self.drawing.fit()), ("+", lambda: self.drawing.zoom_by(1.2)),
                               ("−", lambda: self.drawing.zoom_by(1 / 1.2))):
             ttk.Button(top, text=text, width=6 if text == "Tilpass" else 3, command=command).pack(side="right")
         self.drawing = ArcDrawing(left, lambda item: self.select_point(item[1]))
-        self.drawing.pack(fill="both", expand=True)
+        self.drawing.bind("<Escape>", lambda _event: (app.show_diagram(), "break")[1])
         legend = tk.Frame(left, bg=PAPER, padx=8, pady=5)
-        legend.pack(fill="x")
+        legend.pack(side="bottom", fill="x")
         items = [tk.Label(legend, text="NFEA · cal/cm²", fg=MUTED, bg=PAPER)]
         bounds = ("PPE 0 ≤ 1,2", "PPE 1 ≤ 4", "PPE 2 ≤ 8", "PPE 3 ≤ 25", "PPE 4 ≤ 40", "Over 40")
         for ppe, caption in zip(PPE_COLORS, bounds):
@@ -361,12 +351,14 @@ class ArcWindow:
         legend.bind("<Configure>", arrange_legend)
         site_frame, self.site_table = make_table(left, [
             ("name", "Arbeidssted", 115), ("side", "Feilsted", 85), ("energy", "cal/cm²", 65),
-            ("ppe", "NFEA", 55), ("status", "Prosjektgrense", 85)], 4)
-        site_frame.pack(fill="x")
+            ("ppe", "NFEA", 55), ("status", "Prosjektgrense", 115)], 3)
+        site_frame.pack(side="bottom", fill="x", before=legend)
+        self.drawing.pack(fill="both", expand=True)
         self.site_table.bind("<<TreeviewSelect>>", self.choose_table_point)
 
         self.book = ttk.Notebook(body)
-        body.add(self.book, minsize=325, width=515, stretch="never")
+        body.add(self.book, minsize=325, width=min(550, max(415, app.root.winfo_width() * 43 // 100)),
+                 stretch="never")
         point = ScrollableForm(self.book, horizontal=False)
         self.book.add(point, text="Valgt arbeidssted")
         self.details = ttk.Frame(point.content, padding=12)
@@ -383,19 +375,27 @@ class ArcWindow:
             ("case", "Driftsbilde", 95), ("site", "Arbeidssted", 100), ("energy", "cal/cm²", 55),
             ("status", "Grense", 80)], 7)
         all_frame.pack(fill="both", expand=True)
-        window.bind("<F5>", lambda _event: self.refresh())
         self.refresh()
-        self.drawing.fit()
 
-    def close(self):
-        self.app.arc_window = None
+    def close(self, *, restore_tab=True):
+        from ribbon import FAVORITES
+        app = self.app
+        if app.arc_window is not self:
+            return
+        app.arc_window = None
         self.window.destroy()
+        app.shell.pack(fill="both", expand=True)
+        if restore_tab and app.ribbon.tab == "Hendelsesenergi":
+            app.ribbon.show(self.previous_tab if self.previous_tab != "Hendelsesenergi" else FAVORITES)
+        app.drawing.focus_set()
+        app.note("Enlinjeskjema")
 
     def refresh(self):
         from arc_flash import study
 
         viewing_results = self.book.select() == str(self.overview) and self.all_result is not None
-        if self.project is not self.app.project:
+        changed_project = self.project is not self.app.project
+        if changed_project:
             self.project = self.app.project
             self.uid = None
         result = self.result = study(self.project, self.app.results if self.app.checking else None)
@@ -405,8 +405,7 @@ class ArcWindow:
         elif self.uid not in self.sites and study_point(self.project, self.uid)["kind"] not in PROTECTORS:
             self.uid = next(iter(self.sites), None)
         limit = result.get("limit_cal_cm2")
-        self.scenario_label.configure(text=scope_name(result))
-        self.scenario_button.state(["disabled"] if self.app.is_reader() else ["!disabled"])
+        self.drawing.preferences = self.app.preferences
         state_text = STATUS.get(result["status"], "Uavklart")
         if result["status"] == "pass":
             state_text += " ved undersøkte strømmer"
@@ -420,6 +419,8 @@ class ArcWindow:
         self.drawing.sites = self.sites
         self.drawing.limit = limit
         self.drawing.set_model(self.project, ("node", self.uid) if self.uid else None)
+        if changed_project:
+            self.drawing.fit()
         self.site_table.delete(*self.site_table.get_children())
         for uid, site in self.sites.items():
             self.site_table.insert("", "end", iid=uid, values=(site["name"], SIDES.get(site.get("side"), "—"),
@@ -544,10 +545,10 @@ class ArcWindow:
         if cases:
             heading = ttk.Frame(target)
             heading.pack(fill="x", pady=(7, 2))
-            ttk.Label(heading, text="Lysbuestrøm og utkobling", font=("TkDefaultFont", 10, "bold")).pack(side="left")
+            ttk.Label(heading, text="Lysbuestrøm, brytetid og hendelsesenergi", font=("TkDefaultFont", 10, "bold")).pack(side="left")
             cframe, table = make_table(target, [
-                ("c", "Tilfelle", 126), ("ik", "Ik₃ (kA)", 68), ("ia", "Lysbuestrøm (kA)", 108),
-                ("sec", "Brytetid (ms)", 85), ("energy", "Energi (cal/cm²)", 105)], min(len(cases), 6))
+                ("c", "Tilfelle", 126), ("ik", "Ik₃ (kA)", 68), ("ia", "Iarc (kA)", 78),
+                ("sec", "Brytetid (ms)", 108), ("energy", "cal/cm²", 70)], min(len(cases), 6))
             cframe.pack(fill="x")
             details = tk.StringVar(self.window)
             self.case_table = table
@@ -631,8 +632,8 @@ class SiteDialog:
         self.initial_text = {}
         w = self.window = tk.Toplevel(view.window)
         w.title("Studiegrunnlag · " + (node.get("name") or node["id"]))
-        w.transient(view.window)
-        place_dialog(w, view.window, (720, 370), (380, 310))
+        w.transient(view.window.winfo_toplevel())
+        place_dialog(w, view.window.winfo_toplevel(), (720, 370), (380, 310))
         bar = ttk.Frame(w, padding=(12, 8))
         bar.pack(side="bottom", fill="x")
         ttk.Button(bar, text="Lukk" if self.reader else "Avbryt", command=w.destroy).pack(side="right")

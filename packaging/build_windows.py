@@ -38,7 +38,7 @@ BASE_RELEASE_HASHES = {
 # Only distributable code belongs in the Windows package. This excludes local
 # engineering fixtures, debug tools, customer data and temporary helper scripts.
 MODULES = frozenset("""
-app_settings motor_starter ribbon
+app_settings motor_starter ribbon ribbon_icons copilot_setup dc_supply report_basis
 ac_fault arc_flash arc_flash_catalog arc_flash_calc arc_flash_coefficients arc_flash_transitions arc_flash_ui
 board_overview cable_catalog cable_editor_ui cable_method_e cable_overview cable_screening cable_table circuit_editor circuit_fields component_forms coupled_sources
 coordination_cable coordination_export coordination_plot coordination_tables coordination_ui
@@ -81,12 +81,12 @@ except Exception:
     ctypes.windll.user32.MessageBoxW(None, traceback.format_exc(), 'Voltverk', 16)
     raise SystemExit(1)
 """
-INSTRUCTIONS = """Voltverk 2026.12.2 for Windows x64
+INSTRUCTIONS = """Voltverk 2026.12.3 for Windows x64
 
 Velg «Pakk ut alle» på ZIP-filen, åpne mappen Voltverk og dobbeltklikk
 Voltverk.exe. Hele mappen kan flyttes samlet. Programmet kjører lokalt.
 
-Ved oppgradering lagrer du åpne tegninger, avslutter Voltverk og pakker ut 2026.12.2
+Ved oppgradering lagrer du åpne tegninger, avslutter Voltverk og pakker ut 2026.12.3
 i en ny mappe. Åpne en eksisterende .voltverk-fil fra Fil-menyen. Last ned og
 ta vare på sikkerhetskopier av eventuelle dokumenter som ligger i den gamle
 programmappen før du fjerner den. Utstyrsbiblioteket følger brukerprofilen.

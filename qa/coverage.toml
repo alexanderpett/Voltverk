@@ -530,6 +530,7 @@ state = "automated"
 check = "Behold originalen ved første åpning, ugyldige inndata, tilbakeføring og avbrudd. Samle godkjente endringer fra flere objekter i ett utkast."
 boundary = "Tk-navigasjon og syntetiske prosjektdata. Funksjonell kontroll av lagret eller forkastet utkast."
 tests = [
+    "test_cable_editor_ui.CableEditorWorkflow.test_advanced_sections_remain_scrollable_after_expansion",
     "test_cable_editor_ui.CableEditorWorkflow.test_values_follow_draft_length_and_advanced_data",
     "test_cable_editor_ui.CableEditorWorkflow.test_switching_installation_method_ignores_only_inactive_values",
     "test_cable_editor_ui.CableEditorWorkflow.test_catalogue_route_cancel_save_undo_and_reopen",
@@ -1433,7 +1434,7 @@ tests = [
 id = "STRESS-VERN-STEPS"
 role = "stress"
 state = "automated"
-check = "Kontroller terskler, antatte fortsettelser, tidsområder, kanalstrøm, sammenligningskurver og differansestrøm."
+check = "Kontroller terskler, antatte fortsettelser, tidsområder, kanalstrøm og differansestrøm. Behold strømmarkørene og avvis ekstra DC-kurver fra biblioteket."
 boundary = "Visning, grenseprøver og lagring. Ingen antatt tid eller skalert kurve skal benyttes til beregning av selektivitet eller lysbue."
 tests = [
     "test_curve_steps.ElectronicSteps.test_e4_strict_thresholds_use_highest_exceeded_step",
@@ -1457,10 +1458,95 @@ tests = [
     "test_curve_continuation.ResidualTests.test_residual_axis_is_separate_and_in_amperes",
     "test_curve_continuation.ResidualTests.test_selective_bounds_include_500_amperes_not_milliamperes",
     "test_curve_continuation.ResidualTests.test_invalid_current_binding_or_partial_data_suppresses_residual_view",
-    "test_channel_plot.ChannelChart.test_normalized_comparison_and_markers_are_not_installed_equipment",
+    "test_channel_plot.ChannelChart.test_dc_chart_shows_only_installed_curve_and_local_markers",
+    "test_channel_plot.ChannelChart.test_dc_profiles_cannot_be_pinned_in_library",
+    "test_channel_plot.ChannelChart.test_detached_chart_rejects_overlay_with_dc_data",
     "test_channel_plot.ChannelChart.test_adjust_and_commit_one_channel_only",
     "test_channel_plot.ChannelChart.test_read_only_or_cancel_does_not_alter_the_profile",
     "test_channel_plot.ChannelChart.test_scaled_ac_display_survives_edit_without_creating_a_time_band",
     "test_channel_plot.ChannelChart.test_residual_plot_in_milliamperes",
     "test_channel_plot.ChannelChart.test_selector_follows_channel_rating_after_adjustment",
+]
+
+[[cases]]
+id = "STRESS-DC-FORSYNING"
+role = "stress"
+state = "automated"
+check = "Skill nominell og innstilt DC-spenning ved kontroll av mottakerspenning, spenningsfall og vern. Prøv endringer i jording, midtleder og parallelle strømforsyninger."
+boundary = "Syntetiske DC-nett. Faktisk kapasitet og lastdeling må dokumenteres for den samlede forsyningen."
+tests = [
+    "test_dc_network.DCEditor.test_network_changes_without_touching_the_saved_project",
+    "test_dc_network.DCEditor.test_telecom_preset_from_new_project_dialog",
+    "test_dc_network.DCNetwork.test_a_new_nominal_voltage_resets_trim_unless_replaced_explicitly",
+    "test_dc_network.DCNetwork.test_electronic_device_screen_covers_adjusted_voltage",
+    "test_dc_network.DCNetwork.test_extra_low_voltage_check_needs_review_above_the_limit",
+    "test_dc_network.DCNetwork.test_incompatible_return_invalidates_downstream_drops",
+    "test_dc_network.DCNetwork.test_invalid_setting_blocks_fault_and_receiving_voltage",
+    "test_dc_network.DCNetwork.test_legacy_network_is_readable_without_inferred_polarity_or_TN",
+    "test_dc_network.DCNetwork.test_parallel_capacity_is_a_documented_total",
+    "test_dc_network.DCNetwork.test_polarity_and_midpoint_are_independent_of_distribution_system",
+    "test_dc_network.DCNetwork.test_regulated_source_changes_receiving_voltage_not_drop_or_fault_model",
+    "test_dc_network.DCNetwork.test_reports_include_both_voltages_and_reference",
+    "test_dc_network.DCNetwork.test_sustained_dc_fault_needs_trip_evidence_at_the_setting",
+    "test_dc_network.DCNetwork.test_voltage_and_count_changes_invalidate_old_data_but_preserve_assembly",
+]
+
+[[cases]]
+id = "STRESS-RAPPORTGRUNNLAG"
+role = "stress"
+state = "automated"
+check = "Vis hvilke inndata som mangler, også når alle utførte kontroller består. Skill utkast, avvik, utelatte kontroller og datautdrag i rapportvinduet og ved eksport."
+boundary = "PDF, HTML, CSV og XLSX for syntetiske prosjekter. Status gjelder valgt driftsbilde og rapportutvalg."
+tests = [
+    "test_report_basis.ReportBasisTests.test_dc_source_and_load_never_require_ac_fields_or_optional_voltage",
+    "test_report_basis.ReportBasisTests.test_disabled_checks_hide_values_and_do_not_look_like_a_pass",
+    "test_report_basis.ReportBasisTests.test_draft_print_stamp_on_every_page_and_data_extract_on_drawing",
+    "test_report_basis.ReportBasisTests.test_empty_or_deselected_controls_do_not_certify_the_project",
+    "test_report_basis.ReportBasisTests.test_failure_remains_visible_when_basis_is_also_incomplete",
+    "test_report_basis.ReportBasisTests.test_html_csv_and_workbook_have_same_draft_and_missing_inputs",
+    "test_report_basis.ReportBasisTests.test_missing_fault_pf_does_not_turn_supplied_ik_into_verified_impedance",
+    "test_report_basis.ReportBasisTests.test_missing_fields_even_when_every_supplied_result_passes",
+    "test_report_basis.ReportBasisTests.test_settings_and_residual_current_data_are_not_implied_by_in",
+    "test_report_basis.ReportBasisTests.test_visible_sections_and_scope_never_import_unrelated_warnings",
+    "test_report_basis.ReportDialogTests.test_live_review_scope_and_drawing_only",
+]
+
+[[cases]]
+id = "STRESS-MCP-COPILOT"
+role = "stress"
+state = "automated"
+check = "Prøv begge knappene i AI-fanen. Bevar eksisterende MCP-innstillinger og skill lesetilgang fra endringsforslag. Avvis utdaterte forslag og angre en endring før lagring."
+boundary = "Lokale testfiler og en lokal MCP-server. Innlogging og bruk av en ekstern modell er utenfor testen."
+tests = [
+    "test_copilot_setup.ConfigTests.test_generated_server_returns_project_and_stages_two_drafts_separately",
+    "test_copilot_setup.ConfigTests.test_merge_and_confirmation_preserve_other_servers_and_concurrent_edits",
+    "test_copilot_setup.ConfigTests.test_portable_command_and_both_config_schemas",
+    "test_copilot_setup.ConfigTests.test_unknown_or_ambiguous_configuration_is_left_untouched",
+    "test_copilot_setup.CopilotDesktop.test_connect_from_unsaved_project_test_copy_install_and_change_client",
+    "test_copilot_setup.CopilotDesktop.test_proposal_picker_rejects_stale_and_allows_undo_before_saving",
+]
+
+[[cases]]
+id = "DRAW-IKONER"
+role = "drawing"
+state = "automated"
+check = "Kontroller at ikonene i båndet er ulike og har fri marg. Prøv kantutjevning av musepekeren, skalering og gjennomsiktig bakgrunn."
+boundary = "Bildepunkter i PNG og skalering i Tk ved 96–192 dpi. Lesbarhet på den enkelte skjerm må også vurderes visuelt."
+tests = [
+    "test_ribbon_icons.Artwork.test_diagonal_pointer_edges_have_partial_alpha_at_each_scale",
+    "test_ribbon_icons.Artwork.test_distinct_symbols_have_coverage_and_clear_margins",
+    "test_ribbon_icons.CanvasArtwork.test_large_text_keeps_tabs_and_scenario_controls_accessible",
+    "test_ribbon_icons.CanvasArtwork.test_native_tk_renders_at_screen_dpi_and_preserves_hover_background",
+]
+
+[[cases]]
+id = "DRAW-LYSBUE-ARBEIDSFLATE"
+role = "drawing"
+state = "automated"
+check = "Bytt mellom enlinjeskjema og hendelsesenergi i hovedvinduet. Kontroller aktiv fane, utvalg og zoom ved retur, og at hurtigtaster i studien ikke endrer skjulte kurser."
+boundary = "Navigering i Tk og tilstand i et syntetisk prosjekt. Beregningene har egne kontrollpunkter."
+tests = [
+    "test_arc_workspace.StudyWorkspace.test_first_activation_and_switch_back_to_symbol_library",
+    "test_arc_workspace.StudyWorkspace.test_one_window_round_trip_preserves_selection_and_pan",
+    "test_arc_workspace.StudyWorkspace.test_study_shortcuts_do_not_edit_hidden_circuit",
 ]

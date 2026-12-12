@@ -268,6 +268,8 @@ def show_required(inputs, kind, data, inherited, inactive):
     required = {"system", "voltage", "frequency"}
     if kind in ("source", "board"):
         required.add("earthing")
+        if (read("system") or fallback["system"]) == "DC":
+            required.update(("network_ground", "dc_mid_conductor", "dc_bank_current_a", "dc_bank_ref"))
     if kind == "board":
         required.update(("capacity", "existing_a"))
     if kind in ("load", "motor", "lamp", "socket"):
@@ -296,6 +298,8 @@ def show_required(inputs, kind, data, inherited, inactive):
             if fallback[key] in (None, ""):
                 fallback[key] = basis.get("temperature" if key == "ambient_temp" else key)
         required.update(("length", "area", "iz", "installation", "ambient_temp"))
+        if (read("system") or fallback["system"]) == "DC":
+            required.add("dc_return_path")
         if (read("installation") or fallback["installation"]) == "E":
             required.update(("cable_e_circuits", "cable_e_spacing", "cable_e_support", "cable_e_trays"))
             if read("cable_e_trays") not in (None, "", 1):

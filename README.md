@@ -15,6 +15,14 @@
 
 **Prøv motortavlen.** Åpne [Motortavle.voltverk](examples/Motortavle.voltverk) fra **Fil → Åpne beregningseksempel…**. Velg **Vedlikehold av pumpe** og se hvilken kontaktor som åpner. Trykk <kbd>F5</kbd> for å beregne og <kbd>Ctrl</kbd> + <kbd>P</kbd> for å lage rapport.
 
+## Hendelsesenergi i tegningen
+
+[![Hendelsesenergi på to arbeidssteder med prosjektgrense på 8 cal/cm²](docs/lysbuevisning.png)](docs/lysbuevisning.png)
+
+Velg **Hendelsesenergi** over tegningen. I [øvingsanlegget](examples/Lysbuestudie-8-cal.voltverk) overskrider tavlefelt B grensen. Velg **Alle driftsbilder** for å kontrollere flere driftssituasjoner.
+
+[DC-nett og parallelle PSU-er](docs/dc-nett.md) · [Kontroll av rapportgrunnlag](docs/rapportgrunnlag.md) · [Se utkast med mangler](docs/rapport.png) · [Koble til GitHub Copilot](docs/copilot.md)
+
 ## Hva viser vernkurven?
 
 [**Utstyr → Verndata**](docs/vernbibliotek.md) lar deg oppdatere vernbiblioteket separat. I strøm–tid-diagrammet kan du skille IEC-prøvegrenser fra dokumenterte produktdata.
@@ -29,20 +37,20 @@
 | [![Prøvestrømmene I1–I5 og motorstart i C16-diagrammet](docs/automatsikring-C16.png)](docs/automatsikring-C16.png) | [![Strøm–tid-diagram og tidsmarginer for tre effektbrytere](docs/vernkoordinering.png)](docs/vernkoordinering.png) |
 | Sammenlign motorens startstrøm med kurven for **Siemens 5SL6** og kabelens strømføringsevne. | Ved **10 kA** skiller det **60 ms** mellom Q3 og Q2. Prøv å endre forsinkelsen på Q2. |
 
-[**Prøv 24 V-eksemplet**](examples/Elektroniske-vern-24V.voltverk) · Velg Q1 og sammenlign med CBM E8 på 4 A. Bytt mellom ampere og × In. Skjul de stiplede hjelpelinjene med **Antatt forløp**.
+[**Prøv 24 V-eksemplet**](examples/Elektroniske-vern-24V.voltverk) · Åpne Q1 eller Q2 for å se kurven for én kanal om gangen. Bytt mellom ampere og × In. Skjul de stiplede hjelpelinjene med **Antatt forløp**.
 
-| [ABB EPD24-E4 og CBM E8](docs/abb-epd24-innstillinger.md) | [Phoenix Contact CBM E8](docs/phoenix-innstillinger.md) |
+| [ABB EPD24-E4](docs/abb-epd24-innstillinger.md) | [Phoenix Contact CBM E8](docs/phoenix-innstillinger.md) |
 | :--- | :--- |
-| [![ABB EPD24-E4 og Phoenix CBM E8 med 4 A per kanal, startstrøm og Ik i kabelenden](docs/abb-epd.png)](docs/abb-epd.png) | [![Phoenix Contact CBM E8 med to dokumenterte terskler ved 4 A kanalinnstilling](docs/phoenix-cbm.png)](docs/phoenix-cbm.png) |
+| [![ABB EPD24-E4 med 4 A kanalstrøm, startstrøm og Ik i kabelenden](docs/abb-epd.png)](docs/abb-epd.png) | [![Phoenix Contact CBM E8 med to dokumenterte terskler ved 4 A kanalinnstilling](docs/phoenix-cbm.png)](docs/phoenix-cbm.png) |
 
 [Slik leser du kurvene](docs/kurveavlesning.md) · [Kilder for total brytetid](docs/total-brytetid-kilder.md)
 
-## Fra motoravgang til lysbuestudie
+## Motoravgang og DC-forsyning
 
-| [Motorstarter og feeder](docs/motorstarter.md) | [Hendelsesenergi og vernebekledning](docs/lysbuegrunnlag.md) |
+| [Motorstarter og feeder](docs/motorstarter.md) | [DC-nett og innstilt spenning](docs/dc-nett.md) |
 | :--- | :--- |
-| [![Skuff med automatsikring, ABB UMC100.3 og motor](docs/motorstarter.png)](docs/motorstarter.png) | [![Lysbuestudie med to tavlefelt på hver sin side av prosjektgrensen](docs/lysbuevisning.png)](docs/lysbuevisning.png) |
-| Velg en skuff i motortavlen og åpne **Utstyr → Motorstarter / feeder** for å prøve innstillinger. | Felt A og B har samme feilstrøm. Hvorfor overstiger bare B grensen på **8 cal/cm²**? [Prøv øvingsanlegget](examples/Lysbuestudie-8-cal.voltverk). |
+| [![Skuff med automatsikring, ABB UMC100.3 og motor](docs/motorstarter.png)](docs/motorstarter.png) | [![DC-forsyning med separat innstilt spenning](docs/dc-nett.png)](docs/dc-nett.png) |
+| Velg en skuff i motortavlen og åpne **Utstyr → Motorstarter / feeder** for å prøve innstillinger. | Ved 25 V på strømforsyningen og 1 V spenningsfall blir det 24 V ved lasten. |
 
 Skjermbildene viser denne kodeversjonen med syntetiske data. Se [faggrunnlag](Faggrunnlag.html) og [dekning av normkrav](docs/kravdekning.md) før du vurderer et virkelig anlegg.
 

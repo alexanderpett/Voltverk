@@ -177,9 +177,10 @@ def _basis(project, row, edge, endpoints, cfg, device, kinds, bands, incoming, a
         if ref(dev, "operating_system") != "DC" or not ref(dev, "dc_connection_ref"):
             return None
         spec = re.match(r"([0-9]+(?:[.,][0-9]+)?)\s*V\s*DC\b", ref(dev, "icu_voltage"), flags=re.I)
-        if spec and voltage > float(spec[1].replace(",", ".")):
+        setting = bands["DC"]["voltage_v"]
+        if not setting or spec and max(voltage, setting) > float(spec[1].replace(",", ".")):
             return None
-        if number(dev, "dc_trip_voltage") and not isclose(number(dev, "dc_trip_voltage"), voltage):
+        if number(dev, "dc_trip_voltage") and not isclose(number(dev, "dc_trip_voltage"), setting):
             return None
     contexts = {e["fault_type"]: dict(e.get("evidence_context") or local, fault_type=e["fault_type"])
                 for e in endpoints if e.get("connection_confirmed")}
@@ -271,7 +272,7 @@ def assess_rows(project, model, rows, settings, aliases):
                         and root["data"].get("source_type") not in ("inverter", "generator", "vfd", "converter",
                                                                    "ups", "rectifier", "dc_converter")
                         and e.get("connection_confirmed") and low and high and low <= high and maximum_ref):
-                    bands["DC"] = dict(min_a=low, max_a=high, voltage_v=number(cfg, "voltage"),
+                    bands["DC"] = dict(min_a=low, max_a=high, voltage_v=number(e, "source_voltage_v"),
                                        max_reference=maximum_ref, min_reference=ref(e, "source_reference"))
             row["fault_ranges_a"] = bands
             if bands:

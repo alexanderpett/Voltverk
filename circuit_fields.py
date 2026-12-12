@@ -276,7 +276,21 @@ def feed_choices(project, own_id, current):
     return sorted(rows, key=lambda item: (item[0] not in incoming, item[1].casefold()))
 
 
+class PsuCount(PositiveCount):
+    def display(self, value):
+        return super().display(1 if value in (None, "") else value)
+
+
+DC_POWER = (
+    positive("dc_set_voltage", "Innstilt spenning Uinn (V)"),
+    PsuCount("dc_psu_count", "Antall PSU-er i parallell", minimum=1),
+    positive("dc_bank_current_a", "Tilgjengelig strøm totalt (A)"),
+    F("dc_bank_ref", "Dokumentasjon av kapasitet"),
+)
+
+
 def source_network_groups(data, effective, *, include_type):
+    from dc_supply import DC_GROUND, DC_SCHEMES, MID_CONDUCTOR
     from upstream import (CUSTOM, GROUND, NETWORK_PRESETS, NEUTRALS, PAIRS, SCHEMES,
                           SECONDARY, SOURCE_TYPES, source_kind)
     model = {**effective, **data}
@@ -286,7 +300,7 @@ def source_network_groups(data, effective, *, include_type):
     profile = F("network_profile", "Nettsystem · forhåndsvalg", choices=(("", CUSTOM), *(
         (name, name) for name, preset in NETWORK_PRESETS.items() if (preset["system"] == "DC") == dc
     )))
-    schemes = [v for v in SCHEMES if v.startswith("DC") == dc]
+    schemes = DC_SCHEMES if dc else SCHEMES
     inputs = []
     if include_type:
         inputs.append(F("source_type", "Type foranliggende nett", choices=tuple(SOURCE_TYPES.items())))
@@ -295,14 +309,23 @@ def source_network_groups(data, effective, *, include_type):
         inputs.append(SYSTEM)
     elif not dc:
         inputs.append(replace(SYSTEM, choices=tuple(v for v in SYSTEM.choices if v[0] != "DC")))
-    inputs.append(VOLTAGE)
+    inputs.append(replace(VOLTAGE, label="Nominell spenning Un (V)") if dc else VOLTAGE)
     if not dc:
         inputs.append(FREQ)
     inputs.extend((choice("earthing", "Fordelingssystem", tuple((v, v) for v in schemes)), STATE))
     groups = [("Mating ved tilkoblingspunktet", tuple(inputs), "")]
-    ground_keys = ("", "isolated", "impedance", "pole", "mid") if dc else ("", "isolated", "impedance", "neutral")
-    conductors = [F("network_ground", "Systemjording ved kilden", choices=tuple((v, GROUND[v]) for v in ground_keys))]
-    if not dc:
+    if dc:
+        groups.append(("Strømforsyning · DC", DC_POWER,
+                       "Uinn følger Un når feltet er tomt. Oppgi dokumentert kontinuerlig strøm for hele "
+                       "forsyningen, med eventuell lastdeling og reserve."))
+        conductors = [
+            choice("network_ground", "Systemjording ved kilden", tuple(
+                (key, label) for key, label in DC_GROUND.items() if key != "pole" or model.get("network_ground") == key)),
+            choice("dc_mid_conductor", "Midtleder", tuple(MID_CONDUCTOR.items())),
+        ]
+    else:
+        ground_keys = ("", "isolated", "impedance", "neutral")
+        conductors = [F("network_ground", "Systemjording ved kilden", choices=tuple((v, GROUND[v]) for v in ground_keys))]
         conductors.append(F("network_neutral", "Fremført nøytral- eller PEN-leder", choices=tuple(NEUTRALS.items())))
         if system == "AC1":
             conductors.append(F("network_pair", "Lederpar", choices=tuple(PAIRS.items())))
@@ -313,7 +336,8 @@ def source_network_groups(data, effective, *, include_type):
                                F("network_vector_group", "Transformatorens koblingsgruppe")))
         if model.get("network_neutral") not in ("none",) and model.get("network_pair") != "LL":
             conductors.append(positive("ln_voltage", "Dokumentert spenning L–N (V)"))
-    groups.append(("Jording og lederføring", tuple(conductors), ""))
+    groups.append(("Jording og lederføring", tuple(conductors),
+                   "PE er beskyttelsesleder. Beregningene gjelder L+ til L−, uavhengig av midtleder." if dc else ""))
     if kind == "generator":
         groups.insert(1, ("Generatorens merkeplate", GENERATOR, ""))
     return groups
@@ -961,7 +985,9 @@ class CircuitFields:
                 tabs.insert(1, ("Nettsystem", source_groups))
             slot = 1 if self.kind == "source" else 2
             if source_kind({**self.effective, **self.data}) == "dc":
-                tabs.insert(slot, ("Kortslutningsdata", [("DC-kildemodell", DC_SOURCE, "")]))
+                tabs.insert(slot, ("Kortslutningsdata", [("DC-kildemodell", DC_SOURCE,
+                    "Oppgi dokumenterte verdier for hele forsyningen ved feil. En enkel resistiv modell "
+                    "forutsetter at strømbegrensning og tidsforløp er vurdert.")]))
             else:
                 tabs.insert(slot, ("Kortslutningsdata", []))
         if cable_layout is not None:
@@ -1065,6 +1091,8 @@ class CircuitFields:
                 if key in self.variables:
                     self.variables[key].trace_add("write", self._refresh_network_caption)
             self._refresh_network_caption()
+        if "dc_set_voltage" in self.widgets and "voltage" in self.variables:
+            self.variables["voltage"].trace_add("write", lambda *_: self.widgets["dc_set_voltage"].refresh_guidance())
         rated_fields = [key for key in self._nameplate_keys if key in self.widgets]
         if len(rated_fields) >= 3:
             def refresh_proposals(*_):
@@ -1386,7 +1414,7 @@ class CircuitFields:
         entry = guided_input(
             group, var, key, label=field.label, choices=options, numeric=field.numeric,
             suggestions=SUGGESTIONS.get(key, ()),
-            data=self._live_nameplate if key in (*self._nameplate_keys, *self._document_keys, "output_frequency") else self.data,
+            data=self._live_nameplate if key in (*self._nameplate_keys, *self._document_keys, "output_frequency", "dc_set_voltage") else self.data,
             effective=self.input_context, kind=self.kind, on_help=page.help_text.set,
         )
         entry.grid(row=row, column=1, sticky="ew", pady=3)
@@ -1405,7 +1433,7 @@ class CircuitFields:
 
     def _live_nameplate(self):
         values = dict(self.data)
-        for key in (*self._nameplate_keys, *self._document_keys, "frequency"):
+        for key in (*self._nameplate_keys, *self._document_keys, "frequency", "voltage"):
             if key in self.variables:
                 values[key] = self.variables[key].get()
         return values

@@ -309,6 +309,7 @@ def schematic(project):
 
 
 def write_report(path, project, rows):
+    from report_basis import assess
     from standard_basis import project_basis
 
     nodes = {n["id"]: n["name"] or n["id"] for n in project["nodes"]}
@@ -316,8 +317,9 @@ def write_report(path, project, rows):
         e["id"]: e.get("name") or nodes[e["source"]] + " → " + nodes[e["target"]]
         for e in project["edges"]
     }
+    assessment = assess(project, rows)
     body = []
-    for r in rows:
+    for r in assessment.exports():
         name = (edges if r["scope"] == "edge" else nodes).get(r["id"], r["id"])
         basis = "<br>".join(esc(line) for line in rule_lines(r))
         body.append(
@@ -325,14 +327,17 @@ def write_report(path, project, rows):
             f"{esc(STATUS[r['status']])}</td><td>{esc(r['detail'])}</td></tr>"
         )
     title = esc(project["name"])
+    flag = esc(assessment.label)
     created = datetime.now().astimezone().strftime("%d.%m.%Y %H:%M %z")
     style = """*{box-sizing:border-box}body{max-width:1120px;margin:2em auto;padding:0 2em;color:#192f3b;font:16px/1.5 'Segoe UI',Arial,sans-serif}h1{font-size:2.3rem}h2{margin-top:2rem}header{border-bottom:2px solid #d38a42}svg{width:100%;height:410px;border:1px solid #c6d1d6;background:white}table{border-collapse:collapse;width:100%}td,th{padding:.55em;text-align:left;border-bottom:1px solid #c6d1d6;vertical-align:top}th{background:#eef3f4}.fail{color:#a42a1c}.pending{color:#7b5418}.pass{color:#276858}pre{font-size:12px;background:#f3f6f7;white-space:pre-wrap;overflow-wrap:anywhere}button{float:right;padding:.7em 1em}tr{break-inside:avoid}@media print{button{display:none}body{margin:0;padding:0;font-size:10pt}svg{height:300px}thead{display:table-header-group}}"""
     raw = esc(json.dumps(project, ensure_ascii=False, indent=2))
     Path(path).write_text(
-        f"""<!doctype html><html lang="nb"><meta charset="utf-8"><title>{title} · Beregningsrapport</title>
+        f"""<!doctype html><html lang="nb"><meta charset="utf-8"><title>{flag} · {title} · Beregningsrapport</title>
 <style>{style}</style><header><button onclick="window.print()">Skriv ut / PDF</button><p>Voltverk · Beregningsrapport</p><h1>{title}</h1><p>{created}</p></header>
+<section style="border-left:5px solid {assessment.color};padding-left:1em"><h2 style="color:{assessment.color}">{flag}</h2>
+<strong>{esc(assessment.summary)}</strong><p>{esc(assessment.notice)}</p></section>
 <h2>Enlinjeskjema</h2>{schematic(project)}
-<h2>Kontrollresultater</h2><p>Prosjektets standardgrunnlag · {esc(standard_name(project_basis(project)))}</p><p>{esc(COVERAGE_NOTE)}</p><table><thead><tr><th>Objekt</th><th>Kontroll og kravgrunnlag</th><th>Status</th><th>Grunnlag og resultat</th></tr></thead>
+<h2>Kontrollresultater</h2><p>Prosjektets standardgrunnlag · {esc(standard_name(project_basis(project)))}</p><p>{esc(COVERAGE_NOTE)}</p><table><thead><tr><th colspan="4" style="color:{assessment.color}">{flag}</th></tr><tr><th>Objekt</th><th>Kontroll og kravgrunnlag</th><th>Status</th><th>Grunnlag og resultat</th></tr></thead>
 <tbody>{"".join(body)}</tbody></table><h2>Forutsetninger</h2>
 <p>Stasjonær radiell drift ved nominell spenning. Trefaselast antas balansert. Eksisterende tavlestrøm må være oppgitt uten de tegnede lastene. En intern forbindelse har null impedans. Strømføringsevnen gjelder oppgitt kabel og installasjonsforhold. Tidskontrollen trenger dokumentert total brytetid eller et gyldig DC-utløsepunkt. Resultatene gjelder kriteriene i tabellen. Helhetlig normverifikasjon, selektivitet, jordfeil og dynamisk kildeanalyse krever ytterligere underlag.</p>
 <details><summary>Prosjektdata ved beregningstidspunktet</summary><pre>{raw}</pre></details></html>""",

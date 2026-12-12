@@ -81,7 +81,9 @@ def cable_overview(project, edge, results=None):
     elif nominal and total is not None and drop.get("total_drop_v") is not None:
         connection = {"AC3": "L–L (balansert)", "AC1": "Enfase", "DC": "+/−"}.get(drop.get("drop_system"))
         if connection:
-            voltages[connection] = nominal - drop["total_drop_v"]
+            voltage = drop.get("end_voltage_v", nominal - drop["total_drop_v"])
+            if voltage is not None:
+                voltages[connection] = voltage
         if segment is not None:
             paths.append((segment, total))
     limit = None

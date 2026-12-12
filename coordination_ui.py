@@ -127,8 +127,6 @@ class CoordinationWindow(tk.Toplevel):
         self.show_load = tk.BooleanVar(self, True)
         self.guides = tk.BooleanVar(self, True)
         self.multiples = tk.BooleanVar(self, True)
-        self.dc_overlay = None
-        self.dc_choices = []
         self.dc_marks = [tk.StringVar(self), tk.StringVar(self)]
         self._dc_focus = None
         self.view_mode = tk.StringVar(self, "series")
@@ -217,13 +215,10 @@ class CoordinationWindow(tk.Toplevel):
         self.dc_box.grid(row=7, sticky="ew", padx=7)
         self.dc_box.columnconfigure(0, weight=1)
         ttk.Separator(self.dc_box).grid(row=0, sticky="ew", pady=4)
-        ttk.Label(self.dc_box, text="Sammenlign DC-vern", font=("TkDefaultFont", 10, "bold")).grid(
+        ttk.Label(self.dc_box, text="Strømmarkører", font=("TkDefaultFont", 10, "bold")).grid(
             row=1, sticky="w", pady=3)
-        self.compare_picker = ttk.Combobox(self.dc_box, state="readonly", width=20)
-        self.compare_picker.grid(row=2, sticky="ew")
-        self.compare_picker.bind("<<ComboboxSelected>>", self._compare_changed)
         markers = ttk.Frame(self.dc_box)
-        markers.grid(row=3, sticky="ew", pady=5)
+        markers.grid(row=2, sticky="ew", pady=5)
         for i, label in enumerate(("Innkoblingsstrøm", "Ik i kabelenden")):
             ttk.Label(markers, text=label).grid(row=i, column=0, sticky="w", pady=2)
             entry = ttk.Entry(markers, width=7, textvariable=self.dc_marks[i])
@@ -232,8 +227,8 @@ class CoordinationWindow(tk.Toplevel):
             self.dc_marks[i].trace_add("write", self._schedule_markers)
         self.mark_info = ttk.Label(self.dc_box, text="Kun markører i diagrammet.", wraplength=220,
                                    foreground="#50606c")
-        self.mark_info.grid(row=4, sticky="w", pady=(0, 6))
-        ttk.Separator(self.dc_box).grid(row=5, sticky="ew", pady=(0, 3))
+        self.mark_info.grid(row=3, sticky="w", pady=(0, 6))
+        ttk.Separator(self.dc_box).grid(row=4, sticky="ew", pady=(0, 3))
         self.dc_box.grid_remove()
         self.right = ttk.Panedwindow(outer, orient="vertical")
         outer.add(self.right, weight=1)
@@ -652,20 +647,14 @@ class CoordinationWindow(tk.Toplevel):
     def _schedule_markers(self, *_):
         self.schedule_draw()
 
-    def _compare_changed(self, event=None):
-        index = self.compare_picker.current()
-        self.dc_overlay = self.dc_choices[index-1] if 0 < index <= len(self.dc_choices) else None
-        self.schedule_draw()
-
-    def _comparison_choices(self, data):
-        from vern_electronic import display_points
+    def _show_dc_markers(self, data):
         active = bool(data.get("dc_trip_points") and self.context.get("system") == "DC")
         if not active:
             if not self.motor_picker.winfo_manager():
                 self.motor_picker.pack(side="left", before=self.guide_button, padx=4)
             self.dc_box.grid_remove()
             self.axis_button.pack_forget()
-            self.dc_overlay = self._dc_focus = None
+            self._dc_focus = None
             return
         if not self.motors:
             self.motor_picker.pack_forget()
@@ -673,24 +662,9 @@ class CoordinationWindow(tk.Toplevel):
             self.axis_button.pack(side="left", after=self.guide_button, padx=2)
         self.dc_box.grid()
         if self._dc_focus != self.focus_device:
-            self.dc_overlay = None
             self._dc_focus = self.focus_device
             for var in self.dc_marks:
                 var.set("")
-        self.dc_choices = sorted((r for r in self.profiles if r.get("kind") == "breaker"
-            and r["data"].get("dc_trip_points") and display_points(r["data"], "DC")
-            and not r.get("installed") and
-            (r["data"].get("order_code"), r["data"].get("rating")) != (data.get("order_code"),data.get("rating"))),
-            key=lambda r: (r["data"].get("model",""),r["data"]["rating"]))
-        names = ["Ingen ekstra kurve"]
-        for row in self.dc_choices:
-            d = row["data"]
-            model = str(d.get("model") or row["name"]).replace(" 24DC/0.5-10A NO-R", "")
-            names.append(f"{model} · {no(d['rating'])} A")
-        self.compare_picker.configure(values=names)
-        if self.dc_overlay not in self.dc_choices:
-            self.dc_overlay = None
-        self.compare_picker.current(1+self.dc_choices.index(self.dc_overlay) if self.dc_overlay else 0)
 
     def _select_device(self, _event=None):
         from protection_characteristics import setting_options, setting_ranges
@@ -702,7 +676,7 @@ class CoordinationWindow(tk.Toplevel):
         self.settings = {}
         idx = self.device_picker.current()
         if idx < 0:
-            self._comparison_choices({})
+            self._show_dc_markers({})
             self._update_tests(None)
             self.device_spec.configure(text="")
             self.setting_hint.configure(text="")
@@ -727,7 +701,7 @@ class CoordinationWindow(tk.Toplevel):
         if positive(data.get("rating")):
             details.append("In " + no(positive(data["rating"])) + " A")
         self.device_spec.configure(text=" · ".join(details))
-        self._comparison_choices(data)
+        self._show_dc_markers(data)
         options = setting_options(data, self.context.get("system"))
         ranges = setting_ranges(data, self.context.get("system"))
         channel_fields = product_fields(node["data"])
@@ -1216,17 +1190,6 @@ class CoordinationWindow(tk.Toplevel):
         markers = []
         notes = []
         if self.dc_box.winfo_manager():
-            if self.dc_overlay:
-                from protection_curves import curve_evidence
-                from protection_picker import characteristic_data
-                row = self.dc_overlay["data"]
-                row = characteristic_data(row, self.cable_context)
-                curve = curve_evidence(row, self.cable_context.get("system"))
-                if curve.mcb_tests:
-                    letter = device_letter(len(drawn))
-                    drawn.append((letter, curve, row))
-                else:
-                    notes.append("Sammenligningsvernet passer ikke til dette nettet.")
             for var, label, color, dash in zip(self.dc_marks, ("Innkobling", "Ik ende"),
                                                 ("#c52723", "#d8700c"), ((), (6, 3))):
                 if var.get().strip():
@@ -1239,7 +1202,7 @@ class CoordinationWindow(tk.Toplevel):
                 notes.append("Slå på Last- og strømgrenser for å se markørene.")
             self.mark_info.configure(text=" ".join(notes) if notes else "Kun markører i diagrammet.",
                                      foreground="#a03f18" if notes else "#50606c")
-        relative = plot(
+        plot(
             self.canvas,
             drawn,
             self.cable_context,
@@ -1254,20 +1217,6 @@ class CoordinationWindow(tk.Toplevel):
             extra_markers=markers,
             hidden={i for i, n in enumerate(self.devices) if n["id"] in self.hidden},
         )
-        if self.probe and len(drawn) > len(self.series) and relative is not None:
-            from decimal import Decimal
-            from curve_steps import reading
-
-            name, comparison, extra = drawn[-1]
-            amps = self.probe
-            if relative:
-                # Decimal avoids crossing a strict threshold on a change of
-                # reference current, e.g. 5.2 A / 4 A × 6 A at the 1.3 mark.
-                base = drawn[self.device_picker.current()][2]["rating"]
-                amps = float(Decimal(str(amps)) * Decimal(str(extra["rating"])) / Decimal(str(base)))
-            detail = reading(comparison, extra, amps, engineering_value) or "Ingen dokumentert tid"
-            label = f"{name}   ·   {engineering_value(float(f'{amps:.6g}'))} A   ·   {detail}"
-            self.probe_result.set(self.probe_result.get() + "      |      " + label)
 
     def accept(self):
         if self.read_only:

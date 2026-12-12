@@ -149,7 +149,10 @@ def terminal_operating_voltages(model):
     for edge, root, device, phase, neutral in endpoint_routes(model):
         cfg = edge["data"]
         line = number(cfg, "voltage")
-        if cfg.get("system") == "AC1" and line is not None:
+        if cfg.get("system") == "DC":
+            from dc_supply import source_voltage
+            terminal[edge["target"]] = source_voltage(root["data"], line)
+        elif cfg.get("system") == "AC1" and line is not None:
             terminal[edge["target"]] = line
             two_pole[edge["target"]] = line
         elif cfg.get("system") == "AC3" and line is not None:

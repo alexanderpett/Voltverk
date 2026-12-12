@@ -561,6 +561,10 @@ def _protection_voltage_rows(model, unqualified):
             conflict = ("Det elektroniske DC-vernet er koblet til et AC-nett."
                         if system in ("AC1", "AC3") else
                         voltage_conflict(data, volts) if system == "DC" else "")
+            if not conflict and system == "DC":
+                conflict = voltage_conflict(data, nominal_at.get(node["id"]))
+                if conflict:
+                    conflict = "Innstilt kildespenning ved tomgang · " + conflict
             if conflict:
                 yield _row(node, "protection_voltage", "Driftsspenning for elektronisk vern", "fail",
                            conflict, criterion_reference=ref(data, "equipment_ref"))

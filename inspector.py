@@ -1159,6 +1159,9 @@ class Inspector(ttk.Frame):
             ):
                 if self.on_upstream:
                     self._action(self.body, "Åpne matingens kursdata…", self._upstream)
+                from circuit_fields import DC_POWER
+                self._data_group("Strømforsyning · DC", DC_POWER,
+                                 hint="Velg systemjording og midtleder i matingens kursdata.")
                 self._data_group("DC-kildemodell", DC_SOURCE)
                 self._data_group("Fase–nøytral ved kilden",
                                  (Field("ln_voltage", "Dokumentert spenning L–N (V)", positive=True),))

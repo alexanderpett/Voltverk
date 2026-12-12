@@ -74,9 +74,11 @@ Før eksisterende last én gang. Dersom 160 A omfatter 12 A på en tegnet avgang
 
 ## Lysbuestudie og grense for hendelsesenergi
 
-Velg **Kontroll → Lysbuestudie**. Første gang er maksimal hendelsesenergi fylt ut med **8 cal/cm²**. Velg **Bruk** for å aktivere studien med denne grensen, eller skriv inn prosjektets egen verdi. Med en grense på 8 regnes nøyaktig 8 som innenfor. Et tomt felt gir en studie uten prosjektgrense.
+Velg **Hendelsesenergi** over tegningen. Studien bruker samme hovedvindu og velger verktøyene for hendelsesenergi på båndet. Trykk **Esc** eller velg **Enlinjeskjema** for å fortsette å tegne med samme utvalg og zoom. Du kan fremdeles åpne en kurs fra **Utstyr → Åpne kurs**.
 
-**Prosjektgrense…** øverst i studien åpner innstillingen igjen. Samme knapp finnes i **Studiegrunnlag…** mens du redigerer et arbeidssted. Enlinjeskjemaet og en åpen, beregnet oversikt under **Alle driftsbilder** oppdateres når du velger **Bruk**. Fra hovedvinduet for lysbuestudien kan du også slå modulen av. Lagre prosjektfilen for å beholde endringene etter at du lukker programmet.
+Første gang er maksimal hendelsesenergi fylt ut med **8 cal/cm²**. Velg **Bruk** for å aktivere studien med denne grensen, eller skriv inn prosjektets egen verdi. Med en grense på 8 regnes nøyaktig 8 som innenfor. Et tomt felt gir en studie uten prosjektgrense.
+
+**Prosjektgrense…** øverst i studien åpner innstillingen igjen. Samme knapp finnes i **Studiegrunnlag…** mens du redigerer et arbeidssted. Enlinjeskjemaet og en åpen, beregnet oversikt under **Alle driftsbilder** oppdateres når du velger **Bruk**. Fjern haken for aktivering i **Prosjektgrense…** hvis du vil slå av modulen. Lagre prosjektfilen for å beholde endringene etter at du lukker programmet.
 
 1. Velg et tavlefelt i enlinjeskjemaet og åpne **Studiegrunnlag…**. På et nytt felt foreslår Voltverk VCB, 32 mm elektrodeavstand, 610 mm arbeidsavstand og et tavlerom med bredde, høyde og dybde på 508 mm. Tilpass forslaget til feltets innvendige mål og den aktuelle arbeidsoppgaven. **Lagre** tar verdiene i bruk. For elektroder i friluft trenger du bare avstandene. Når du velger en bryter, angir du også om arbeidet gjelder tilførsels- eller lastsiden. [Se konstruksjonsdata for et nytt tavlefelt](docs/lysbue-konstruksjonsdata.png)
 2. Kontroller lokal trefaset feilstrøm og hvilket vern som bryter en feil på denne siden. Modulen beregner både nominell og redusert lysbuestrøm. Bruk vernets dokumenterte totale brytetid ved den aktuelle strømmen, eller legg inn dokumenterte tider for hvert tilfelle med referanse. Ved lysbuedeteksjon skal tiden inkludere deteksjon, styring og bryterens åpning og slukking. Ved manuelle tider må gyldigheten bekreftes for det aktuelle driftsbildet.
@@ -101,6 +103,12 @@ Velg Driftsscenario → Konfigurer… for å prøve normal-, nød- eller vedlike
 
 **Omformingsgrenser.** Sekundærsiden til en transformator følger primærfrekvensen. Velg fordelingssystem på utgangen etter koblingsskjemaet. Det gjelder også UPS, frekvensomformer og vekselretter. Velg felles omgivelsestemperatur for kabel i prosjektets beregningsgrunnlag og overstyr den i kursdata for traseer med andre forhold.
 
+
+## DC-nett og parallelle strømforsyninger
+
+Velg **Kontroll → Nettdata** og en DC-kilde. Velg fordelingssystem, jordet pol eller midtpunkt og eventuell midtleder. **M** er en separat midtleder. **PEM** kombinerer beskyttelsesleder og midtleder. I telekomanlegg med jordet pluss velger du **L+ til jord · DC ground (telekom)**.
+
+**Nominell spenning** brukes for laststrøm og som referanse for prosentvis spenningsfall. **Innstilt spenning** angir startspenningen for beregnet driftsspenning ved lasten. En strømforsyning med Un på 24 V, innstilling på 25 V og tap på 1 V gir 24 V ved lasten. Spenningsfallet er fortsatt 1 V eller 4,17 % av Un. Dokumenter samlet kapasitet og feilstrømsgrunnlag ved parallell drift. [DC-nett og strømforsyninger](docs/dc-nett.md)
 
 ## Foranliggende nett og regelgrunnlag
 
@@ -182,9 +190,13 @@ Fil → Rapport og utskrift (Ctrl+P) lager en lokal PDF direkte. Velg hele anleg
 
 Rapport → Tegning (SVG) gir en vektortegning. Rapport → Resultater (CSV) eksporterer beregningene. Fil → Importer kursliste fra Excel eller CSV knytter kolonner fra .xlsx, CSV og TSV til tavle, vern, last og elektriske opplysninger. Velg regneark i en Excel-fil. Kjente kolonnenavn foreslås automatisk. Rapport → Excel lager ark for komponenter, forbindelser og kontroller med navngitte endepunkter, kontrollgrunnlag og beregningsresultater. Kontroller enheter og forhåndsvisning. Voltverk-prosjekter med formatversjon 1 kan åpnes direkte. Bruk Hjelp → Importmerknader for detaljer om konverteringen.
 
+## Manglende grunnlag i rapporter
+
+Se gjennom rapportstatus og listen over mangler før du bruker resultatene. En ufullstendig beregning kan brukes som arbeidsutkast. Rett opp opplysningene for hvert berørt objekt og kjør beregningen på nytt. [Rapportstatus og kontroll av grunnlaget](docs/rapportgrunnlag.md)
+
 ## Lokal agenttilkobling (MCP)
 
-Lagre prosjektet og velg AI → Oppsett for lokal MCP-server. Kopier oppsettet med program- og prosjektsti til en MCP-klient som støtter lokal stdio. Klienten starter serveren og kommuniserer via standard inn/ut. Serveren leser den lagrede prosjektrevisjonen ved oppstart. Start tilkoblingen på nytt etter at du har lagret et nyere grunnlag.
+Velg **AI → Koble til Copilot**. Lagre prosjektet og velg ønsket klient og arbeidsmappe. Velg **Test lokalt** og deretter **Lagre oppsett**. Åpne mappen i VS Code eller Copilot CLI. Oppsettet inneholder lokale stier og bør holdes utenfor Git. Verktøysvar kan sendes til KI-tjenesten. Serveren leser lagret prosjekt ved oppstart. Start tilkoblingen på nytt etter at du har lagret en ny revisjon. [Veiledning for GitHub Copilot](docs/copilot.md)
 
 Klienten kan lese modellen, liste navngitte revisjoner med bruker og tidspunkt, sammenligne en revisjon med arbeidsmodellen, hente feltbeskrivelser, søke i de medleverte katalogene, beregne alternativer og skrive et forslag til den angitte .voltforslag-filen. Prosjekt og forslag er separate filer. Velg AI → Gjennomgå forslag og les forskjellene fra den åpne tegningen. Avvis lukker forslaget. Bruk i tegningen oppdaterer arbeidskopien og beregner den på nytt. Forslag må samsvare med den åpne prosjektrevisjonen. Lagre prosjektet etter aksept. Ved nytt forslag brukes en ny forslagsfil eller en ledig filsti.
 
@@ -210,11 +222,11 @@ Kolonnen **Produsenttabell** gjelder nabovern med dokumentert parkombinasjon. Lo
 
 Bruk **Bare valgt** for å lese ett vern, eller **Hele vernkjeden** for å sammenligne vern i serie. Tegnforklaringen viser produkt, belastningsstrøm, strømføringsevne og tilgjengelige kortslutningsstrømmer. Diagonalene for faseleder og PE følger t = (kS/I)² fra 0,1 til 5 s. Strømmen er strømmen i den enkelte lederen. Linjene krever registrert materiale-/temperaturfaktor k, tverrsnitt S og dokumentreferanse på kabelen. PE krever også at kabelens PE-funksjon er angitt. Ved svært korte brytetider trengs vernets gjennomslupne I²t for kontroll av lederens tåleevne.
 
-### Sammenlign to elektroniske vern på 24 V
+### Les av ett elektronisk vern på 24 V
 
 1. Åpne [Elektroniske-vern-24V.voltverk](examples/Elektroniske-vern-24V.voltverk) fra **Fil → Åpne beregningseksempel…**. Marker Q1 og åpne **Strøm–tid**. Q1 er en ABB EPD24-E4 på 4 A. Q2 i tegningen er en separat avgang med Phoenix Contact CBM E8.
-2. Velg **CBM E8 · 4 A** under **Sammenlign DC-vern**. Skriv inn for eksempel 4 A i **Innkoblingsstrøm** og 10,5 A i **Ik i kabelenden**. Eksempelverdiene er midlertidige markører. De endrer ingen beregninger. Den ekstra kurven inngår ikke i vernkjeden.
-3. Med **× In** har hvert vern sin egen merkestrøm som referanse. Strømmerkene gjelder valgt vern. Avlesningen under diagrammet viser ampere for begge vern. Slå av **× In** for å sammenligne på felles strømakse i ampere. Ved 7 A viser Q1 typisk 0,5 s. For Q2 med In på 4 A ligger 7 A over typisk strømbegrensning på 6 A.
+2. Skriv for eksempel 4 A i **Innkoblingsstrøm** og 10,5 A i **Ik i kabelenden**. Eksempelverdiene er midlertidige markører som bare vises i diagrammet.
+3. Med **× In** er valgt kanalstrøm referansen. Slå av **× In** for å vise ampere. Velg Q2 i tegningen for å åpne den andre avgangen separat.
 4. Velg **Utgangskanal** og **Kanalstrøm In**. Se trinnene flytte seg. **Bruk innstillinger** lagrer valgene i prosjektutkastet. **Avbryt** forkaster forsøket. Lagre anlegget på vanlig måte for å beholde endringene.
 5. Kontroller montasje, betingelser og tider under **Grunnlag**. Hvert symbol representerer én kanal. Felles signaler, total last og temperatur for modulen må kontrolleres samlet.
 
