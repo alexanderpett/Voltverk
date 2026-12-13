@@ -69,6 +69,34 @@ class Modal(unittest.TestCase):
         self.root.update()
         self.addCleanup(self.root.destroy)
 
+    def test_endpoint_fields_source_shortcut_and_draft_cancel(self):
+        from circuit_fields import ENDPOINT_TAB
+        from project import load_project
+        from pathlib import Path
+        model = load_project(Path(__file__).resolve().parents[1] / "examples" / "Selektivitet.voltverk")
+        old = deepcopy(model)
+        editor = CircuitEditor(self.root, model, ("edge", "W3"))
+        editor._select_tab(ENDPOINT_TAB)
+        self.root.update()
+        self.assertEqual(editor.book.tab(editor.book.select(), "text"), "Avansert")
+        form = editor.fields
+        self.assertFalse(form.variables["endpoint_time_limit"].get())
+        form.variables["phase"].set("L1–N")
+        form.variables["endpoint_time_limit"].set("0,27")
+        form.variables["endpoint_time_ref"].set("Krav for øvingskurs §2")
+        editor._open_endpoint_source(("node", "S1"))
+        self.assertEqual(editor._tab(), "Kortslutningsdata")
+        self.assertEqual(editor.fields.fault_inputs.kind, "LN")
+        editor._return_from_source()
+        self.assertEqual(editor.book.tab(editor.book.select(), "text"), "Avansert")
+        self.assertEqual(editor.key, ("edge", "W3"))
+        data = editor.session.items[editor.key]["data"]
+        self.assertEqual(data["phase"], "L1-N")
+        self.assertEqual(data["endpoint_time_limit"], .27)
+        self.assertNotIn("time_limit", data)
+        editor.cancel()
+        self.assertEqual(model, old)
+
     def test_two_ups_inputs_have_separate_wire_routes_and_terminal_symbols(self):
         p = {
             "version": 2,
@@ -198,7 +226,10 @@ class Modal(unittest.TestCase):
             self.assertIs(win.grab_current(), win)
             self.assertEqual(project, before)
             win.calculate()
-            self.assertEqual(win._tab(), "Kontroller")
+            self.assertEqual(win._tab(), "Kabel")
+            win._select_tab("Kontroller")
+            self.root.update()
+            self.assertEqual(win.book.tab(win.book.select(), "text"), "Avansert")
             self.assertTrue(win.tree.get_children())
             win.accept() if accept else win.cancel()
             if accept:
@@ -281,13 +312,16 @@ class LoadConversion(unittest.TestCase):
 
         draft.change_load_type(key, "socket")
         obj = draft.items[key]
+        area_basis = {"standard_profile": "quarters", "i2_factor": 1, "i2_rule_ref": "Krav BK-01"}
+        obj["data"].update(area_basis)
         obj["name"] = "X3 · Stikkontakt"
         obj["data"].update(ext_length=17.5, ext_fault_protection_id="Q1",
                            model="S16", equipment_profile_id="SO16",
-                           equipment_profile_fields=["kw", "pf", "model"])
+                           equipment_profile_fields=["kw", "pf", "model", *area_basis])
         draft.change_load_type(key, "lamp")
         self.assertEqual(obj["name"], "X3 · " + NAMES["lamp"])
         self.assertEqual(obj["data"]["kw"], point["data"]["kw"])
+        self.assertEqual({k: obj["data"][k] for k in area_basis}, area_basis)
         for k in ("ext_length", "equipment_profile_id", "model"):
             self.assertNotIn(k, obj["data"])
             self.assertIn(k, obj["inactive_load_data"]["socket"])

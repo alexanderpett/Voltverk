@@ -3,6 +3,7 @@ import tkinter as tk
 import unittest
 from copy import deepcopy
 from tkinter import ttk
+from time import monotonic
 
 from circuit_fields import (
     CircuitFields,
@@ -74,7 +75,9 @@ class CircuitFieldValues(unittest.TestCase):
         self.assertNotIn("rho", first_fields)
         self.assertIn("rho", manual_fields)
         self.assertNotIn("length", manual_fields)
-        self.assertTrue({"length", "ambient_temp", "installation", "cable_grouping", "cable_factor"} <= first_fields)
+        self.assertTrue({"length", "ambient_temp", "installation", "cable_grouping", "cable_extra_factor"} <= first_fields)
+        self.assertIn("cable_factor", manual_fields)
+        self.assertNotIn("cable_factor", first_fields)
         summary = dict(installed_cable_summary(data, {"ambient_temp": "90,0"}))
         self.assertEqual(summary["Omgivelsestemperatur"], "90 °C")
         self.assertEqual(summary["Korrigert Iz ved aktuell temperatur"], "Uavklart")
@@ -99,6 +102,25 @@ class CircuitFieldValues(unittest.TestCase):
             self.assertEqual(
                 {k: values[k] for k in ("iz", "neutral_iz") if k in values}, expected
             )
+
+    def test_manual_ampacities_follow_method_e_layout_edits(self):
+        from cable_catalog import GENERAL
+        from cable_method_e import CLEARANCE
+        from inspector import review_input_change
+
+        ratings = {"iz": 40, "neutral_iz": 24}
+        original = dict(ratings, installation="E", cable_e_trays=2, cable_e_clearance=CLEARANCE)
+        for method, patch, expected in (
+            ("E", {"cable_e_clearance": None}, {}),
+            (None, {"cable_e_clearance": None, "iz": 32}, {"iz": 32}),
+            ("E", {"cable_e_trays": 2}, ratings),
+            (GENERAL, {"cable_e_trays": 3}, ratings),
+        ):
+            with self.subTest(method=method, patch=patch):
+                before = dict(original, installation=method)
+                values = dict(before, **patch)
+                review_input_change("edge", before, values, set(patch))
+                self.assertEqual({k: values[k] for k in ratings if k in values}, expected)
 
     def test_feed_references_survive_renaming_or_removal(self):
         p = example_project()
@@ -129,6 +151,69 @@ class NativeCircuitTabTests(unittest.TestCase):
             self.book, self.p, ("node", obj["id"]), results=evaluate(self.p)
         )
 
+    def test_advanced_cable_controls_preserve_scopes_and_legacy_e_inputs(self):
+        from pathlib import Path
+        from cable_catalog import GENERAL
+        from circuit_editor import CircuitEditor
+        from project import load_project
+
+        p = load_project(Path(__file__).resolve().parents[1] / "examples" / "Febdok-referanse-230V-IT.voltverk")
+        edge = next(e for e in p["edges"] if e["id"] == "W1")
+        edge["data"]["local_only_settings"].append("future_scope")
+        edge["data"]["future_metadata"] = {"keep": 1}
+        editor = CircuitEditor(self.root, p, ("edge", "W1"))
+        form = editor.fields
+        self.assertEqual(form.variables["cable_e_circuits"].get(), "8")
+        self.assertEqual(form.values(), {})
+        method = form.fields["installation"]
+        form.variables["cable_e_circuits"].set("2,5")
+        with self.assertRaisesRegex(ValueError, "helt antall"):
+            form.values(focus_error=False)
+        form.variables["installation"].set(method.display(GENERAL))
+        self.assertNotIn("cable_e_circuits", form.values())
+        form.variables["installation"].set(method.display("E"))
+        self.assertEqual(form.variables["cable_e_circuits"].get(), "2,5")
+        form.variables["cable_e_circuits"].set("8")
+        form.open_section("Kontrollvalg og referanser")
+        form.widgets["skip_adiabatic"].invoke()
+        form.scope_choices["drop_limit"].set(True)
+        editor.norms.choice.set(editor.norms.labels["custom"])
+        editor.norms._choose()
+        editor.norms.draft_standard.set("IEC 60364")
+        editor.norms.scope.current(1)
+        editor.accept()
+        saved = next(e["data"] for e in editor.answer["edges"] if e["id"] == "W1")
+        self.assertTrue(saved["skip_adiabatic"])
+        self.assertEqual(saved["future_metadata"], {"keep": 1})
+        self.assertCountEqual(saved["local_only_settings"], ["ambient_temp", "installation",
+                              "future_scope", "drop_limit", "standard_profile", "standard"])
+        self.assertNotIn("skip_adiabatic", edge["data"])
+
+    def test_cable_overload_preset_and_product_time_fields_are_editable(self):
+        from field_guidance import IEC_OVERLOAD_RULE
+        from pathlib import Path
+        from project import load_project
+        model = load_project(Path(__file__).resolve().parents[1] / "examples" / "Automatsikring-C16.voltverk")
+        model["settings"].pop("defaults", None)
+        before = deepcopy(model)
+        cable_form = CircuitFields(ttk.Notebook(self.root), model, ("edge", "W1"))
+        page = cable_form.pages["Kabelkontroll"]
+        self.assertIs(cable_form.page_of["i2_rule_ref"], page)
+        stack = [page]
+        while stack:
+            control = stack.pop()
+            stack.extend(control.winfo_children())
+            if isinstance(control, ttk.Button) and control["text"] == "Bruk generelt IEC-krav (1,45 × Iz)":
+                control.invoke()
+                break
+        self.assertEqual(cable_form.values(), dict(i2_rule_ref=IEC_OVERLOAD_RULE, i2_factor=1.45))
+        self.assertEqual(model, before)
+        device = next(n for n in model["nodes"] if n["id"] == "Q1")
+        device["data"]["adjustable_ir"] = True
+        breaker_form = CircuitFields(ttk.Notebook(self.root), model, ("node", "Q1"))
+        for key in ("i2_a", "i2_ref", "i2_setting_a", "i2_time_s"):
+            self.assertIs(breaker_form.page_of[key], breaker_form.pages["Utløsedata"])
+
     def test_ups_edit_null_decimal_reference_and_cancel(self):
         form = self.form
         self.assertEqual(form.values(), {})
@@ -150,21 +235,61 @@ class NativeCircuitTabTests(unittest.TestCase):
     def test_ups_stops_reconfiguring_after_window_resize(self):
         self.book.pack(fill="both", expand=True)
         self.root.deiconify()
-        events = []
         page = self.form.pages["UPS"]
+        stable_since = None
+
+        def resized(_event):
+            nonlocal stable_since
+            stable_since = None
+
         for group in page.blocks:
-            group.bind("<Configure>", lambda _: events.append(1), add=True)
-        for width in (1180, 780, 1000):
+            group.bind("<Configure>", resized, add=True)
+
+        def layout_reached(width):
+            if self.root.winfo_width() != width or self.book.winfo_width() != width:
+                return False
+            viewport = page.view.winfo_width()
+            columns = 2 if viewport >= page.minimum_pair_width else 1
+            if page.columns != columns or page.content.winfo_width() != viewport:
+                return False
+            # Grid uses symmetric horizontal padding. Check that the visible first
+            # row actually fills the new width, including after a delayed WM resize.
+            left, right = page.blocks[0], page.blocks[columns - 1]
+            right_margin = viewport - right.winfo_x() - right.winfo_width()
+            return left.winfo_ismapped() and abs(left.winfo_x() - right_margin) <= 1
+
+        # The window manager clamps requests wider than the available desktop.
+        wide = min(1180, self.root.winfo_screenwidth() - 64)
+        widths = (wide, min(780, round(wide * .72)), min(1000, round(wide * .94)))
+        for width in widths:
+            stable_since = None
+            settled = False
+            deadline = monotonic() + 5
             self.root.geometry(f"{width}x650")
-            # Drive the event loop with timers: update_idletasks() itself can
-            # hang in the presence of a self-sustaining Windows grid event loop.
-            self.root.after(350, events.clear)
-            self.root.after(650, self.root.quit)
+
+            def poll():
+                nonlocal stable_since, settled
+                now = monotonic()
+                if now >= deadline:
+                    self.root.quit()
+                    return
+                if layout_reached(width):
+                    if stable_since is None:
+                        stable_since = now
+                    elif now - stable_since >= 0.4:
+                        settled = True
+                        self.root.quit()
+                        return
+                else:
+                    stable_since = None
+                self.root.after(25, poll)
+
+            # Timers keep running during geometry churn. An unbounded call to
+            # update_idletasks() could hang on exactly the regression under test.
+            self.root.after(0, poll)
             self.root.mainloop()
-            self.assertEqual(page.columns, 2 if page.view.winfo_width() >= page.minimum_pair_width else 1)
-            self.assertLess(
-                len(events), 3, f"Vedvarende geometriforhandling ved bredde {width}"
-            )
+            self.assertTrue(settled, f"UPS-layouten stabiliserte seg ikke ved {width} px "
+                            f"(visningsbredde {page.view.winfo_width()} px, {page.columns} kolonner).")
 
     def test_numeric_validation_moves_to_the_correct_tab(self):
         self.form.variables["ups_short_duration_s"].set("inf")

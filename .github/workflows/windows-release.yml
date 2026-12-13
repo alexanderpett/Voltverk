@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing source tag (v2.5.0 or v2.6.0-rc.1)
+        description: Existing source tag (e.g. v2026.12.0)
         type: string
         required: true
 permissions:

@@ -43,9 +43,10 @@ class SpecialChecks(unittest.TestCase):
         self.assertEqual(rows["earth_pe"]["status"], "pending")
         self.assertEqual(rows["earth_ie"]["status"], "pending")
         self.assertEqual(rows["pe_adiabatic"]["limit"], 160000)
-        self.assertEqual(rows["pe_adiabatic"]["status"], "fail")
+        self.assertEqual(rows["pe_adiabatic"]["status"], "pending")
+        self.assertEqual(rows["pe_adiabatic"]["reported_i2t_a2s"], 160001)
         e["data"]["pe_i2t"] = 160000
-        self.assertEqual(supplemental(project, [], {})[-1]["status"], "pass")
+        self.assertEqual(supplemental(project, [], {})[-1]["status"], "pending")
         del e["data"]["pe_thermal_ref"]
         self.assertEqual(supplemental(project, [], {})[-1]["status"], "pending")
 
@@ -123,6 +124,18 @@ class SpecialChecks(unittest.TestCase):
         self.assertEqual(get()["status"], "calculated")
         self.assertAlmostEqual(get()["max_length_m"], 75)
         self.assertEqual(get()["criterion_label"], "Ik,min")
+        s["data"]["ext_length"] = 50
+        self.assertEqual(get()["status"], "pending")
+        self.assertAlmostEqual(get()["max_length_m"], 75)
+        self.assertIn("forutsetter like", get()["detail"])
+        s["data"].update(ext_criteria="both", ext_rho=.02, ext_drop_limit=3)
+        p["edges"][-1]["data"]["rho"] = .025
+        self.assertEqual(get()["status"], "pending")
+        self.assertAlmostEqual(get()["max_fault_m"], 75)
+        p["edges"][-1]["data"]["dc_return_path"] = "equal"
+        self.assertEqual(get()["status"], "pass")
+        s["data"]["ext_criteria"] = "fault"
+        del s["data"]["ext_length"]
         s["data"]["ext_fault_trip_a"] = 501
         self.assertEqual(get()["status"], "fail")
         self.assertFalse(get()["feasible"])

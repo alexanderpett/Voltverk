@@ -9,14 +9,16 @@ from pathlib import Path
 import tempfile
 
 
-from equipment_types import LOAD_TYPES, NAMES, object_data_sets
+from equipment_types import GEAR_TOOLS, LOAD_TYPES, NAMES, object_data_sets, stored_gear_kind
 
 NODE_KINDS = set(NAMES)
 SYSTEM_NAMES = {"AC 3~": "AC3", "AC 1~": "AC1", "DC": "DC"}
 
 
 def new_project(name="Nytt prosjekt"):
-    return {"version": 2, "name": name, "nodes": [], "edges": [], "settings": {}}
+    from standard_basis import DEFAULT_PROFILE
+    return {"version": 2, "name": name, "nodes": [], "edges": [],
+            "settings": {"defaults": {"standard_profile": DEFAULT_PROFILE}}}
 
 
 def _node(uid, kind, name, x, y, data=None):
@@ -25,6 +27,24 @@ def _node(uid, kind, name, x, y, data=None):
 
 def _edge(uid, start, end, kind, data=None):
     return {"id": uid, "source": start, "target": end, "data": {"kind": kind, **(data or {})}}
+
+
+def start_supply(project, layout):
+    """Populate an explicitly chosen initial drawing without inventing electrical ratings."""
+    if project["nodes"] or project["edges"]:
+        raise ValueError("Startoppsettet krever en tom tegning.")
+    labels = {"network": "Foranliggende nett", "generator": "Generator",
+              "dc": "DC-kilde", "transformer": "Foranliggende nett"}
+    data = {"source_type": "network" if layout == "transformer" else layout}
+    if layout == "dc":
+        data["system"] = "DC"
+    objects = [_node("G1", "source", labels[layout], 250, 80, data)]
+    if layout == "transformer":
+        objects.append(_node("TR1", "transformer", "Transformator", 250, 215))
+    objects.append(_node("T1", "board", "Første fordeling", 250, 80 + len(objects) * 135))
+    project["nodes"] = objects
+    project["edges"] = [dict(_edge(f"e{i}", a["id"], b["id"], "cable"), name=f"W{i}")
+                        for i, (a, b) in enumerate(zip(objects, objects[1:]), 1)]
 
 
 def example_project():
@@ -105,8 +125,20 @@ def validate_project(project):
             for kind, values in inactive.items()
         ):
             raise ValueError(f"Ugyldige lagrede lastdata for {node['id']}.")
+        stored = node.get("inactive_switchgear_data", {})
+        if not isinstance(stored, dict) or any(
+            node["kind"] not in ("breaker", "rcd", "motor_protection", "switch")
+            or key not in GEAR_TOOLS or not isinstance(values, dict) for key, values in stored.items()
+        ):
+            raise ValueError(f"Ugyldige lagrede apparatdata for {node['id']}.")
         if not all(_coord(node.get(axis)) for axis in ("x", "y")):
             raise ValueError(f"Ugyldig plassering for {node['id']}.")
+        if not _coord(node.get("rotation", 0)) or not 0 <= node.get("rotation", 0) < 360:
+            raise ValueError(f"Ugyldig rotasjon for {node['id']}.")
+        if "terminal_group" in node and (
+            node["kind"] != "junction" or node["terminal_group"] not in ("in", "out")
+        ):
+            raise ValueError(f"Ugyldig felles tilkobling for {node['id']}.")
         node_ids.add(node["id"])
     from ups_operation import MODES
 
@@ -126,6 +158,16 @@ def validate_project(project):
             "wire",
         ):
             raise ValueError(f"Ugyldig forbindelsestype for {edge['id']}.")
+        points = edge.get("waypoints", [])
+        if not isinstance(points, list) or any(
+            not isinstance(point, list) or len(point) != 2 or not all(map(_coord, point))
+            for point in points
+        ):
+            raise ValueError(f"Ugyldig knekkpunkt for {edge['id']}.")
+        if edge.get("routing", "orthogonal") not in ("orthogonal", "direct"):
+            raise ValueError(f"Ugyldig linjeføring for {edge['id']}.")
+        if edge.get("source_port", "out") != "out" or edge.get("target_port", "in") != "in":
+            raise ValueError("Felles tilkoblinger må ha et eget knutepunkt.")
         edge_ids.add(edge["id"])
     for obj in nodes + edges:
         for data in object_data_sets(obj):
@@ -160,7 +202,10 @@ def decode_project(text):
         raise ValueError(f"Ugyldig JSON på linje {exc.lineno}, kolonne {exc.colno}.") from exc
     if isinstance(project, dict) and project.get("version") == 1:
         return import_legacy(project)
-    return validate_project(project)
+    validate_project(project)
+    for node in project["nodes"]:
+        node["kind"] = stored_gear_kind(node["kind"], node["data"])
+    return project
 
 
 def load_project(path):

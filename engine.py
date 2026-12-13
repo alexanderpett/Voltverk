@@ -10,6 +10,7 @@ named criterion. A supplied reference is documentation, not a rules engine.
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from cable_catalog import rating_issue
+from dc_supply import cumulative_return, source_voltage, supply_check
 from math import hypot, isfinite, sqrt
 
 SYSTEMS = {"AC1", "AC3", "DC"}
@@ -51,6 +52,17 @@ def protection_current(data):
     setting = number(data, "ir_a")
     if setting is None:
         return None
+    if data.get("protection_model"):
+        from protection_characteristics import MODEL, discrete_ir_steps
+        from nsx630_characteristic import MODEL as NSX_MODEL
+        from vern_industrial_catalog import MODEL as XT4_MODEL
+
+        # These releases have physical detents. An imported
+        # numerical setting can be inside the range without being selectable.
+        if data["protection_model"] in (MODEL, NSX_MODEL, XT4_MODEL) and (
+            not isinstance(data.get("order_code"), str) or setting not in discrete_ir_steps(data)
+        ):
+            return None
     bounds = data.get("thermal_setting_range_a")
     if bounds is not None:
         if not isinstance(bounds, (list, tuple)) or len(bounds) != 2:
@@ -79,6 +91,25 @@ class Demand:
 
     def amps(self, volts, factor):
         return hypot(self.kw, self.kvar) * 1000 / volts / factor + self.existing
+
+
+def cable_loss_kw(data, phase_currents, neutral_a=0.0):
+    """Conductor I²R losses at the resistance used by the voltage-drop model."""
+    length, area, rho = number(data, "length"), number(data, "area"), number(data, "rho")
+    if not (length and area and rho):
+        return None
+    resistance = rho * length / area
+    watts = sum(current * current * resistance for current in phase_currents)
+    if neutral_a:
+        if data.get("neutral_same") in (True, "yes", "true"):
+            neutral_resistance = resistance
+        else:
+            n_area, n_rho = number(data, "neutral_area"), number(data, "neutral_rho")
+            if not (n_area and n_rho):
+                return None
+            neutral_resistance = n_rho * length / n_area
+        watts += neutral_a * neutral_a * neutral_resistance
+    return watts / 1000 if isfinite(watts) else None
 
 
 class Checks:
@@ -222,10 +253,20 @@ class Checks:
                     load.existing += existing
             demand[i] = load
             self.node_checks(node, load, volts, factor)
+        setting = volts
+        if system == "DC":
+            setting = source_voltage(root["data"], volts)
+            if root["data"].get("source_type") not in ("vfd", "ups", "inverter", "transformer"):
+                load = demand[root["id"]]
+                current = load.amps(volts, factor)
+                status, detail, values = supply_check(root["data"], volts,
+                    current if not load.missing and isfinite(current) else None)
+                self.put(root, "dc_supply", "DC-forsyning og tilgjengelig strøm", status, detail, **values)
         # Carry accumulated path quantities downstream; an unfinished cable
         # only makes the corresponding path incomplete.
         total_drop = {roots[0]: 0.0}
         loop_r = {roots[0]: 0.0}
+        dc_returns = {roots[0]: True}
         upstream_breaker = {roots[0]: None}
         for i in order:
             node = self.nodes[i]
@@ -234,6 +275,8 @@ class Checks:
                 j = edge["target"]
                 upstream_breaker[j] = breaker
                 d = edge.get("data", {})
+                if system == "DC":
+                    dc_returns[j] = cumulative_return(d, dc_returns[i])
                 if d.get("kind") == "wire":
                     total_drop[j], loop_r[j] = total_drop[i], loop_r.get(i)
                     self.put(
@@ -253,13 +296,14 @@ class Checks:
                     continue
                 load = demand[j]
                 amps = None if load.missing else load.amps(volts, factor)
-                self.cable_rating(edge, amps, breaker, load.missing)
+                self.cable_rating(edge, amps, breaker, load.missing, system=system, voltage=volts,
+                                  frequency=number(root["data"], "frequency"))
                 total_drop[j] = self.voltage_drop(
-                    edge, total_drop[i], load, system, volts
+                    edge, total_drop[i], load, system, volts, setting, dc_returns.get(j)
                 )
                 fault = None
                 if system == "DC":
-                    loop_r[j], fault = self.fault(edge, root, loop_r[i], volts)
+                    loop_r[j], fault = self.fault(edge, root, loop_r[i], setting)
                 self.clearing_time(edge, breaker, fault, system)
 
     def deferred(self, members, reason):
@@ -328,7 +372,7 @@ class Checks:
             limit=limit,
         )
 
-    def cable_rating(self, e, amps, breaker, missing):
+    def cable_rating(self, e, amps, breaker, missing, *, system=None, voltage=None, frequency=None):
         d = e.get("data", {})
         issue, thermal_note = rating_issue(d)
         iz = None if issue else number(d, "iz")
@@ -351,6 +395,7 @@ class Checks:
                 "Kabelens strømføringsevne",
                 "pending",
                 "Mangler " + ", ".join(needed) + ".",
+                cable_capacity={"iz_a": iz} if iz is not None else {},
             )
         else:
             self.put(
@@ -362,88 +407,16 @@ class Checks:
                 actual=amps,
                 limit=iz,
             )
-        device = breaker.get("data", {}) if breaker else {}
-        rating = protection_current(device)
-        symbol = "Ir" if device.get("adjustable_ir") or device.get("ir_a") not in (None, "") else "In"
-        title = f"Koordinering av leder og vern · IB ≤ {symbol} ≤ Iz"
-        if needed or rating is None:
-            self.put(
-                e,
-                "protection",
-                title,
-                "pending",
-                thermal_note or f"Krever kjent last, tverrsnitt, korrigert Iz og gyldig {symbol} for nærmeste oppstrøms vern.",
-            )
-        else:
-            self.put(
-                e,
-                "protection",
-                title,
-                "pass" if amps <= rating <= iz else "fail",
-                f"IB {fmt(amps)} A, {symbol} {fmt(rating)} A ({breaker['name']}), Iz {fmt(iz)} A. "
-                "Utløsebetingelsen for I₂ vurderes separat.",
-                actual=amps,
-                limit=iz,
-                device_rating_a=rating,
-            )
+        from overload import assess_overload
+        checks = assess_overload(d, breaker["data"] if breaker else {}, load_a=None if missing else amps,
+                                 system=system, voltage_v=voltage, frequency_hz=frequency)
+        for key, fields in checks.items():
+            self.put(e, key, device_id=breaker["id"] if breaker else None, **fields)
+        from thermal_withstand import PHASE, material_row
+        row = material_row(e, PHASE)
+        self.put(e, **{k: v for k, v in row.items() if k not in ("scope", "id")})
 
-        if (
-            d.get("i2_factor") is not None
-            or breaker
-            and breaker["data"].get("i2_a") is not None
-        ):
-            i2 = number(breaker["data"], "i2_a") if breaker else None
-            factor, rule = number(d, "i2_factor"), ref(d, "i2_rule_ref")
-            proof = ref(breaker["data"], "i2_ref") if breaker else ""
-            if i2 and factor and iz and proof and rule:
-                maximum = factor * iz
-                self.put(
-                    e,
-                    "i2",
-                    "Konvensjonell utløsestrøm I₂",
-                    "pass" if i2 <= maximum else "fail",
-                    f"I₂ {fmt(i2)} A ({proof}), krav ≤ {fmt(factor)} × Iz = {fmt(maximum)} A ({rule}).",
-                    actual=i2,
-                    limit=maximum,
-                )
-            else:
-                self.put(
-                    e,
-                    "i2",
-                    "Konvensjonell utløsestrøm I₂",
-                    "pending",
-                    thermal_note or "Angi nærmeste verns I₂ med dokumentasjon, korrigert Iz og dokumentert kravfaktor.",
-                )
-        if any(
-            d.get(k) not in (None, "")
-            for k in ("adiabatic_k", "let_through_i2t", "adiabatic_ref")
-        ):
-            k, j, doc = (
-                number(d, "adiabatic_k"),
-                number(d, "let_through_i2t"),
-                ref(d, "adiabatic_ref"),
-            )
-            if k and area and j and doc and isfinite((k * area) * (k * area)):
-                maximum = (k * area) * (k * area)
-                self.put(
-                    e,
-                    "adiabatic",
-                    "Faseleder · adiabatisk I²t",
-                    "pass" if j <= maximum else "fail",
-                    f"Øvre gjennomsluppet energi {fmt(j)} A²s, (kS)² = {fmt(maximum)} A²s. {doc}",
-                    actual=j,
-                    limit=maximum,
-                )
-            else:
-                self.put(
-                    e,
-                    "adiabatic",
-                    "Faseleder · adiabatisk I²t",
-                    "pending",
-                    "Angi korrekt k, tverrsnitt og dokumentert høyeste gjennomsluppet I²t for feilområdet.",
-                )
-
-    def voltage_drop(self, e, upstream, load, system, volts):
+    def voltage_drop(self, e, upstream, load, system, volts, setting, dc_return):
         d = e.get("data", {})
         length, area = number(d, "length"), number(d, "area")
         rho, x = number(d, "rho"), number(d, "x_ohm_km", zero=True)
@@ -452,7 +425,8 @@ class Checks:
         need_x = system != "DC" and (load.kvar > 0 or load.existing > 0)
         path_drop = delta = None
         if (
-            not load.missing
+            dc_return is not False
+            and not load.missing
             and length
             and area
             and rho
@@ -473,7 +447,11 @@ class Checks:
                 path_drop = upstream + delta
         limit = number(d, "drop_limit", zero=True)
         source = ref(d, "drop_ref")
-        if path_drop is None:
+        if path_drop is None and system == "DC":
+            status = "pending"
+            detail = ("DC-modellen forutsetter like tur- og returledere. Mateveien har annen retur."
+                      if dc_return is False else "Krever last- og kabeldata på hele mateveien.")
+        elif path_drop is None:
             status, detail = (
                 "pending",
                 "Krever last- og kabeldata på hele mateveien. Angi reaktans ved reaktiv eller ukjent effektfaktor.",
@@ -495,6 +473,37 @@ class Checks:
             )
         if total_v is not None:
             detail += f" Totalt {fmt(total_v, 3)} V."
+        dc_values = {}
+        if system == "DC":
+            # Retain the nominal-current approximation. A voltage boost changes the
+            # receiving voltage, not the physical drop or the project's drop limit.
+            end = setting - total_v if setting and total_v is not None else None
+            dc_values.update(source_voltage_v=setting, end_voltage_v=end, dc_return_confirmed=dc_return)
+            if dc_return is None:
+                status = "pending"
+                detail += " Anslag med like tur- og returledere. Bekreft returveien i alle kabler."
+            if not setting:
+                status = "pending"
+                detail += " Kontroller innstilt spenning."
+            elif end is not None:
+                detail += f" Uinn {fmt(setting, 3)} V. Endespenning {fmt(end, 3)} V ved Ib."
+                if end <= 0:
+                    status = "fail"
+                    detail += " Spenningsfallet er minst lik kildespenningen. Kontroller driftsgrunnlaget."
+        loss = None
+        # The general AC baseline is an upper bound when its power factor is unknown.
+        # Its arithmetic sum with the modeled demand is not a physical RMS current.
+        if not load.missing and (not load.existing or system == "DC"):
+            current = load.amps(volts, sqrt(3) if system == "AC3" else 1)
+            if system == "AC3":
+                loss = cable_loss_kw(d, (current,) * 3)
+            elif system == "DC":
+                if d.get("dc_return_path") == "equal":
+                    loss = cable_loss_kw(d, (current, current))
+            elif not any(d.get(key) for key in ("neutral_area", "neutral_rho", "neutral_x_ohm_km")):
+                # The scalar AC1 model uses two equal current-carrying conductors.
+                # An independently specified neutral requires a resolved conductor pair.
+                loss = cable_loss_kw(d, (current, current))
         self.put(
             e,
             "drop",
@@ -508,6 +517,9 @@ class Checks:
             total_drop_v=total_v,
             total_drop_pct=path_drop,
             nominal_voltage=volts,
+            drop_system=system,
+            cable_loss_kw=loss,
+            **dc_values,
         )
         if d.get("drop_override") not in (None, ""):
             chosen = number(d, "drop_override", zero=True)
@@ -518,6 +530,7 @@ class Checks:
                 or not source
                 or chosen is None
                 or not reason
+                or system == "DC" and (dc_return is not True or not setting)
             ):
                 self.put(
                     e,
@@ -531,14 +544,14 @@ class Checks:
                     e,
                     "drop",
                     "Spenningsfall · prosjektkrav",
-                    "pass" if path_drop <= chosen else "fail",
+                    "pass" if path_drop <= chosen and (system != "DC" or setting > total_v) else "fail",
                     f"Samlet spenningsfall {fmt(path_drop, 3)} %, prosjektgrense {fmt(chosen)} %. {reason}",
                     actual=path_drop,
                     limit=chosen,
                 )
         return path_drop
 
-    def fault(self, e, root, upstream_loop, volts):
+    def fault(self, e, root, upstream_loop, setting):
         d, supply = e.get("data", {}), root.get("data", {})
         length, area = number(d, "length"), number(d, "area")
         rho = number(d, "dc_rho_max")
@@ -547,13 +560,13 @@ class Checks:
             rloop = upstream_loop + 2 * length * rho / area
         umin, rmax = number(supply, "dc_umin"), number(supply, "dc_rmax")
         source = ref(supply, "dc_ref")
-        if rloop is None or not umin or umin > volts or not rmax or not source:
+        if rloop is None or not umin or not setting or umin > setting or not rmax or not source:
             self.put(
                 e,
                 "fault",
                 "Modellert DC-endefeil",
                 "pending",
-                "Krever dokumentert resistiv kilde (Umin ≤ Un, Rmax) og maksimal varm resistivitet, tverrsnitt og lengde på alle kabler.",
+                "Krever dokumentert resistiv kilde (Umin ≤ Uinn, Rmax) og maksimal varm resistivitet, tverrsnitt og lengde på alle kabler.",
             )
             return rloop, None
         current = umin / (rmax + rloop)
@@ -618,10 +631,13 @@ class Checks:
             self.put(
                 e,
                 "time",
-                "Utkoblingstid",
+                "Utkoblingstid · særskilt tidsgrunnlag" if system in ("AC1", "AC3") else "Utkoblingstid",
                 "pending",
-                explanation
-                + "Mangler dokumentert øvre total brytetid for denne feilen.",
+                (f"Oppgi øvre total brytetid for valgt feil ({d.get('time_fault_kind') or 'velg feiltype'}), "
+                 "vern og driftsbilde ved bruk av eksternt tidsgrunnlag. "
+                 "Kortslutning ved kursenden har egne automatiske resultater."
+                 if system in ("AC1", "AC3") else
+                 explanation + "Mangler dokumentert øvre total brytetid for denne feilen."),
             )
             return
         if not base or not rule:

@@ -1,10 +1,12 @@
 name: Voltverk
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   tests:
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -15,6 +17,27 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install "reportlab>=4,<5"
       - if: runner.os == 'Linux'
-        run: xvfb-run -a python -m unittest discover -s tests
+        run: xvfb-run -a python qa/inventory.py
       - if: runner.os == 'Windows'
-        run: python -m unittest discover -s tests
+        run: python qa/inventory.py
+      - name: Run QA matrix on Linux
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: xvfb-run -a python qa/run.py
+      - name: Run QA matrix on Windows
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: python qa/run.py
+      - name: Check synthetic IT circuits against the reference formulas
+        if: ${{ !cancelled() }}
+        run: python qa/stress_sweep.py --output qa/results/it-230v.jsonl
+      - name: Check branched feeders and breaker response
+        if: ${{ !cancelled() }}
+        run: python qa/fault_sweep.py --output qa/results/fault-sweep.json
+      - name: Check direct-current fault studies and return paths
+        if: ${{ !cancelled() }}
+        run: python qa/dc_sweep.py --output qa/results/dc-sweep.json
+      - name: Upload QA report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: voltverk-qa-${{ runner.os }}
+          path: qa/results/

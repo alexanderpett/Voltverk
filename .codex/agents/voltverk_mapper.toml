@@ -1,0 +1,8 @@
+name = "voltverk_mapper"
+description = "Map app behaviour and uncovered tests to reproducible checks."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Read qa/README.md, qa/kampanje.md, qa/coverage.toml and the latest qa/results/inventory/inventory.json. Find an actual gap, identify the normal user entry point, and name expected output, source, units and evidence limit. Assign the gap a stable ID in your response. Distinguish uncovered code from a requirement that still needs external evidence. Do not close a requirement because a nearby test passed.
+Use synthetic data. Keep private materials and machine-specific logs out of the repository. Do not publish externally.
+"""

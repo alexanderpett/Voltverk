@@ -9,9 +9,12 @@ from dataclasses import dataclass, replace
 from math import isfinite
 from tkinter import ttk
 
+from component_forms import (CONTEXT_CHOICES, SUGGESTIONS, inactive_fields, inherited_network,
+                             refresh_inheritance, show_required, switch_state_field)
 from cable_table import FIELDS as TABLE_FIELDS
 from cable_table import IMPEDANCE
-from equipment_types import NAMES
+from equipment_types import NAMES, gear_type
+from phase_loads import LINE_PAIRS
 from field_guidance import guided_input, inherited_context, reference_options
 
 
@@ -123,6 +126,8 @@ PHASE = Field(
         ("L2-N", "L2–N"),
         ("L3-N", "L3–N"),
         ("LN", "L–N · fase uavklart"),
+        *((pair, pair.replace("-", "–")) for pair in LINE_PAIRS),
+        ("LL", "L–L · fasepar uavklart"),
     ),
 )
 NEUTRAL = (
@@ -160,11 +165,58 @@ EDGE_KIND = Field(
 )
 VOLTAGE = Field("voltage", "Nominell spenning Un (V)", positive=True)
 CAPACITY = Field("capacity", "Tavlens merkestrøm (A)", positive=True)
+BOARD_TEMP = Field("board_temperature_c", "Temperatur i fordelingen (°C)", minimum=-273.15)
+BOARD_OPERATOR = Field("board_operator", "Betjening av fordelingen", choices=(
+    ("", "Ikke angitt"), ("skilled", "Sakkyndig eller instruert person"),
+    ("ordinary", "Ikke-sakkyndig person"), ("dwelling", "Bolig"),
+))
 BASELINE = Field("existing_a", "Eksisterende belastningsstrøm (A)", minimum=0)
 LOAD = ActivePowerField("kw", "Aktiv inngangseffekt P (kW)", minimum=0)
 PF = Field("pf", "Effektfaktor cos φ (AC)", positive=True, maximum=1)
 SOCKET_RATING = Field("rating", "Stikkontaktens merkestrøm (A)", positive=True)
 RATING = Field("rating", "Merkestrøm In (A)", positive=True)
+
+
+def electronic_channel_fields(data):
+    """Use the manual field only when there is no channel profile to select."""
+    from vern_electronic import channel_details
+
+    fields = () if channel_details(data) else (replace(RATING, label="Kanalstrøm In (A)"),)
+    if data.get("adjustable_ir") or data.get("ir_a") is not None:
+        fields += TRIP_SETTING
+    return fields
+
+
+def trip_inputs(data, system):
+    """An empty tuple means the trip unit has its own discrete dial controls."""
+    from protection_characteristics import setting_options, setting_ranges
+
+    ranges = setting_ranges(data, system)
+    if ranges:
+        labels = {"ir_a": "Termisk utløser Ir", "magnetic_setting_a": "Magnetisk utløser Ii"}
+        return tuple(Field(key, f"{labels[key]}\n{low:g}–{high:g} A", minimum=low, maximum=high)
+                     for key, (low, high) in ranges.items())
+    return () if setting_options(data, system) else TRIP_SETTING
+
+
+def edited_setting(data, key, value):
+    """Apply a dial or complete channel variant, including linked settings."""
+    from protection_characteristics import SETTING_KEYS, apply_setting, setting_options
+    from vern_settings import apply_product_setting
+
+    if key not in SETTING_KEYS:
+        return apply_product_setting(data, key, value)
+    if value is None:
+        updated = dict(data)
+        updated.pop(key, None)
+        if key == "ir_a" and not setting_options(updated).get("isd_a"):
+            updated.pop("isd_a", None)
+    else:
+        updated = apply_setting(data, key, value)
+    review_input_change("breaker", data, updated, {key})
+    return updated
+
+
 CABLE = (
     Field("length", "Énveis kabellengde (m)", positive=True),
     Field("area", "Ledertverrsnitt (mm²)", positive=True),
@@ -205,7 +257,18 @@ DC_TRIP = (
     Field("trip_a", "Garantert utløsestrøm (A)", positive=True),
     Field("trip_s", "Maks. total brytetid (s)", positive=True),
     Field("trip_ref", "DC-kurve · dokumentreferanse"),
+    Field("dc_trip_max_a", "Øvre strøm for dokumentert brytetid (A)", positive=True),
+    Field("dc_trip_voltage", "DC-spenning for oppgitt brytetid (V)", positive=True),
+    Field("dc_connection_ref", "Dokumentasjon av polkobling, polaritet og L/R"),
 )
+DC_ENERGY_RANGE = (
+    Field("dc_i2t_ik_max_a", "Prospektiv Ik,maks ved kabelstart (+/−, A)", positive=True),
+    Field("dc_i2t_ik_ref", "DC-feilstrømsstudie · kilde til maksimalverdi"),
+)
+DC_RETURN = Field("dc_return_path", "Utførelse av returleder", choices=(
+    ("", "Ikke bekreftet"), ("equal", "Lik lengde, materiale og tverrsnitt som turleder"),
+    ("other", "Annen returvei"),
+))
 TIME = (
     Field("time", "Dokumentert total brytetid (s)", positive=True),
     Field("time_ref", "Brytetid · dokumentreferanse"),
@@ -242,6 +305,18 @@ TIME = (
         ),
     ),
     Field("time_source_ref", "Vedvarende feilstrøm i driftsbildet · referanse"),
+)
+ENDPOINT_TIME = (
+    Field("endpoint_time_limit", "Tillatt brytetid ved kortslutning (s)", positive=True),
+    Field("endpoint_time_ref", "Kravgrunnlag · dokument, utgave og punkt"),
+    Field("endpoint_time_override", "Prosjektets avvikende tidsgrense (s)", positive=True),
+    Field("endpoint_time_reason", "Begrunnelse for avvikende grense"),
+)
+PHASE_WITHSTAND = (
+    Field("adiabatic_k", "Faselederens materialfaktor k (A√s/mm²)", positive=True),
+    Field("let_through_i2t", "Største gjennomslupne I²t (A²s)", positive=True),
+    Field("adiabatic_ref", "Materiale og temperaturgrenser · kilde"),
+    Field("let_through_i2t_ref", "Øvre gjennomsluppet I²t · kilde"),
 )
 BOUND = (
     Field("bound_device_id", "ID for installert vern"),
@@ -380,12 +455,25 @@ PE = (
     Field("pe_area", "PE-lederens tverrsnitt (mm²)", positive=True),
     Field("pe_k", "PE-materialfaktor k", positive=True),
     Field("pe_i2t", "Gjennomsluppet I²t (A²s)", positive=True),
-    Field("pe_thermal_ref", "Grunnlag for termisk vurdering"),
+    Field("pe_thermal_ref", "PE-materiale og temperaturgrenser · kilde"),
+    Field("pe_i2t_ref", "Øvre gjennomsluppet I²t ved jordfeil · kilde"),
 )
 PROTECTION = (
     Field("i2_a", "Vernets konvensjonelle utløsestrøm I₂ (A)", positive=True),
     Field("i2_ref", "I₂ · dokumentreferanse"),
+    Field("i2_setting_a", "Ir for dokumentert I₂ (A)", positive=True),
+    Field("i2_time_s", "Dokumentert konvensjonell prøvetid (s)", positive=True),
 )
+
+
+def affected_trip_fields(settings):
+    """Time bounds follow every trip dial. Only thermal adjustments invalidate I₂."""
+    fields = (*BOUND, *DC_TRIP)
+    if {"rating", "adjustable_ir", "ir_a", "tr_s"} & settings:
+        fields += PROTECTION
+    return {field.key for field in fields}
+
+
 I2_RULES = (
     Field("i2_factor", "Grensefaktor for I₂/Iz", positive=True),
     Field("i2_rule_ref", "I₂-krav · utgave og punkt"),
@@ -395,20 +483,24 @@ BASIS = (
     VOLTAGE,
     Field("frequency", "Frekvens (Hz)", positive=True),
     Field("earthing", "Fordelingssystem"),
-    Field("standard", "Standard · utgave og anvendelse"),
     Field("ambient_temp", "Omgivelsestemperatur (°C)"),
     Field("installation", "Forlegningsmåte"),
     *I2_RULES,
     *DROP[:2],
     TIME[2],
     TIME[3],
+    *ENDPOINT_TIME,
 )
-SWITCHED = {"source", "breaker", "motor_protection", "bus_tie", "switch", "contactor"}
+RCD_DATA = (
+    Field("residual_ma", "Merkeutløsestrøm IΔn (mA)", positive=True),
+    Field("rcd_type", "Jordfeilvernets type"),
+)
+SWITCHED = {"source", "rcd", "breaker", "motor_protection", "bus_tie", "switch", "contactor"}
 CONVERTS = {"ups", "transformer", "vfd", "inverter"}
 STATE = Field(
     "state",
     "Normalstilling",
-    choices=(("", "Standard"), ("closed", "Lukket"), ("open", "Åpen")),
+    choices=(("", "Standard"), ("closed", "Lukket"), ("open", "Åpen"), ("unknown", "Uavklart")),
 )
 CRITERIA = {
     "capacity": "Tavlekapasitet",
@@ -419,6 +511,7 @@ CRITERIA = {
     "protection": "Koordinering av leder og vern",
     "drop": "Spenningsfall",
     "time": "Utkoblingstid",
+    "endpoint_protection": "Kortslutning ved kursenden",
     "fault": "DC-feilstrøm",
     "ac_fault": "Trefaset kortslutning",
 }
@@ -447,7 +540,7 @@ OBJECT_CHECKS.update(
     motor=("load", "ex_te"),
     socket=("load", "extension"),
     lamp=("load",),
-    edge=(*OBJECT_CHECKS["edge"], "i2", "adiabatic", "loop_fault", "pe_adiabatic"),
+    edge=(*OBJECT_CHECKS["edge"], "endpoint_protection", "i2", "adiabatic", "loop_fault", "pe_adiabatic"),
 )
 STATUS = {
     "calculated": ("Beregnet", "#245775"),
@@ -476,6 +569,19 @@ def review_input_change(kind, before, values, edited):
             if key in values and key not in edited:
                 values.pop(key)
                 cleared.append(key)
+
+        if not profile:
+            from cable_table import E_LAYOUT
+            route_change = bool(changed & {"installation", "cable_grouping", "cable_factor"})
+            # The editor also exposes E fields when the method is inherited from the feeder.
+            if (values.get("installation") in (None, "", "E")
+                    and changed.intersection((*E_LAYOUT, "cable_e_clearance"))):
+                route_change = True
+            if "cable_extra_factor" in changed and (before.get("cable_extra_factor") or 1) != (values.get("cable_extra_factor") or 1):
+                route_change = True
+            if route_change:
+                clear("iz")
+                clear("neutral_iz")
 
         if "ambient_temp" in changed:
             from cable_catalog import ambient_value
@@ -544,37 +650,47 @@ def review_input_change(kind, before, values, edited):
             )
         return notice.strip()
 
-    if kind in ("breaker", "motor_protection"):
-        if any(
-            k in edited and values.get(k) != before.get(k)
-            for k in ("ir_a", "adjustable_ir")
-        ):
-            for k in (f.key for f in BOUND):
-                if k not in edited:
-                    values.pop(k, None)
+    if kind in ("breaker", "motor_protection", "rcd"):
+        from protection_characteristics import SETTING_KEYS
+
+        product_fields = values.get("equipment_profile_fields", ())
+        if "description" in changed and "description" in product_fields:
+            values["equipment_profile_fields"] = [k for k in product_fields if k != "description"]
+        settings = changed & {*SETTING_KEYS, "magnetic_setting_a", "adjustable_ir"}
+        if settings:
             # The archived plot keeps its documented absolute amperes and
             # setting. The graph checks applicability at the new Ir.
-            for k in ("i2_a", "i2_ref", "trip_a", "trip_s", "trip_ref"):
+            for k in affected_trip_fields(settings):
                 if k not in edited:
                     values.pop(k, None)
             notice = "Innstillingen er endret. Bekreft tilhørende utløserdata."
         if any(
             k in edited and values.get(k) != before.get(k)
-            for k in ("manufacturer", "model", "rating")
+            for k in ("manufacturer", "model", "rating", "order_code")
         ):
+            from vern_settings import PRODUCT_KEYS
             cleared = []
             for k in (
                 *(field.key for field in BOUND),
+                *PRODUCT_KEYS,
                 "order_code",
+                "gtin", "etim_class", "etim_release",
+                "dc_trip_max_a", "dc_trip_voltage", "dc_connection_ref",
+                *(("description",) if "description" in product_fields else ()),
+                "catalogue_version", "reference_family", "pole_configuration",
+                "residual_tests", "residual_conditions", "residual_ref",
+                "dc_trip_points", "dc_voltage_range_v", "dc_nominal_v", "dc_channels",
+                "dc_module_max_a", "dc_settings_a", "dc_limit_factor", "dc_switching_capacity_a",
                 "equipment_profile_id",
-                "ir_a",
+                *SETTING_KEYS,
                 "adjustable_ir",
                 "thermal_setting_range_a",
+                "magnetic_setting_range_a",
                 "trip_class",
                 "magnetic_setting_a",
-                "device_class",
                 "rcd_type",
                 "residual_ma",
+                "rcd_ma",
                 "operating_system",
                 *(key for key in values if key.startswith("icu_")),
                 "icn_ka",
@@ -591,6 +707,8 @@ def review_input_change(kind, before, values, edited):
                 "equipment_ref",
                 "i2_a",
                 "i2_ref",
+                "i2_setting_a",
+                "i2_time_s",
                 "trip_a",
                 "trip_s",
                 "trip_ref",
@@ -613,13 +731,20 @@ class Inspector(ttk.Frame):
         self.on_apply, self.on_message = on_apply, on_message
         self.selection = self.obj = None
         self._dirty = self._building = False
+        self._board_readouts = ()
         self._fields = {}
         self._skips = {}
         self._edited = set()
-        self.on_cable_table = self.on_equipment = self.on_upstream = None
+        self.on_coordination = self.on_cable_table = self.on_equipment = self.on_upstream = None
+        self.on_circuit_editor = None
+        self.on_norm_basis = None
         self._tooltips_enabled = True
         self._tip = self._tip_after = None
         self._groups_by_field = {}
+        self._field_rows = {}
+        self._context_groups = {}
+        self._criteria_rows = {}
+        self._inactive = set()
         self._inherit = self._local_keys = self._local_list = None
         self._drop_scope = None
         self._expanded = {}
@@ -707,6 +832,11 @@ class Inspector(ttk.Frame):
 
     def _mark(self, *_):
         if not self._building:
+            if not self._dirty:
+                for group in self._board_readouts:
+                    for child in group.winfo_children():
+                        child.destroy()
+                    ttk.Label(group, text="Bruk endringene for å oppdatere resultatene.", wraplength=220).pack(anchor="w")
             self._dirty = True
             self._error.set("")
             self.revert_button.state(["!disabled"])
@@ -744,12 +874,16 @@ class Inspector(ttk.Frame):
         return body
 
     def _reference_field(self, field, current):
+        field = switch_state_field(field, self.obj.get("kind"), self.obj.get("data"))
         options = reference_options(field.key, self._last_project, self.obj, current)
         return replace(field, choices=options) if options is not None else field
 
     def _field(self, parent, field, value):
         field = self._reference_field(field, value)
-        ttk.Label(parent, text=field.label, wraplength=225).pack(anchor="w", pady=(4, 1))
+        row = ttk.Frame(parent)
+        row.pack(fill="x")
+        self._field_rows[field.key] = row
+        ttk.Label(row, text=field.label, wraplength=225).pack(anchor="w", pady=(4, 1))
         display = field.display(value)
         options = [title for _, title in field.choices] if field.choices else None
         if options is not None and value not in (None, "") and not display:
@@ -757,7 +891,8 @@ class Inspector(ttk.Frame):
             options.insert(0, display)
         variable = tk.StringVar(self, value=display)
         entry = guided_input(
-            parent, variable, field.key, label=field.label, choices=options, numeric=field.numeric,
+            row, variable, field.key, label=field.label, choices=options, numeric=field.numeric,
+            suggestions=SUGGESTIONS.get(field.key, ()),
             effective=self._input_context, data=self.obj["data"], kind=self.obj.get("kind", "edge"),
             hover_enabled=lambda: self._tooltips_enabled, width=14,
         )
@@ -767,9 +902,45 @@ class Inspector(ttk.Frame):
         self._fields[field.key] = field, variable, entry
         self._groups_by_field[field.key] = parent
 
+    @staticmethod
+    def _show_row(widget, visible, **options):
+        if visible == bool(widget.winfo_manager()):
+            return
+        if not visible:
+            widget.pack_forget()
+            return
+        children = widget.master.winfo_children()
+        following = next((c for c in children[children.index(widget) + 1:] if c.winfo_manager() == "pack"), None)
+        widget.pack(before=following, **options)
+
+    def _refresh_context(self, *_):
+        if self._inherit is not None and self._inherit.get() != self._inherit_enabled:
+            self._inherit_enabled = self._inherit.get()
+            self._inherited_network = inherited_network(self._last_project, self.selection, self.obj, self._effective,
+                                                       inherit=self._inherit_enabled)
+        kind = self.obj.get("kind", "edge")
+        fields = {key: row[0] for key, row in self._fields.items()}
+        inactive = inactive_fields(fields, lambda k: self._fields[k][1].get(), kind,
+                                   self._inherited_network, self.obj["data"])
+        for key in self._inactive ^ inactive:
+            if key in self._field_rows:
+                self._show_row(self._field_rows[key], key not in inactive, fill="x")
+        self._inactive = inactive
+        refresh_inheritance(self._last_project, self.obj, self._fields, self._inherited_network, self._input_context)
+        show_required(self._fields, kind, self.obj["data"], self._input_context, inactive)
+        for frame, keys in self._context_groups.items():
+            self._show_row(frame.master, not keys <= inactive, fill="x", pady=(5, 1))
+        for key, widget in self._criteria_rows.items():
+            self._show_row(widget, key + "_standard" not in inactive, anchor="w")
+
     def _field_edited(self, key):
         if not self._building:
             self._edited.add(key)
+            if key in CONTEXT_CHOICES:
+                self._refresh_context()
+            else:
+                show_required(self._fields, self.obj.get("kind", "edge"), self.obj["data"],
+                              self._input_context, self._inactive)
             self._mark()
 
     def set_tooltips(self, enabled):
@@ -815,7 +986,7 @@ class Inspector(ttk.Frame):
         widget.bind("<Button-1>", self._hide_tip, add="+")
 
     def focus_field(self, key):
-        if key not in self._fields:
+        if key not in self._fields or key in self._inactive:
             return False
         frame = self._groups_by_field[key]
         if hasattr(frame, "reveal"):
@@ -846,6 +1017,7 @@ class Inspector(ttk.Frame):
 
     def _data_group(self, title, fields, opened=False, hint=None):
         frame = self._group(title, opened)
+        self._context_groups[frame] = {f.key for f in fields}
         if hint:
             self._hover(frame.heading, hint)
         for field in fields:
@@ -863,11 +1035,17 @@ class Inspector(ttk.Frame):
         position = self.view.yview()[0] if same else 0.0
         self._last_project = project
         self._last_checks = checks
+        self.product_settings = self._product_draft = None
+        self._board_readouts = ()
         self._building = True
         self._dirty = False
         self._fields.clear()
         self._skips.clear()
         self._groups_by_field.clear()
+        self._field_rows.clear()
+        self._context_groups.clear()
+        self._criteria_rows.clear()
+        self._inactive.clear()
         self._hide_tip()
         self._inherit = self._local_keys = self._local_list = None
         self._drop_scope = None
@@ -903,6 +1081,7 @@ class Inspector(ttk.Frame):
             ).pack(anchor="w", pady=10)
         else:
             self._populate(project, checks or [])
+            self._refresh_context()
         self._building = False
         self._bind_wheel(self.body)
         self.view.bind("<MouseWheel>", self._wheel)
@@ -918,6 +1097,8 @@ class Inspector(ttk.Frame):
 
         self._effective = resolve_settings(project, scope, ident)
         self._input_context = inherited_context(self._effective, project, ident)
+        self._inherit_enabled = obj["data"].get("inherit_settings", True)
+        self._inherited_network = inherited_network(project, self.selection, obj, self._effective)
         self.caption.configure(text=f"{TYPES.get(kind, kind)}  ·  {ident}")
         selected = [
             r for r in checks if r.get("scope") == scope and r.get("id") == ident
@@ -927,7 +1108,7 @@ class Inspector(ttk.Frame):
             self._action(
                 self.body,
                 "Velg vern…"
-                if kind in ("breaker", "motor_protection")
+                if kind in ("breaker", "motor_protection", "rcd")
                 else "Velg utstyr…",
                 self.on_equipment,
             )
@@ -942,8 +1123,8 @@ class Inspector(ttk.Frame):
         ):
             self._action(self.body, "Strøm–tid-diagram for kursen…", self.curve)
         base = self._group("Identitet", True)
-        self._field(base, Field("_name", "Navn"), obj.get("name"))
-        self._field(base, Field("tag", "Tag"), data.get("tag"))
+        self._field(base, Field("_name", "Navn i tegningen" if kind == "board" else "Navn"), obj.get("name"))
+        self._field(base, Field("tag", "Identifikasjon" if kind == "board" else "Tag"), data.get("tag"))
         if kind == "edge":
             names = {n["id"]: n.get("name") or n["id"] for n in project["nodes"]}
             ttk.Label(
@@ -953,16 +1134,18 @@ class Inspector(ttk.Frame):
             ).pack(anchor="w")
             self._field(base, EDGE_KIND, data.get("kind", "cable"))
         if kind == "board":
-            primary = [r for r in selected if r.get("key") == "capacity"]
-            if primary:
-                self._result_rows(self._group("Tavlekapasitet", True), primary)
-                selected = [r for r in selected if r not in primary]
             self._data_group(
-                "Kapasitet",
-                (CAPACITY, BASELINE),
-                True,
-                "Eksisterende strøm utenom tegnet last. Oppgi 0 når all last er tegnet.",
+                "Data for fordelingen", (META[0], CAPACITY, BOARD_TEMP, BOARD_OPERATOR, BASELINE), True,
+                "Oppgi 0 A for eksisterende last når alle lastene er tegnet.",
             )
+            from board_overview import board_summary, board_supply
+            area = self._group("Belastning i valgt driftsbilde", True)
+            for label, value in board_summary(selected, self._effective):
+                ttk.Label(area, text=f"{label} · {value}", wraplength=220).pack(anchor="w")
+            feed = self._group("Innmating og feilstrøm")
+            self._board_readouts = (area, feed)
+            for label, value in board_supply(project, ident, checks):
+                ttk.Label(feed, text=f"{label} · {value}", wraplength=220).pack(anchor="w")
         if kind in SWITCHED:
             self._data_group(
                 "Koblingsstilling",
@@ -978,17 +1161,19 @@ class Inspector(ttk.Frame):
             ):
                 if self.on_upstream:
                     self._action(self.body, "Åpne matingens kursdata…", self._upstream)
-                if self._effective.get("system") == "DC":
-                    self._data_group("DC-kildemodell", DC_SOURCE)
-                elif data.get("network_neutral") != "none":
-                    self._data_group(
-                        "Fase–nøytral ved kilden",
-                        (Field("ln_voltage", "Dokumentert spenning L–N (V)", positive=True),),
-                    )
+                from circuit_fields import DC_POWER
+                self._data_group("Strømforsyning · DC", DC_POWER,
+                                 hint="Velg systemjording og midtleder i matingens kursdata.")
+                self._data_group("DC-kildemodell", DC_SOURCE)
+                self._data_group("Fase–nøytral ved kilden",
+                                 (Field("ln_voltage", "Dokumentert spenning L–N (V)", positive=True),))
         if kind in CONVERTS:
-            self._data_group("Omforming", CONVERTER, True)
-            self._data_group("Utgang · AC-kilde", AC_SOURCE)
-            self._data_group("Utgang · DC-kilde", DC_SOURCE)
+            from circuit_fields import groups_for
+            for index, (topic, groups) in enumerate(groups_for(project, scope, obj)):
+                if index and topic not in ("Nett- og beregningsgrunnlag", "Bypass og feildata"):
+                    continue
+                for title, group_fields, hint in groups:
+                    self._data_group(title, group_fields, title == "Merkedata", hint)
         if kind in ("load", "lamp", "motor", "socket"):
             self._data_group("Lastdata", (LOAD, PF, SOCKET_RATING) if kind == "socket" else (LOAD, PF), True)
             if kind == "motor":
@@ -997,10 +1182,37 @@ class Inspector(ttk.Frame):
             if kind == "socket":
                 self._data_group("Skjøteledning", EXTENSION)
                 self._data_group("Skjøteledning · utkobling", EXTENSION_FAULT)
-        if kind in ("breaker", "motor_protection"):
-            self._data_group(
-                "Verndata", (RATING, *TRIP_SETTING, BASELINE, *PROTECTION), True
-            )
+        if kind == "rcd":
+            self._data_group("Jordfeilbryter", (RATING, *RCD_DATA), True)
+        if gear_type(kind, data) == "electronic_dc":
+            from vern_settings_ui import channel_readouts, ProductSettings
+
+            channel = self._group("Elektronisk vern DC", True)
+            for name, value in channel_readouts(data):
+                ttk.Label(channel, text=f"{name} · {value}", wraplength=220).pack(anchor="w")
+            for field in electronic_channel_fields(data):
+                self._field(channel, field, data.get(field.key))
+            if data.get("dc_trip_points"):
+                self.product_settings = ProductSettings(channel, data, self._change_product_setting, compact=True)
+                self.product_settings.pack(fill="x", pady=(4, 0))
+            else:
+                ttk.Label(channel, text="Velg vern for å hente kanalinnstillinger og utkoblingstider.",
+                          wraplength=220).pack(anchor="w", pady=(5, 0))
+            self._data_group("Last og overlastvern", (BASELINE, *PROTECTION))
+            self._data_group("Dokumentert total brytetid DC", DC_TRIP)
+        elif kind in ("breaker", "motor_protection"):
+            if gear_type(kind, data) == "rcbo":
+                self._data_group("Jordfeilvern", RCD_DATA)
+            inputs = trip_inputs(data, self._effective.get("system"))
+            if inputs:
+                self._data_group("Verndata", (RATING, *inputs, BASELINE, *PROTECTION), True)
+            else:
+                from vern_settings_ui import TripSettings
+
+                frame = self._data_group("Verninnstilling", (RATING,), True)
+                self.product_settings = TripSettings(frame, data, self._change_product_setting, compact=True)
+                self.product_settings.pack(fill="x", pady=(4, 0))
+                self._data_group("Last og overlastvern", (BASELINE, *PROTECTION))
             self._data_group("Bryteevne ved trefaset kortslutning", AC_BREAKER)
             self._data_group(
                 "Dokumentert AC-brytetid",
@@ -1011,7 +1223,8 @@ class Inspector(ttk.Frame):
         if kind == "edge":
             if data.get("kind", "cable") == "cable":
                 self._cable_selection(data)
-            self._data_group("Kabeldata", CABLE, data.get("kind") != "wire")
+            self._data_group("Kabeldata", (*CABLE, DC_RETURN),
+                             data.get("kind") != "wire")
             self._data_group("AC-kabel · trefaset kortslutning", AC_CABLE)
             self._data_group("Feilsløyfe med to ledere", LOOP)
             drop = self._data_group("Krav til spenningsfall", DROP)
@@ -1032,19 +1245,9 @@ class Inspector(ttk.Frame):
                 cb,
                 "Begrenser både spenningsfallsgrense og kravreferanse til denne forbindelsen. Etterfølgende kurser arver forrige grense i mateveien.",
             )
-            self._data_group("Krav til utkoblingstid", TIME)
-            self._data_group(
-                "Termisk holdfasthet",
-                (
-                    Field("adiabatic_k", "Ledermaterialfaktor k", positive=True),
-                    Field(
-                        "let_through_i2t",
-                        "Største gjennomslupne I²t (A²s)",
-                        positive=True,
-                    ),
-                    Field("adiabatic_ref", "Feil- og temperaturgrunnlag"),
-                ),
-            )
+            self._data_group("Kortslutning ved kursende · tidskrav", ENDPOINT_TIME)
+            self._data_group("Dokumentert brytetid for valgt feiltype", TIME)
+            self._data_group("Termisk holdfasthet · faseleder", (*PHASE_WITHSTAND, *DC_ENERGY_RANGE))
             self._data_group("Termisk holdfasthet · PE", PE)
         if kind == "junction_box":
             self._data_group(
@@ -1059,7 +1262,7 @@ class Inspector(ttk.Frame):
             "Faser og nøytralleder" if kind == "edge" else "Fasetilkobling",
             (PHASE, *NEUTRAL) if kind == "edge" else (PHASE,),
         )
-        self._data_group("Utstyr og sertifikater", META)
+        self._data_group("Utstyr og sertifikater", META[1:] if kind == "board" else META)
         self._data_group("Jordingsfunksjoner", EARTH)
         self._basis_group(project)
         keys = OBJECT_CHECKS.get(kind, ()) + tuple(
@@ -1068,9 +1271,9 @@ class Inspector(ttk.Frame):
         rules = self._group("Kontrollvalg og referanser")
         for key in keys:
             variable = tk.BooleanVar(self, value=not data.get("skip_" + key, False))
-            ttk.Checkbutton(
-                rules, text=CRITERIA[key], variable=variable, command=self._mark
-            ).pack(anchor="w")
+            toggle = ttk.Checkbutton(rules, text=CRITERIA[key], variable=variable, command=self._mark)
+            toggle.pack(anchor="w")
+            self._criteria_rows[key] = toggle
             self._skips[key] = variable
             self._field(
                 rules,
@@ -1090,7 +1293,14 @@ class Inspector(ttk.Frame):
     def _basis_group(self, project):
         frame = self._group("Prosjekteringsgrunnlag og arv")
         data = self.obj["data"]
+        val = self._effective.get("standard")
+        if isinstance(val, list):
+            val = "; ".join(val)
+        ttk.Label(frame, text=f"Valgte standarder · {val or 'Uavklart'}", wraplength=215).pack(anchor="w")
+        if self.on_norm_basis:
+            ttk.Button(frame, text="Åpne normgrunnlag…", command=self.on_norm_basis).pack(anchor="w", pady=3)
         self._inherit = tk.BooleanVar(self, value=data.get("inherit_settings", True))
+        self._inherit.trace_add("write", self._refresh_context)
         ttk.Checkbutton(
             frame,
             text="Arv fra prosjekt og matevei",
@@ -1143,6 +1353,8 @@ class Inspector(ttk.Frame):
         self._mark()
 
     def curve(self):
+        if self.on_coordination:
+            return self.on_coordination()
         from equipment_library import Library, supplied_profiles
         from time_current import open_circuit_chart
         import sqlite3
@@ -1165,11 +1377,11 @@ class Inspector(ttk.Frame):
         if kind == "source":
             self._upstream()
             return
-        if kind in ("breaker", "motor_protection") and self.on_equipment:
+        if kind in ("breaker", "motor_protection", "rcd") and self.on_equipment:
             self.on_equipment()
             return
-        if kind == "edge" and self.on_cable_table:
-            self.on_cable_table()
+        if self.on_circuit_editor:
+            self.on_circuit_editor()
             return
         win = tk.Toplevel(self)
         win.title(TYPES.get(kind, kind) + " · komponentveiviser")
@@ -1178,13 +1390,14 @@ class Inspector(ttk.Frame):
         book = ttk.Notebook(win)
         book.pack(fill="both", expand=True, padx=10, pady=10)
         edited = {}
-        groups = [("Identitet", (Field("_name", "Navn"), Field("tag", "Tag"), *META))]
+        widgets = {}
+        groups = [("Identitet", (Field("_name", "Navn i tegningen"), Field("tag", "Identifikasjon"), *META))]
         if kind in CONVERTS:
             groups.append(("Omforming", CONVERTER))
         elif kind in ("load", "lamp", "motor", "socket"):
             groups.append(("Last", (LOAD, PF)))
         elif kind == "board":
-            groups.append(("Tavle", (SYSTEM, VOLTAGE, CAPACITY, BASELINE)))
+            groups.append(("Fordeling", (SYSTEM, VOLTAGE, CAPACITY, BOARD_TEMP, BOARD_OPERATOR, BASELINE)))
         elif kind in SWITCHED:
             groups.append(("Kobling", (STATE, RATING, *FEEDTHROUGH)))
         elif kind == "junction_box":
@@ -1216,15 +1429,36 @@ class Inspector(ttk.Frame):
                 )
                 f = self._reference_field(f, original)
                 var = tk.StringVar(tab, value=f.display(original))
-                ttk.Label(tab, text=f.label, wraplength=220).grid(
-                    row=i, column=0, sticky="w", pady=4, padx=3
-                )
+                label = ttk.Label(tab, text=f.label, wraplength=220)
+                label.grid(row=i, column=0, sticky="w", pady=4, padx=3)
                 entry = guided_input(tab, var, f.key, label=f.label, numeric=f.numeric,
                                      choices=[v for _, v in f.choices] if f.choices else None,
                                      data=self.obj["data"], effective=self._input_context,
+                                     suggestions=SUGGESTIONS.get(f.key, ()),
                                      kind=kind, hover_enabled=lambda: self._tooltips_enabled)
                 entry.grid(row=i, column=1, sticky="ew", pady=4, padx=3)
                 edited[f.key] = (f, var, f.display(original))
+                widgets[f.key] = label, entry
+        local_fields = {key: row[0] for key, row in edited.items()}
+        inactive = set()
+
+        def show_applicable(*_):
+            nonlocal inactive
+            inactive = inactive_fields(local_fields, lambda k: edited[k][1].get(), kind, self._inherited_network,
+                                       self.obj["data"])
+            for key, controls in widgets.items():
+                for widget in controls:
+                    widget.grid_remove() if key in inactive else widget.grid()
+
+            show_missing()
+
+        def show_missing(*_):
+            inputs = {k: (f, var, widgets[k][1]) for k, (f, var, _) in edited.items()}
+            show_required(inputs, kind, self.obj["data"], self._inherited_network, inactive)
+
+        for key, (_, variable, _) in edited.items():
+            variable.trace_add("write", show_applicable if key in CONTEXT_CHOICES else show_missing)
+        show_applicable()
         message = tk.StringVar(win)
         bar = ttk.Frame(win, padding=8)
         bar.pack(fill="x")
@@ -1237,7 +1471,7 @@ class Inspector(ttk.Frame):
             d = deepcopy(self.obj["data"])
             try:
                 for f, var, old in edited.values():
-                    if old == var.get():
+                    if f.key in inactive or old == var.get():
                         continue
                     v = f.read(var.get())
                     if f.key == "_name":
@@ -1292,6 +1526,31 @@ class Inspector(ttk.Frame):
                         anchor="w", pady=1
                     )
 
+    def _change_product_setting(self, key, value):
+        """Stage a full profile, retaining other edits until Apply or Revert."""
+        from protection_characteristics import SETTING_KEYS
+
+        previous = self._product_draft or self.obj["data"]
+        updated = edited_setting(previous, key, value)
+        if key == "rating" or key in SETTING_KEYS:
+            # Timing evidence entered before this change belonged to the
+            # previous setting. It can be re-entered for the new one.
+            evidence = affected_trip_fields({key})
+            removed = any(k in self._edited or k in previous and k not in updated for k in evidence)
+            self._building = True
+            try:
+                for k, (field, var, _) in self._fields.items():
+                    if k in evidence or (k not in self._edited and previous.get(k) != updated.get(k)):
+                        var.set(field.display(updated.get(k)))
+                        self._edited.discard(k)
+            finally:
+                self._building = False
+            if removed:
+                self.on_message("Bekreft utløserdata på nytt etter endring av innstillingen.")
+        self._product_draft = updated
+        self._mark()
+        return updated
+
     def revert(self):
         """Discard only the current inspector draft."""
         if self._dirty:
@@ -1302,13 +1561,13 @@ class Inspector(ttk.Frame):
         """Commit valid edits together. Leave an invalid draft in place and return False."""
         if not self._dirty or self.obj is None:
             return True
-        values = deepcopy(self.obj.get("data", {}))
+        values = deepcopy(self._product_draft or self.obj.get("data", {}))
         name = self.obj.get("name", "")
         entry = None
         label = ""
         try:
             for key, (field, variable, entry) in self._fields.items():
-                if key not in self._edited:
+                if key not in self._edited or key in self._inactive:
                     continue
                 label = field.label
                 value = field.read(variable.get())
@@ -1334,6 +1593,8 @@ class Inspector(ttk.Frame):
                 else:
                     values.pop("local_only_settings", None)
             for key, enabled in self._skips.items():
+                if key + "_standard" in self._inactive:
+                    continue
                 if enabled.get():
                     values.pop("skip_" + key, None)
                 else:
@@ -1345,7 +1606,7 @@ class Inspector(ttk.Frame):
             entry.focus_set()
             return False
         kind = "edge" if self.selection[0] == "edge" else self.obj["kind"]
-        notice = review_input_change(kind, self.obj["data"], values, self._edited)
+        notice = review_input_change(kind, self._product_draft or self.obj["data"], values, self._edited)
         self._dirty = False
         try:
             if kind in ("source", "board"):

@@ -101,6 +101,95 @@ class ConsumerSymbols(unittest.TestCase):
                 (symbol.reference, symbol.labels[0].text), ("S00059", "Vern")
             )
 
+    def test_switchgear_palette_matches_drawing_and_rotated_strip(self):
+        from equipment_types import DRAW_TOOLS, GEAR_GROUPS, GEAR_TOOLS, draw_component
+        from engineering import state_of
+        import diagram_symbols
+        from unittest.mock import Mock
+
+        tools = [tool for group in GEAR_GROUPS.values() for tool in group]
+        self.assertCountEqual(tools, DRAW_TOOLS)
+        plot = Mock()
+        for tool in GEAR_TOOLS:
+            kind, data = draw_component(tool)
+            normal = state_of(new_project(), {"id": "Q", "kind": kind, "data": data})
+            with patch.object(diagram_symbols, "draw_symbol_tk") as render:
+                icon(plot, tool, "black")
+                palette = render.call_args.args[1]
+            self.assertEqual(palette, equipment_symbol(kind, data, state=normal, pin=18))
+        for state in ("open", "closed"):
+            contact = equipment_symbol("switch", state=state)
+            rotated = equipment_symbol("switch", state=state, horizontal=True)
+            self.assertEqual(rotated.strokes, tuple(tuple((y, -x) for x, y in path)
+                                                   for path in contact.strokes))
+            self.assertEqual(contact.strokes[0][-1] == contact.strokes[1][0], state == "closed")
+            self.assertEqual(contact.strokes[1][1:], ((0, 8), (0, 24)))
+        def symbol(tool):
+            kind, data = draw_component(tool)
+            return equipment_symbol(kind, data, state="closed")
+        self.assertEqual(len({symbol(tool) for tool in ("switch", "switch_disconnector", "mcb",
+                                                       "mccb", "rcd", "rcbo", "fuse")}), 7)
+
+    def test_switchgear_picker_preserves_identity_and_separates_functions(self):
+        from circuit_editor import CircuitEditor
+        from project import load_project, save_project, validate_project
+        from endpoint_protection import endpoint_routes
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(str(error))
+        self.addCleanup(root.destroy)
+        p = new_project()
+        p["nodes"] = [
+            {"id": "G", "name": "G", "kind": "source", "x": 0, "y": 0, "data": {"system": "AC3"}},
+            {"id": "Q", "name": "Q1 · Automatsikring", "kind": "breaker", "x": 0, "y": 80,
+             "data": {"device_class": "Automatsikring", "rating": 16, "model": "Test A", "tag": "Q-L1"}},
+            {"id": "L", "name": "L", "kind": "load", "x": 0, "y": 160, "data": {}},
+        ]
+        p["edges"] = [{"id": "W1", "source": "G", "target": "Q", "data": {"kind": "wire"}},
+                      {"id": "W2", "source": "Q", "target": "L", "data": {"kind": "cable", "time_device_id": "Q"}}]
+        view = CircuitEditor(root, p, ("node", "Q"))
+        def select(label):
+            view.gear_kind.set(label)
+            view.gear_kind.event_generate("<<ComboboxSelected>>")
+            root.update()
+        root.update()
+        self.assertEqual(view.gear_kind.get(), "Automatsikring")
+        select("Jordfeilbryter")
+        self.assertEqual(view.obj["kind"], "rcd")
+        self.assertNotIn("model", view.obj["data"])
+        self.assertEqual(view.obj["data"]["tag"], "Q-L1")
+        self.assertIn("residual_ma", view.fields.variables)
+        self.assertNotIn("trip_a", view.fields.variables)
+        changed = view.session.project
+        self.assertNotIn("time_device_id", changed["edges"][1]["data"])
+        self.assertTrue(all(route[2] is None for route in endpoint_routes(changed)))
+        with TemporaryDirectory() as directory:
+            path = Path(directory, "endret.voltverk")
+            save_project(changed, path)
+            self.assertEqual(load_project(path)["nodes"][1], view.obj)
+        select("Automatsikring")
+        self.assertEqual(view.obj["data"]["model"], "Test A")
+        self.assertEqual(view.obj["data"]["rating"], 16)
+        validate_project(view.session.project)
+        select("Jordfeilautomat")
+        self.assertEqual(view.obj["kind"], "breaker")
+        self.assertIn("residual_ma", view.fields.variables)
+        view.fields.variables["rating"].set("20")
+        self.assertTrue(view.commit_fields())
+        self.assertEqual(view.obj["data"]["device_class"], "Jordfeilautomat")
+        view.cancel()
+        self.assertEqual(p["edges"][1]["data"]["time_device_id"], "Q")
+        # Older files had no dedicated kind for a residual-only device.
+        import json
+        from project import decode_project
+        from equipment_library import validate_profile
+        p["nodes"][1]["data"] = {"device_class": "RCCB", "rating": 25}
+        loaded = decode_project(json.dumps(p))
+        self.assertEqual(loaded["nodes"][1]["kind"], "rcd")
+        self.assertEqual(loaded["nodes"][1]["data"], p["nodes"][1]["data"])
+        self.assertEqual(validate_profile(p["nodes"][1])["kind"], "rcd")
+
     def test_scenario_contacts_in_export(self):
         model = new_project("Seksjonsbryter")
         model["nodes"] = [

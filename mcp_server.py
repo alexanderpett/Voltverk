@@ -95,6 +95,20 @@ def definitions(writable):
             },
         }
     )
+    tools.append({
+        "name": "protection_pair_readout",
+        "description": "Les tidsmargin og produsentgrense for det valgte vernet og nærmeste aktive oppstrømsvern. "
+                       "Uten avlesningsstrøm brukes lokal Ik maks.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "downstream_id": {"type": "string"},
+                "current_a": {"type": "number", "exclusiveMinimum": 0},
+            },
+            "required": ["downstream_id"],
+            "additionalProperties": False,
+        },
+    })
     tools.extend([
         {"name": "revision_list", "description": "List navngitte prosjektrevisjoner med bruker og tid.", "inputSchema": base},
         {"name": "revision_compare", "description": "Vis feltendringer fra en navngitt revisjon til innlest prosjekt.",
@@ -120,6 +134,7 @@ def definitions(writable):
 def contract():
     import inspector
     from inspector import Field
+    from standard_basis import DEFAULT_PROFILE, PROFILE_LABELS, PROFILE_STANDARDS
 
     fields = {}
     for item in vars(inspector).values():
@@ -141,7 +156,7 @@ def contract():
                 "tag": "T1",
                 "system": "AC3",
                 "voltage": 400,
-                "standard": "NEK 400",
+                "standard_profile": "quarters",
                 "source_reference": "Dokument, revisjon, side og tabell",
             },
         },
@@ -162,7 +177,15 @@ def contract():
             "existing_a": "A excluding drawn loads",
         },
         fields=fields,
-        inheritance="settings.defaults → aktiv matevei → objekt.data. inherit_settings=false avbryter arven. Lokal standard kan settes på både komponent og forbindelse.",
+        inheritance="Elektriske driftsdata følger aktiv matevei. Normgrunnlaget følger anleggsdelen på tegningen, også ved bytte av mating.",
+        standards={
+            "default": DEFAULT_PROFILE,
+            "profiles": {key: {"label": label, "standards": PROFILE_STANDARDS.get(key, "")}
+                         for key, label in PROFILE_LABELS.items()},
+            "project": "Sett standard_profile i settings.defaults. For custom ligger valgte standarder og utgaver i standard.",
+            "local": "Sett standard_profile i data for en komponent eller forbindelse. Utgående kurser arver valget. For bare objektet, legg standard_profile og standard i local_only_settings. Fjern det lokale valget for å gjenoppta arv.",
+            "results": "standard viser prosjekteringsgrunnlaget. criterion_reference viser grunnlaget for den enkelte kontrollen. Uavklarte eller manglende kontroller kan ikke brukes som bekreftelse på samsvar.",
+        },
         scenario={
             "settings": {
                 "scenario": "A forsyner B",
@@ -176,7 +199,21 @@ def contract():
     )
 
 
-def handle(msg, model, out, history=None):
+def _write_proposal(out, payload, numbered):
+    """Only generate siblings of the launch-time path. Never clobber an older suggestion."""
+    for n in range(1, 1001 if numbered else 2):
+        path = out if n == 1 else out.with_name(f"{out.stem}.{n}{out.suffix}")
+        try:
+            with path.open("xb") as f:
+                f.write(payload)
+            return path.name
+        except FileExistsError:
+            if not numbered:
+                raise
+    raise ValueError("Forslagsmappen er full. Arkiver eldre forslag og prøv igjen.")
+
+
+def handle(msg, model, out, history=None, *, numbered=False):
     method = msg.get("method")
     if "id" not in msg:
         return None
@@ -190,7 +227,7 @@ def handle(msg, model, out, history=None):
             {
                 "protocolVersion": requested if requested in PROTOCOLS else PROTOCOLS[0],
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "voltverk-local", "version": "2.5"},
+                "serverInfo": {"name": "voltverk-local", "version": "2026.12.4"},
             }
         )
     if method == "ping":
@@ -205,6 +242,13 @@ def handle(msg, model, out, history=None):
     try:
         if name == "project_read":
             value = {"project": model, "base_sha256": fingerprint(model)}
+        elif name == "protection_pair_readout":
+            from coordination_export import pair_readout
+            from protection_study import PROTECTION
+            ident = args["downstream_id"]
+            if not any(n["id"] == ident and n["kind"] in PROTECTION for n in model["nodes"]):
+                raise ValueError("Velg objekt-ID for et vern i den innleste modellen.")
+            value = pair_readout(model, ident, args.get("current_a"))
         elif name == "revision_list":
             revisions = (history or blank_history())["revisions"]
             value = [{key: item[key] for key in ("label", "at", "by")} for item in revisions]
@@ -250,9 +294,8 @@ def handle(msg, model, out, history=None):
             payload = json.dumps(obj, ensure_ascii=False, indent=2, allow_nan=False).encode()
             if len(payload) > MAX_BYTES:
                 raise ValueError("Forslaget er for stort.")
-            with out.open("xb") as f:
-                f.write(payload)
-            value = {"status": "awaiting_user_review", "file": out.name}
+            name = _write_proposal(out, payload, numbered)
+            value = {"status": "awaiting_user_review", "file": name}
         else:
             raise ValueError("Ukjent eller deaktivert verktøy.")
         return response(
@@ -270,6 +313,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--proposal", type=Path)
+    parser.add_argument("--number-proposals", action="store_true",
+                        help="Create numbered siblings when the specified proposal file already exists.")
     opts = parser.parse_args()
     if opts.proposal and opts.proposal.suffix != ".voltforslag":
         parser.error("Use .voltforslag as proposal extension.")
@@ -281,7 +326,7 @@ def main():
             msg = json.loads(line)
             if not isinstance(msg, dict):
                 raise ValueError("Invalid JSON-RPC request")
-            result = handle(msg, model, opts.proposal, history)
+            result = handle(msg, model, opts.proposal, history, numbered=opts.number_proposals)
         except (ValueError, TypeError, RecursionError):
             result = {
                 "jsonrpc": "2.0",

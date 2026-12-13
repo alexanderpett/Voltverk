@@ -8,3 +8,5 @@
 | PDF | ReportLab, Pillow og charset-normalizer. [Avhengighetslisten](packaging/pdf-dependencies.json) oppgir versjoner og kontrollsummer. Lisensene følger de respektive pakkene. |
 | Kabel- og vernopplysninger | Faglige produktverdier og kildehenvisninger i kabel- og utstyrsbibliotekene. Katalogradene beholder sin henvisning til produsent og tabell. Produktnavn og merker tilhører produsentene. |
 | Normhenvisninger | Standardene utgis av de respektive standardiseringsorganisasjonene. Voltverk viser betegnelser, referanser og egne beregningsresultater. Programlisensen gir ingen rett til standardpublikasjonene. |
+
+Beregningen av hendelsesenergi bygger på det MIT-lisensierte `arcflash`-prosjektet. Kildeversjon og lisens følger med i [koeffisientmodulen](arc_flash_coefficients.py). [Oppstrøms kildekode](https://github.com/LiaungYip/arcflash/tree/2a4bd82)

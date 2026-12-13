@@ -147,7 +147,9 @@ class ScrollableForm(ttk.Frame):
         else:
             self.yscroll.grid_remove()
         span = max(width, required[0]) if self.horizontal else width
-        c.itemconfigure(self.window, width=span, height=max(height, required[1]))
+        # Let Tk track the form's requested height. A fixed window height
+        # suppresses <Configure> when sections expand or collapse.
+        c.itemconfigure(self.window, width=span)
         c.configure(scrollregion=(0, 0, span, max(height, required[1])))
 
     def bind_fields(self):

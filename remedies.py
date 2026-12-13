@@ -151,11 +151,11 @@ def display(status):
 def recommend_cable(project, row):
     if row["scope"] != "edge" or row["status"] != "fail":
         return None
-    from cable_table import larger_profiles, apply_profile
+    from cable_table import cable_network, larger_installations
 
     edge = next(e for e in project["edges"] if e["id"] == row["id"])
-    for candidate in larger_profiles(edge["data"]):
-        data = apply_profile(edge["data"], candidate)
+    network = cable_network(project, edge)
+    for data in larger_installations(edge["data"], network):
         trial = candidate_model(project, "edge", edge["id"], data)
         if any(
             r["id"] == row["id"]
@@ -164,7 +164,7 @@ def recommend_cable(project, row):
             and r["status"] == "pass"
             for r in evaluate(trial)
         ):
-            return candidate["name"], data
+            return data["cable_basis"]["name"], data
     return None
 
 
@@ -195,7 +195,7 @@ def recommend_breaker(project, row, device):
     data = original["data"]
     if not data.get("icn_ref") or not data.get("icn_voltage") or data.get("adjustable_ir"):
         return None
-    ib, iz = row.get("actual"), row.get("limit")
+    ib, iz = row.get("ib_a", row.get("actual")), row.get("iz_a", row.get("limit"))
     if not all(isinstance(v, (float, int)) for v in (ib, iz)):
         return None
     try:

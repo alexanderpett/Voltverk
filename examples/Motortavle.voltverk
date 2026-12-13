@@ -1,0 +1,317 @@
+{
+  "version": 2,
+  "name": "Øvingsanlegg · Motortavle med tre skuffer",
+  "nodes": [
+    {
+      "id": "G1",
+      "kind": "source",
+      "name": "Foranliggende nett",
+      "x": 440,
+      "y": 40,
+      "data": {
+        "source_type": "network",
+        "voltage": 230,
+        "tag": "S1"
+      }
+    },
+    {
+      "id": "T1",
+      "kind": "board",
+      "name": "Motortavle",
+      "x": 440,
+      "y": 133,
+      "data": {
+        "capacity": 100,
+        "existing_a": 0,
+        "tag": "T1"
+      }
+    },
+    {
+      "id": "breaker-c26ac478c010",
+      "kind": "breaker",
+      "x": 125,
+      "y": 265,
+      "name": "-F01",
+      "data": {
+        "device_class": "Automatsikring",
+        "course_no": "-F01",
+        "starter_contactor_id": "contactor-fde28869322a"
+      }
+    },
+    {
+      "id": "contactor-fde28869322a",
+      "kind": "contactor",
+      "x": 125,
+      "y": 355,
+      "name": "UMC100.3",
+      "data": {
+        "motor_controller": {
+          "profile": "ABB UMC100.3",
+          "mode": "Direktestarter",
+          "drawer": "1",
+          "course": "-F01",
+          "sensing": "Direkte",
+          "current_a": 9.2,
+          "reference": "Syntetiske øvingsdata",
+          "bus": "PROFIBUS",
+          "feedback": "Hjelpekontakt",
+          "feedback_s": 0.5,
+          "ptc": "Varsel",
+          "trip_class": "10"
+        },
+        "course_no": "-F01",
+        "starter_contactor_id": "contactor-fde28869322a"
+      }
+    },
+    {
+      "id": "motor-ced42984a647",
+      "kind": "motor",
+      "x": 125,
+      "y": 483,
+      "name": "Kjølevifte",
+      "data": {
+        "kw": 3.1,
+        "pf": 0.85,
+        "tag": "M1",
+        "course_no": "-F01",
+        "starter_contactor_id": "contactor-fde28869322a"
+      }
+    },
+    {
+      "id": "breaker-82dc36838c46",
+      "kind": "breaker",
+      "x": 440,
+      "y": 265,
+      "name": "-F02",
+      "data": {
+        "device_class": "Smeltesikring",
+        "course_no": "-F02",
+        "starter_contactor_id": "contactor-443bc996d5fa"
+      }
+    },
+    {
+      "id": "contactor-443bc996d5fa",
+      "kind": "contactor",
+      "x": 440,
+      "y": 355,
+      "name": "SIMOCODE M-CP",
+      "data": {
+        "motor_controller": {
+          "profile": "Siemens SIMOCODE M-CP",
+          "mode": "Direktestarter",
+          "drawer": "2",
+          "course": "-F02",
+          "sensing": "Målemodul",
+          "current_a": 13.2,
+          "reference": "Syntetiske øvingsdata"
+        },
+        "course_no": "-F02",
+        "starter_contactor_id": "contactor-443bc996d5fa"
+      }
+    },
+    {
+      "id": "motor-79b33c58ca12",
+      "kind": "motor",
+      "x": 440,
+      "y": 483,
+      "name": "Sirkulasjonspumpe",
+      "data": {
+        "kw": 4.5,
+        "pf": 0.86,
+        "tag": "M2",
+        "course_no": "-F02",
+        "starter_contactor_id": "contactor-443bc996d5fa"
+      }
+    },
+    {
+      "id": "breaker-efb9b45529ad",
+      "kind": "breaker",
+      "x": 755,
+      "y": 265,
+      "name": "-F03",
+      "data": {
+        "device_class": "Effektbryter",
+        "course_no": "-F03",
+        "starter_contactor_id": "contactor-b7c82ddc953a"
+      }
+    },
+    {
+      "id": "contactor-b7c82ddc953a",
+      "kind": "contactor",
+      "x": 755,
+      "y": 355,
+      "name": "TeSys T",
+      "data": {
+        "motor_controller": {
+          "profile": "Schneider TeSys T LTMR08MBD",
+          "mode": "Kontaktoravgang",
+          "drawer": "3",
+          "course": "-F03",
+          "sensing": "Direkte",
+          "current_a": 5.0,
+          "reference": "Syntetiske øvingsdata",
+          "bus": "Modbus"
+        },
+        "course_no": "-F03",
+        "starter_contactor_id": "contactor-b7c82ddc953a"
+      }
+    },
+    {
+      "id": "load-3275ce0df2cf",
+      "kind": "load",
+      "x": 755,
+      "y": 483,
+      "name": "Varmeelement",
+      "data": {
+        "kw": 2.0,
+        "pf": 1.0,
+        "tag": "E3",
+        "course_no": "-F03",
+        "starter_contactor_id": "contactor-b7c82ddc953a"
+      }
+    },
+    {
+      "id": "junction-9aac24f0a7e7",
+      "kind": "junction",
+      "name": "Felles tilkobling",
+      "x": 440,
+      "y": 195,
+      "terminal_group": "in",
+      "data": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "G1",
+      "target": "T1",
+      "data": {
+        "kind": "wire"
+      },
+      "name": "F1"
+    },
+    {
+      "id": "e-4bc3ea158adc",
+      "source": "breaker-c26ac478c010",
+      "target": "contactor-fde28869322a",
+      "name": "-F01 · Intern forbindelse",
+      "data": {
+        "course_no": "-F01",
+        "starter_contactor_id": "contactor-fde28869322a",
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "e-17252f5fcfbe",
+      "source": "contactor-fde28869322a",
+      "target": "motor-ced42984a647",
+      "name": "W1",
+      "data": {
+        "course_no": "-F01",
+        "starter_contactor_id": "contactor-fde28869322a",
+        "kind": "cable",
+        "length": 45
+      }
+    },
+    {
+      "id": "e-e0b8a6a40f38",
+      "source": "breaker-82dc36838c46",
+      "target": "contactor-443bc996d5fa",
+      "name": "-F02 · Intern forbindelse",
+      "data": {
+        "course_no": "-F02",
+        "starter_contactor_id": "contactor-443bc996d5fa",
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "e-2e539ebe5c4e",
+      "source": "contactor-443bc996d5fa",
+      "target": "motor-79b33c58ca12",
+      "name": "W2",
+      "data": {
+        "course_no": "-F02",
+        "starter_contactor_id": "contactor-443bc996d5fa",
+        "kind": "cable",
+        "length": 60
+      }
+    },
+    {
+      "id": "e-e4564f28bf46",
+      "source": "breaker-efb9b45529ad",
+      "target": "contactor-b7c82ddc953a",
+      "name": "-F03 · Intern forbindelse",
+      "data": {
+        "course_no": "-F03",
+        "starter_contactor_id": "contactor-b7c82ddc953a",
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "e-c100a4ce2690",
+      "source": "contactor-b7c82ddc953a",
+      "target": "load-3275ce0df2cf",
+      "name": "W3",
+      "data": {
+        "course_no": "-F03",
+        "starter_contactor_id": "contactor-b7c82ddc953a",
+        "kind": "cable",
+        "length": 25
+      }
+    },
+    {
+      "id": "e-916b3b511030",
+      "name": "F2",
+      "source": "T1",
+      "target": "junction-9aac24f0a7e7",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "e-33fa566c754a",
+      "name": "F3",
+      "source": "junction-9aac24f0a7e7",
+      "target": "breaker-c26ac478c010",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "e-00d085aa0794",
+      "name": "F4",
+      "source": "junction-9aac24f0a7e7",
+      "target": "breaker-82dc36838c46",
+      "data": {
+        "kind": "wire"
+      }
+    },
+    {
+      "id": "e-2c1fffaee68d",
+      "name": "F5",
+      "source": "junction-9aac24f0a7e7",
+      "target": "breaker-efb9b45529ad",
+      "data": {
+        "kind": "wire"
+      }
+    }
+  ],
+  "settings": {
+    "defaults": {
+      "standard_profile": "base",
+      "system": "AC3",
+      "voltage": 230,
+      "earthing": "IT",
+      "frequency": 50.0
+    },
+    "scenarios": {
+      "Vedlikehold av pumpe": {
+        "contactor-443bc996d5fa": "open"
+      },
+      "Kun ventilasjon": {
+        "contactor-443bc996d5fa": "open",
+        "contactor-b7c82ddc953a": "open"
+      }
+    }
+  }
+}

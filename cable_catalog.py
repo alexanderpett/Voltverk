@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+from functools import lru_cache
 from pathlib import Path
 import tempfile
 
@@ -52,6 +53,9 @@ WIRE_RATINGS = {
     50: (108, 134),
 }
 SCHNEIDER = "https://www.electrical-installation.org/enw/index.php?title=General_method_for_cable_sizing&oldid=29541"
+# Product chapters in the bundled Draka and Nexans catalogue editions.
+# ToughCat's operating range does not identify a conductor rating.
+CATALOG_CONDUCTOR_LIMITS = {"BFOU": 90, "RFOU": 90, "PN": 70, "RK": 70, "RK 90": 90, "RKK": 70}
 
 
 def standard_rows():
@@ -69,6 +73,8 @@ def standard_rows():
                 if nexans
                 else f"Draka Oil & Gas 2016, s. {row.pop('page')}. {DRAKA}"
             )
+            if row["family"] in CATALOG_CONDUCTOR_LIMITS:
+                row["conductor_limit"] = CATALOG_CONDUCTOR_LIMITS[row["family"]]
             row["material"] = (
                 "Cu" if nexans or row["usage"] == "data" else "Fortinnet Cu"
             )
@@ -193,35 +199,71 @@ def _rated_configuration(
         factor=factor,
         frequency="DC" if not hz else f"{hz} Hz",
     )
-    # The manufacturer's maximum conductor resistance at 90°C is the
-    # resistive model for longitudinal drop. It is not a minimum AC fault impedance.
-    if "r90" in row:
+    row.pop("x_ohm_km", None)
+    return apply_operating_impedance(row, hz)
+
+
+def apply_operating_impedance(row, hz):
+    """Use catalogued R90 for operating drop and X at the active frequency."""
+    if row.get("r90") and row.get("area"):
         row["rho"] = row["r90"] * row["area"] / 1000
         row["conditions"] += (
             " Resistivt spenningsfall bruker tabellens R90; AC-tillegg må vurderes."
         )
-    if hz and f"x{hz}" in row:
+    if hz and row.get(f"x{hz}") is not None:
         row["x_ohm_km"] = row[f"x{hz}"]
-    else:
-        row.pop("x_ohm_km", None)
     return row
 
 
-def ambient_value(value):
+def temperature_value(value, label):
     try:
         result = float(str(value).strip().replace(",", "."))
     except (TypeError, ValueError, OverflowError):
-        raise ValueError("Skriv inn faktisk omgivelsestemperatur i °C.") from None
+        raise ValueError(f"{label} må oppgis i °C.") from None
     if not math.isfinite(result) or result <= -273.15:
-        raise ValueError("Omgivelsestemperaturen må være et endelig tall over absolutt null.")
+        raise ValueError(f"{label} må være et endelig tall over absolutt null.")
     return result
 
 
+def ambient_value(value):
+    return temperature_value(value, "Omgivelsestemperaturen")
+
+
+def _catalog_product_key(row):
+    return row.get("name"), row.get("family"), row.get("area"), row.get("reference")
+
+
+@lru_cache(maxsize=1)
+def _catalog_conductor_limits():
+    return {_catalog_product_key(row): row["conductor_limit"]
+            for row in standard_rows() if "conductor_limit" in row}
+
+
 def conductor_limit(row):
-    if row.get("method") in ("B4", "PVC70"):
-        return 90.0 if row["method"] == "B4" else 70.0
+    """Continuous rating from the selected product, including older project snapshots."""
     limit = row.get("conductor_limit")
-    return ambient_value(limit) if limit not in (None, "") else None
+    if limit not in (None, ""):
+        return temperature_value(limit, "Maksimal ledertemperatur")
+    if row.get("name") and row.get("reference"):
+        return _catalog_conductor_limits().get(_catalog_product_key(row))
+    return None
+
+
+def _thermal_issue(row, ambient):
+    limit = conductor_limit(row)
+    table = {"B4": 90, "PVC70": 70}.get(row.get("method"))
+    if limit is not None and ambient >= limit:
+        return "no_margin", (
+            f"Omgivelse {ambient:g} °C, tillatt kontinuerlig ledertemperatur {limit:g} °C. "
+            "Ingen termisk margin for kontinuerlig belastning."
+        )
+    if table is not None and limit is not None and table > limit:
+        return "no_table", f"Tabellen forutsetter {table:g} °C leder. Kabelens tillatte ledertemperatur er {limit:g} °C."
+    if table is not None and ambient >= table:
+        return "no_table", f"Omgivelse {ambient:g} °C gir ingen termisk margin ved tabellens ledertemperatur på {table:g} °C."
+    if ambient >= 90 and limit is None and row.get("ampacity") is not None:
+        return "no_table", "Dokumentert kontinuerlig ledertemperatur mangler for denne høytemperaturbruken."
+    return "", ""
 
 
 def rating_issue(data):
@@ -234,15 +276,10 @@ def rating_issue(data):
     if temp not in (None, ""):
         try:
             actual = ambient_value(temp)
-            limit = conductor_limit(row)
+            issue = _thermal_issue(row, actual)
             rated_at = row.get("temperature")
-            if limit is not None and actual >= limit:
-                return "no_margin", (
-                    f"Omgivelse {actual:g} °C, tillatt kontinuerlig ledertemperatur {limit:g} °C. "
-                    "Ingen termisk margin for kontinuerlig belastning."
-                )
-            if actual >= 90 and limit is None and row.get("ampacity") is not None:
-                return "no_table", "Dokumentert kontinuerlig ledertemperatur mangler for denne høytemperaturbruken."
+            if issue[0]:
+                return issue
             if rated_at not in (None, "") and actual != ambient_value(rated_at):
                 return "no_table", (
                     f"Omgivelse {actual:g} °C. Lagret strømføringsevne gjelder {float(rated_at):g} °C. "
@@ -270,20 +307,25 @@ def rating_issue(data):
     return row.get("rating_status", ""), row.get("rating_reason", "")
 
 
+def unrated_usage(row):
+    """A missing current rating must not turn a signal link into a power path."""
+    usage = row.get("usage")
+    return usage if usage in ("data", "instrument") else "unrated"
+
+
 def configure(row, *, installation=GENERAL, temperature=45, grouping=SINGLE, hz=50,
               manual_factor=None, manual_ref=""):
     """Keep geometry, impedance and ambient even when Iz cannot be determined."""
     row = dict(row)
     method = row.get("method")
     t = None if temperature in ("", None) else ambient_value(temperature)
-    limit = conductor_limit(row)
     status, reason = "", ""
     if t is None:
         if method not in ("B4", "PVC70") and row.get("ampacity") is None:
             return row
         status, reason = "no_table", "Oppgi faktisk omgivelsestemperatur for å bestemme strømføringsevnen."
-    elif limit is not None and t >= limit:
-        status, reason = rating_issue({"ambient_temp": t, "cable_basis": dict(row, temperature=t)})
+    elif (thermal := _thermal_issue(row, t))[0]:
+        status, reason = thermal
     elif method == "B4" and installation == GENERAL and t not in TEMPERATURES:
         status, reason = "no_table", f"B.4-katalogen har ingen dokumentert temperaturfaktor ved {t:g} °C."
     elif method == "PVC70" and t not in WIRE_TEMPS:
@@ -293,8 +335,6 @@ def configure(row, *, installation=GENERAL, temperature=45, grouping=SINGLE, hz=
     elif method not in ("B4", "PVC70") and row.get("ampacity") is not None:
         if row.get("temperature") in (None, "") or ambient_value(row["temperature"]) != t:
             status, reason = "no_table", f"Raden mangler en strømverdi dokumentert ved {t:g} °C."
-        elif t >= 90 and limit is None:
-            status, reason = "no_table", "Oppgi dokumentert tillatt kontinuerlig ledertemperatur for høytemperaturkabelen."
     if not status:
         configured = _rated_configuration(row, installation=installation, temperature=t,
             grouping=grouping, hz=hz, manual_factor=manual_factor, manual_ref=manual_ref)
@@ -307,14 +347,10 @@ def configure(row, *, installation=GENERAL, temperature=45, grouping=SINGLE, hz=
     # of the missing thermal factor; the conductor model is labelled at 90 °C.
     row.pop("ampacity", None)
     row.pop("factor", None)
-    row.update(usage="unrated", temperature=t, rating_status=status, rating_reason=reason,
+    row.update(usage=unrated_usage(row), temperature=t, rating_status=status, rating_reason=reason,
                conditions=reason, installation=installation, grouping=grouping,
                frequency=f"{hz:g} Hz" if hz else "DC")
-    if row.get("r90") and row.get("area"):
-        row["rho"] = row["r90"] * row["area"] / 1000
-    if hz and row.get(f"x{hz}") is not None:
-        row["x_ohm_km"] = row[f"x{hz}"]
-    return row
+    return apply_operating_impedance(row, hz)
 
 
 def company_file():
