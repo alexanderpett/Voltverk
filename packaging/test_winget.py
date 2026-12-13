@@ -29,6 +29,7 @@ class WinGetRelease(unittest.TestCase):
         self.assertIn("NestedInstallerType: portable", installer)
         self.assertIn(r"RelativeFilePath: Voltverk\Voltverk.exe", installer)
         self.assertIn("ArchiveBinariesDependOnPath: true", installer)
+        self.assertNotIn("Scope:", installer)
         self.assertIn("/download/v2027.01.0/Voltverk-2027.01.0-Windows-x64.zip", installer)
         self.assertIn(self.digest.upper(), installer)
         self.assertEqual(folder, winget.generate(self.root, "2027.01.0", "sha256:" + self.digest))

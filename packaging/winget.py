@@ -47,7 +47,6 @@ NestedInstallerType: portable
 NestedInstallerFiles:
 - RelativeFilePath: {PureWindowsPath(LAUNCHER)}
 ArchiveBinariesDependOnPath: true
-Scope: user
 Installers:
 - Architecture: x64
   InstallerUrl: {asset}
