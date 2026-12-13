@@ -67,7 +67,13 @@ try {
       if (!$p.HasExited) { $p.Kill($true); $p.WaitForExit() }
     }
   } finally {
-    Invoke-WinGet uninstall --id Voltverk.Voltverk --exact --source winget --disable-interactivity
+    # Local manifests use WinGet's generated product code instead of a public catalog ID.
+    $entry = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Voltverk.Voltverk_*' |
+      Where-Object { $_.DisplayName -eq 'Voltverk' })
+    if ($entry.Count -ne 1) { throw 'Expected exactly one Voltverk user registration' }
+    $code = $entry[0].PSChildName
+    Invoke-WinGet uninstall --product-code $code --exact --source winget --disable-interactivity
+    if (Test-Path -LiteralPath $entry[0].PSPath) { throw 'Voltverk registration remains' }
   }
   if (Test-Path $launcher) { throw 'Launcher remains installed' }
 } finally {
