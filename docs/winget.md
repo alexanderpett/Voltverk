@@ -75,12 +75,12 @@ Ved sperre mot lokale manifester kan vedlikeholdere bruke Microsofts
 $manifest = "staging/manifests/v/Voltverk/Voltverk/$version"
 winget validate --manifest $manifest
 winget install --manifest $manifest --scope user
-winget list --id Voltverk.Voltverk --exact
+winget list --id Voltverk.Voltverk --exact --source winget
 ~~~
 
 Start Voltverk fra en ny terminal og åpne **Fil → Åpne beregningseksempel… → Motortavle.voltverk**.
 Kontroller at tegningen vises. Lukk programmet, kjør
-**winget uninstall --id Voltverk.Voltverk --exact** og sjekk i en ny terminal at oppføringen er borte.
+**winget uninstall --id Voltverk.Voltverk --exact --source winget** og sjekk i en ny terminal at oppføringen er borte.
 
 Følg [Microsofts sjekkliste](https://github.com/microsoft/winget-pkgs/blob/master/doc/FirstContribution.md).
 Send kun de fire manifestene for én versjon til **microsoft/winget-pkgs** per pull request.

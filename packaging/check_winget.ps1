@@ -67,7 +67,7 @@ try {
       if (!$p.HasExited) { $p.Kill($true); $p.WaitForExit() }
     }
   } finally {
-    Invoke-WinGet uninstall --id Voltverk.Voltverk --exact --disable-interactivity
+    Invoke-WinGet uninstall --id Voltverk.Voltverk --exact --source winget --disable-interactivity
   }
   if (Test-Path $launcher) { throw 'Launcher remains installed' }
 } finally {
