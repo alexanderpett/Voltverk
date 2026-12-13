@@ -1,0 +1,45 @@
+name: Check Windows archive
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Windows release run ID
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main' && github.repository == 'alexanderpett/Voltverk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Confirm build identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          [[ "$BUILD" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD" | jq -e '
+            .head_repository.full_name == "alexanderpett/Voltverk" and
+            .path == ".github/workflows/windows-release.yml" and
+            .head_branch == "main" and .event == "workflow_dispatch" and .conclusion == "success"'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: verified-windows
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build }}
+      - name: Inspect the unmodified ZIP and all extracted files with ClamAV
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS.txt
+          sha256sum Voltverk-*.zip
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clamav
+          sudo systemctl stop clamav-freshclam.service
+          sudo freshclam --stdout
+          clamscan --version
+          unzip -q Voltverk-*.zip -d inspected
+          clamscan --infected --recursive --max-filesize=128M --max-scansize=512M Voltverk-*.zip inspected

@@ -32,13 +32,13 @@ Fullfør eventuell kodesignering og pakking før du beregner kontrollsummen.
 WinGet kontrollerer SHA-256 for hele ZIP-filen. Windows kontrollerer en eventuell
 Authenticode-signatur på den kjørbare filen separat.
 
-Eksemplet bruker den publiserte utgaven 2026.12.5 og kontrollerer en lokal kopi av ZIP-filen
+Eksemplet bruker den publiserte utgaven 2026.12.6 og kontrollerer en lokal kopi av ZIP-filen
 mot den utgitte kontrollsummen. Bytt versjon og kontrollsum sammen for hver nye utgave.
 
 ~~~powershell
 python packaging/test_winget.py
-$version = '2026.12.5'
-$sha256 = 'b82ace64e706ac1837fd3ac5cd54c9db2436ff00e5ba4b9693b544c8e4618026'
+$version = '2026.12.6'
+$sha256 = (Get-Content .\SHA256SUMS.txt -First 1).Split(" ")[0]
 $zip = "Voltverk-$version-Windows-x64.zip"
 python packaging/winget.py --version $version --sha256 $sha256 --archive $zip --output staging
 ~~~

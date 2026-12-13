@@ -2,7 +2,7 @@
 
 Draw a single-line diagram, size cables and check how a protective device responds to a fault. Voltverk is open-source software for AC and DC distribution networks. The desktop interface is in Norwegian. You can try the included examples without an account or an internet connection.
 
-**[Download Voltverk 2026.12.5 for Windows x64](https://github.com/alexanderpett/Voltverk/releases/download/v2026.12.5/Voltverk-2026.12.5-Windows-x64.zip)** · [Release notes and SHA-256](https://github.com/alexanderpett/Voltverk/releases/tag/v2026.12.5) · [Contribute manufacturer data](manufacturers.md)
+**[Download Voltverk 2026.12.6 for Windows x64](https://github.com/alexanderpett/Voltverk/releases/download/v2026.12.6/Voltverk-2026.12.6-Windows-x64.zip)** · [Release notes and SHA-256](https://github.com/alexanderpett/Voltverk/releases/tag/v2026.12.6) · [Contribute manufacturer data](manufacturers.md)
 
 This is an early release. Work on copies and verify engineering inputs and results independently before making design or safety decisions.
 

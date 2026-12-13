@@ -6,6 +6,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_ICONS = ("assets/voltverk-16.png", "assets/voltverk-32.png", "assets/voltverk.ico", "assets/voltverk.svg")
 GUIDE_FILES = (
+    "docs/signatur.md", "docs/winget.md", "docs/microsoft-store.md", "docs/Voltverk-hurtigstart.pdf",
     "docs/english.md", "docs/manufacturers.md", "docs/bilder/voltverk.jpg",
     "docs/bilder/symbolbibliotek.png", "docs/bilder/lysbuevisning.png", "docs/bilder/dc-nett.png",
     "docs/bilder/rapport.png", "docs/bilder/abb-epd.png", "docs/bilder/phoenix-cbm.png", "docs/bilder/enlinjeskjema.png",

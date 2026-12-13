@@ -15,7 +15,7 @@ Tilpass versjonen og kontroller opprinnelsen til filene før bruk.
 ~~~powershell
 python -m pip install Pillow==12.1.1
 python packaging/test_msix.py
-$version = "2026.12.5"
+$version = "2026.12.6"
 $zip = "Voltverk-$version-Windows-x64.zip"
 $hash = (Get-Content .\SHA256SUMS.txt -First 1).Split(" ")[0]
 python packaging/build_msix.py --zip $zip --version $version --sha256 $hash --smoke-test
@@ -42,7 +42,7 @@ python packaging/build_msix.py --zip $zip --version $version --sha256 $hash `
   --output "Voltverk-$version-x64.msix"
 ~~~
 
-Versjonen 2026.12.5 blir 2026.12.5.0. Microsoft Store disponerer siste felt.
+Versjonen 2026.12.6 blir 2026.12.6.0. Microsoft Store disponerer siste felt.
 Send MSIX-pakken til Partner Center sammen med norsk beskrivelse, skjermbilder,
 personvernerklæring og kontaktopplysninger. Begrunn `runFullTrust` med at
 Voltverk er et Win32-skrivebordsprogram med medfølgende Python og lokalt filvalg.

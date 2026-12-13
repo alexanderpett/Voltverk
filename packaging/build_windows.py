@@ -15,10 +15,11 @@ import io
 from pathlib import Path
 import tarfile
 import tempfile
+import zlib
 from launcher_icon import with_icon
 from release_files import APPLICATION_ICONS, GUIDE_FILES, PUBLIC_PROJECTS, PUBLIC_TESTS, app_files
 from urllib.request import urlopen
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 RELEASE = "20261124"
 RUNTIME = (
@@ -81,7 +82,7 @@ except Exception:
     ctypes.windll.user32.MessageBoxW(None, traceback.format_exc(), 'Voltverk', 16)
     raise SystemExit(1)
 """
-INSTRUCTIONS = """Voltverk 2026.12.5 for Windows x64
+INSTRUCTIONS = """Voltverk 2026.12.6 for Windows x64
 
 Tidlig utgave. Kontroller beregninger uavhengig før bruk til dimensjonering.
 Bruk en kopi av prosjektet.
@@ -89,7 +90,7 @@ Bruk en kopi av prosjektet.
 Velg «Pakk ut alle» på ZIP-filen, åpne mappen Voltverk og dobbeltklikk
 Voltverk.exe. Hele mappen kan flyttes samlet. Programmet kjører lokalt.
 
-Ved oppgradering lagrer du åpne tegninger, avslutter Voltverk og pakker ut 2026.12.5
+Ved oppgradering lagrer du åpne tegninger, avslutter Voltverk og pakker ut 2026.12.6
 i en ny mappe. Åpne en eksisterende .voltverk-fil fra Fil-menyen. Last ned og
 ta vare på sikkerhetskopier av eventuelle dokumenter som ligger i den gamle
 programmappen før du fjerner den. Utstyrsbiblioteket følger brukerprofilen.
@@ -113,7 +114,9 @@ står i program/packaging/pdf-dependencies.json.
 def add(zf: ZipFile, path: str, data: bytes) -> None:
     info = ZipInfo(path, (2026, 1, 1, 0, 0, 0))
     info.external_attr = 0o100644 << 16
-    info.compress_type = ZIP_DEFLATED
+    # Some wheel metadata files are empty or only two bytes long. WinGet
+    # rejects ZIP entries that grow disproportionately during compression.
+    info.compress_type = ZIP_DEFLATED if len(zlib.compress(data)) < len(data) else ZIP_STORED
     zf.writestr(info, data)
 
 
@@ -135,6 +138,9 @@ def verify(archive: Path) -> None:
     with ZipFile(archive) as result:
         if len(result.namelist()) != len(set(result.namelist())):
             raise ValueError("Duplicate Windows package entries")
+        for entry in result.infolist():
+            if entry.compress_size > entry.file_size:
+                raise ValueError(f"ZIP entry larger than its source: {entry.filename}")
         if bad := result.testzip():
             raise ValueError(f"Bad ZIP member {bad}")
         for name in (
@@ -159,12 +165,12 @@ def pack_from_release(base: Path, output: Path) -> None:
             with ZipFile(stream) as source, ZipFile(temp, "w") as dest:
                 for entry in source.infolist():
                     if entry.filename == "Voltverk/Voltverk.exe":
-                        dest.writestr(entry, with_icon(source.read(entry), (ROOT / "assets/voltverk.ico").read_bytes()))
+                        add(dest, entry.filename, with_icon(source.read(entry), (ROOT / "assets/voltverk.ico").read_bytes()))
                     elif (entry.filename.startswith("Voltverk/runtime/") or entry.filename in (
                         "Voltverk/lisenser/distlib.txt",
                         "Voltverk/lisenser/Tcl-8.6.15.txt",
                     )):
-                        dest.writestr(entry, source.read(entry))
+                        add(dest, entry.filename, source.read(entry))
                 write_application(dest)
             verify(temp)
             temp.replace(output)
