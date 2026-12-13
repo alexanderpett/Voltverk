@@ -62,3 +62,38 @@ jobs:
           path: staging/
           name: WinGet-manifests
           if-no-files-found: error
+  publish-manifests:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: WinGet-manifests
+          path: staging
+      - name: Publish only the four validated manifests, without replacing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]{4}\.[0-9]+\.[0-9]+$ ]]
+          version="${RELEASE_TAG#v}"
+          archive="Voltverk-$version-WinGet.zip"
+          digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq ".assets[] | select(.name==\"Voltverk-$version-Windows-x64.zip\") | .digest")
+          python3 packaging/winget.py --version "$version" --sha256 "$digest" --output expected
+          diff -r expected staging
+          (cd expected && zip -X -q "../$archive" "manifests/v/Voltverk/Voltverk/$version/"*.yaml)
+          if gh release view "$RELEASE_TAG" --json assets -q '.assets[].name' | grep -Fxq "$archive"; then
+            gh release download "$RELEASE_TAG" -p "$archive" -D published
+            unzip -q "published/$archive" -d online
+            diff -r expected online
+          else
+            gh release upload "$RELEASE_TAG" "$archive"
+          fi

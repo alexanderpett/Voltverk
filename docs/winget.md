@@ -25,6 +25,19 @@ winget install --id Voltverk.Voltverk --exact --source winget --scope user
 **winget upgrade --id Voltverk.Voltverk --exact --source winget**. Lagre prosjektene
 utenfor programmappen og lukk programmet før oppgradering eller avinstallasjon.
 
+## Prøv en testet pakke før den finnes i katalogen
+
+For IT-miljøer som tillater lokale WinGet-manifester, finnes det en egen ZIP med fire YAML-filer når Windows-testen for utgaven har bestått. Hent **Voltverk-2026.12.6-WinGet.zip** fra [utgivelsen](https://github.com/alexanderpett/Voltverk/releases/tag/v2026.12.6). Pakk ut arkivet, åpne PowerShell i mappen som inneholder **manifests**, og kjør følgende.
+
+~~~powershell
+$m = '.\manifests\v\Voltverk\Voltverk\2026.12.6'
+winget validate --manifest $m
+if ($LASTEXITCODE -ne 0) { throw 'WinGet avviste manifestet' }
+winget install --manifest $m --scope user
+~~~
+
+WinGet laster ned Windows-pakken fra GitHub og kontrollerer SHA-256. Stopp ved en advarsel. Behold gjeldende sikkerhetsinnstillinger. Hvis lokale manifester er sperret, kan du bruke den ordinære Windows-pakken i tråd med lokale IT-regler. Katalogkommandoen og automatiske katalogoppgraderinger krever separat godkjenning hos Microsoft.
+
 ## Klargjør en utgave for katalogen
 
 Følgende er for vedlikeholdere. Bruk Python 3.11 eller nyere og den ferdige Windows-pakken.
