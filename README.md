@@ -10,7 +10,7 @@
 
 **Voltverk** er et gratis, åpent Windows-program for enlinjeskjemaer, kabeldimensjonering, kortslutningsberegning, vernkoordinering og lysbuestudier. Prosjektene lagres lokalt.
 
-[English quick start](docs/english.md) · [For protective device manufacturers](docs/manufacturers.md)
+[Hurtigstart på én side (PDF)](docs/Voltverk-hurtigstart.pdf) · [English quick start](docs/english.md) · [For protective device manufacturers](docs/manufacturers.md)
 
 > **Offisiell utgave under utprøving.** Bruk en kopi av prosjektet. Kontroller underlag og resultater uavhengig før dimensjonering. [Se åpne faglige kontrollpunkter](qa/funn.md).
 

@@ -6,6 +6,7 @@ __pycache__/
 !examples/*.voltverk
 *.voltforslag
 *.pdf
+!docs/Voltverk-hurtigstart.pdf
 *.mp4
 *.zip
 *.xlsx
