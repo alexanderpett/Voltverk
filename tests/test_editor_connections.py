@@ -4,11 +4,14 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import tkinter as tk
+from tkinter import ttk
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from editor_actions import next_course_number
+from editor_actions import find_object, next_course_number
 from engineering import active_edges, evaluate
+from localization import get_language, set_language, tr
 from main import App
 from project import load_project, save_project, validate_project
 
@@ -32,6 +35,48 @@ class EditorConnections(unittest.TestCase):
     def add(self, kind, x, y):
         self.app.add(kind, x, y)
         return self.app.item()["id"]
+
+    @patch.object(tk.Menu, "tk_popup")
+    def test_localized_search_and_menus_preserve_project_names(self, _post):
+        app = self.app
+        self.addCleanup(set_language, get_language())
+        node = self.add("mcb", 130, 180)
+        app.item()["name"] = "Lagre"
+        before = deepcopy(app.project)
+        set_language("en")
+        app.update_all()
+        app.root.update()
+        event = SimpleNamespace(x=5, y=5, x_root=5, y_root=5)
+        with patch.object(app.drawing, "_hit", return_value=("node", node)):
+            app.drawing_menu(event)
+        app._drawing_popup.invoke(tr("Kopier"))
+        self.assertIn("Lagre", app.root.clipboard_get())
+        with patch.object(app.objects, "identify_row", return_value="node:" + node):
+            app.editor_object_menu(event)
+        with patch("editor_actions.messagebox.askyesno", return_value=False) as confirm:
+            app._object_popup.invoke(tr("Slett utvalg…"))
+            self.assertEqual(confirm.call_args.args[0], tr("Slett utvalg"))
+
+        def descendants(parent):
+            for child in parent.winfo_children():
+                yield child
+                yield from descendants(child)
+
+        def search(dialog):
+            widgets = list(descendants(dialog))
+            entry = next(w for w in widgets if isinstance(w, ttk.Entry))
+            tree = next(w for w in widgets if isinstance(w, ttk.Treeview))
+            for text in ("Automatsikring", tr("Automatsikring"), "Lagre"):
+                entry.delete(0, "end")
+                entry.insert(0, text)
+                self.assertEqual(tree.selection(), ("node:" + node,))
+                self.assertEqual(tree.set("node:" + node, "name"), "Lagre")
+                self.assertEqual(tree.set("node:" + node, "type"), tr("Automatsikring"))
+            next(w for w in widgets if isinstance(w, ttk.Button) and w.cget("text") == tr("Vis i tegning")).invoke()
+
+        with patch.object(app.root, "wait_window", search):
+            self.assertEqual(find_object(app.root, app.project), ("node", node))
+        self.assertEqual(app.project, before)
 
     def test_existing_cable_survives_branch_and_open_sibling(self):
         app = self.app

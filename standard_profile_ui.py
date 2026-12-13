@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from engine import ref
+from localization import get_language, tr
 from native_layout import wrap_at_width
 from standard_basis import DEFAULT_PROFILE, PROFILE_KEYS, PROFILE_LABELS, installation_bases, project_basis
 
@@ -25,9 +26,10 @@ def patched(data, patch):
 
 
 class ProfileEditor(ttk.Frame):
-    def __init__(self, parent, project, selection=None):
+    def __init__(self, parent, project, selection=None, *, default_profile=DEFAULT_PROFILE):
         super().__init__(parent, padding=(10, 7))
         self.project, self.selection = project, selection
+        self.default_profile = default_profile
         self.rule_preview = None
         self.group = "nodes" if selection and selection[0] == "node" else "edges"
         self.obj = next((o for o in project[self.group] if selection and o["id"] == selection[1]), None)
@@ -36,31 +38,33 @@ class ProfileEditor(ttk.Frame):
         self.entries = names(self.data.get("standard"))
         saved = ref(self.data, "standard_profile")
         self.initial = saved or ("custom" if self.entries else INHERIT if selection else DEFAULT_PROFILE)
-        self.labels = dict(PROFILE_LABELS)
+        self.labels = {code: tr(label) for code, label in PROFILE_LABELS.items()}
+        if len(set(self.labels.values())) < len(self.labels):
+            self.labels = dict(PROFILE_LABELS)
         if selection:
-            self.labels = {INHERIT: "Arv fra prosjekt og matevei", **self.labels}
+            self.labels = {INHERIT: tr("Arv fra prosjekt og matevei"), **self.labels}
         if self.initial not in self.labels:
-            self.labels[self.initial] = f"Ukjent profil ({self.initial})"
+            self.labels[self.initial] = tr("Ukjent profil ({profile})", profile=self.initial)
         self.initial_entries = list(self.entries)
         self.previous_standards = []
         self.custom_initialized = self.initial == "custom"
         self.initial_local = any(k in self.local_settings for k in PROFILE_KEYS)
         self.columnconfigure(0, weight=1)
-        self.title = ttk.Label(self, text="Prosjekteringsgrunnlag", font=("TkDefaultFont", 12, "bold"))
+        self.title = ttk.Label(self, text=tr("Prosjekteringsgrunnlag"), font=("TkDefaultFont", 12, "bold"))
         self.title.grid(row=0, column=0, sticky="w", pady=(0, 7))
         choose = ttk.Frame(self)
         choose.grid(row=1, column=0, sticky="ew")
         choose.columnconfigure(1, weight=1)
-        ttk.Label(choose, text="Normprofil").grid(row=0, column=0, sticky="w", padx=(0, 9))
+        ttk.Label(choose, text=tr("Normprofil")).grid(row=0, column=0, sticky="w", padx=(0, 9))
         self.choice = ttk.Combobox(choose, state="readonly", values=list(self.labels.values()), width=18)
         self.choice.grid(row=0, column=1, sticky="ew")
         self.choice.set(self.labels[self.initial])
         self.choice.bind("<<ComboboxSelected>>", self._choose)
-        self.reset = ttk.Button(choose, text="Gjenoppta arv" if selection else "Bruk grunnvalg", command=self._reset)
+        self.reset = ttk.Button(choose, text=tr("Gjenoppta arv") if selection else tr("Bruk grunnvalg"), command=self._reset)
         self.reset.grid(row=0, column=2, padx=(6, 0))
         if selection:
-            ttk.Label(choose, text="Virkeområde").grid(row=1, column=0, sticky="w", pady=(5, 0), padx=(0, 9))
-        self.scope = ttk.Combobox(choose, values=SCOPES, state="readonly", width=18)
+            ttk.Label(choose, text=tr("Virkeområde")).grid(row=1, column=0, sticky="w", pady=(5, 0), padx=(0, 9))
+        self.scope = ttk.Combobox(choose, values=tuple(map(tr, SCOPES)), state="readonly", width=18)
         self.scope.current(int(self.initial_local))
         if selection:
             self.scope.grid(row=1, column=1, sticky="ew", pady=(5, 0))
@@ -76,22 +80,22 @@ class ProfileEditor(ttk.Frame):
         for label in (self.applies, self.origin):
             wrap_at_width(label, summary, 1, 18)
 
-        self.custom = ttk.LabelFrame(self, text="Egne standarder og utgaver", padding=6)
+        self.custom = ttk.LabelFrame(self, text=tr("Egne standarder og utgaver"), padding=6)
         self.custom.columnconfigure(0, weight=1)
         self.draft_standard = tk.StringVar(self)
         self.entry = ttk.Combobox(self.custom, values=STANDARDS, width=15, textvariable=self.draft_standard)
         self.entry.grid(row=0, column=0, sticky="ew")
         self.entry.bind("<Return>", lambda _e: self.add() or "break")
-        self.add_button = ttk.Button(self.custom, text="Legg til", command=self.add)
+        self.add_button = ttk.Button(self.custom, text=tr("Legg til"), command=self.add)
         self.add_button.grid(row=0, column=1, padx=(6, 0))
         self.listbox = tk.Listbox(self.custom, height=4, exportselection=False, selectmode="extended")
         self.listbox.grid(row=1, column=0, sticky="ew", pady=(5, 0))
-        self.remove = ttk.Button(self.custom, text="Fjern valgte", command=self._remove)
+        self.remove = ttk.Button(self.custom, text=tr("Fjern valgte"), command=self._remove)
         self.remove.grid(row=1, column=1, sticky="n", pady=(5, 0), padx=(6, 0))
         self.listbox.bind("<Delete>", lambda _e: self._remove())
-        self.note = ttk.Label(self.custom, foreground="#475e68", text="Velg fra listen eller skriv standarddel og utgave.")
+        self.note = ttk.Label(self.custom, foreground="#475e68", text=tr("Velg fra listen eller skriv standarddel og utgave."))
         self.note.grid(row=2, column=0, columnspan=2, sticky="w", pady=(4, 0))
-        self.rule = ttk.LabelFrame(self, text="Kontroll av overbelastning", padding=7)
+        self.rule = ttk.LabelFrame(self, text=tr("Kontroll av overbelastning"), padding=7)
         self.rule.grid(row=4, column=0, sticky="ew", pady=(4, 0))
         self.rule_text = ttk.Label(self.rule, width=1, justify="left", foreground="#2b4653")
         self.rule_text.pack(fill="x")
@@ -105,7 +109,7 @@ class ProfileEditor(ttk.Frame):
         return list(self.labels)[index] if index >= 0 else self.initial
 
     def _reset(self):
-        self.choice.set(self.labels[INHERIT if self.selection else DEFAULT_PROFILE])
+        self.choice.set(self.labels[INHERIT if self.selection else self.default_profile])
         self.scope.current(0)
         self._choose()
 
@@ -132,7 +136,7 @@ class ProfileEditor(ttk.Frame):
         if mode == self.initial and same_scope and (mode != "custom" or entries == self.initial_entries):
             return {}
         if check and mode == "custom" and not entries:
-            raise ValueError("Velg minst én standard eller velg en annen normprofil.")
+            raise ValueError(tr("Velg minst én standard eller velg en annen normprofil."))
         patch = {"standard_profile": None if mode == INHERIT else mode,
                  "standard": "; ".join(entries) if mode == "custom" else None}
         if self.selection:
@@ -157,7 +161,7 @@ class ProfileEditor(ttk.Frame):
 
     def _source_name(self, source):
         if not source:
-            return "Uavklart"
+            return tr("Uavklart")
         return " / ".join(self._origin_name(origin) for origin in source.split(" / "))
 
     def _origin_name(self, origin):
@@ -167,8 +171,8 @@ class ProfileEditor(ttk.Frame):
             for obj in self.project[group]:
                 if obj["id"] == obj_id:
                     name = obj["data"].get("tag") or obj.get("name") or obj_id
-                    return "Gren " + name if branch else name
-        return origin
+                    return tr("Gren {name}", name=name) if branch else name
+        return tr("Prosjekt") if origin == "Prosjekt" else origin
 
     def _choose(self, _event=None):
         mode = self.selected
@@ -190,27 +194,30 @@ class ProfileEditor(ttk.Frame):
         effective = self._effective()
         standards = names(effective.get("standard"))
         self.previous_standards = [] if effective.get("standard_conflict") else standards
-        self.applies.configure(text="Valgte standarder  ·  " + ("  /  ".join(standards) or "Ingen angitt"))
+        self.applies.configure(text=tr("Valgte standarder") + "  ·  " + ("  /  ".join(standards) or tr("Ingen angitt")))
         sources = effective.get("_sources", {})
         source = self._source_name(sources.get("standard_profile") or sources.get("standard"))
         if self.selection and mode == INHERIT:
-            basis = f"Arvet fra {source}" if standards else "Ingen arvet normprofil."
+            basis = tr("Arvet fra {origin}", origin=source) if standards else tr("Ingen arvet normprofil.")
         elif self.selection:
-            basis = f"Gjelder {SCOPES[self.scope.current()].lower()}."
+            basis = (tr("Gjelder bare dette objektet.") if self.scope.current()
+                     else tr("Gjelder dette objektet og nedstrøms kurser."))
         else:
-            basis = "Gjelder nye kurser og objekter som arver fra prosjektet."
+            basis = tr("Gjelder nye kurser og objekter som arver fra prosjektet.")
         self.origin.configure(text=effective.get("standard_conflict") or basis)
         factor, rule = effective.get("i2_factor"), effective.get("i2_rule_ref")
-        wording = ("I₂ ≤ " + str(factor).replace(".", ",") + " × Iz" if factor is not None else "Grensefaktor uavklart")
+        decimal = "." if get_language() == "en" else ","
+        wording = ("I₂ ≤ " + str(factor).replace(".", decimal) + " × Iz"
+                   if factor is not None else tr("Grensefaktor uavklart"))
         if rule:
             wording += "  ·  " + str(rule)
         elif factor is not None:
-            wording += "  ·  Kravreferanse mangler"
+            wording += "  ·  " + tr("Kravreferanse mangler")
         if effective.get("criterion_conflict"):
-            wording = effective["criterion_conflict"]
+            wording = tr(effective["criterion_conflict"])
         if effective.get("criterion_scope"):
-            wording += "\n" + effective["criterion_scope"]
+            wording += "\n" + tr(effective["criterion_scope"])
         origin = sources.get("i2_factor") or sources.get("i2_rule_ref")
         if origin:
-            wording += "\nKrav fra " + self._source_name(origin)
+            wording += "\n" + tr("Krav fra {origin}", origin=self._source_name(origin))
         self.rule_text.configure(text=wording)

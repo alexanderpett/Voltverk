@@ -68,7 +68,9 @@ def write_manifest(root: Path, version: str, owner):
     child(properties, "Logo").text = r"Assets\StoreLogo.png"
     child(child(package, "Dependencies"), "TargetDeviceFamily", Name="Windows.Desktop",
           MinVersion="10.0.19041.0", MaxVersionTested="10.0.19041.0")
-    child(child(package, "Resources"), "Resource", Language="nb-NO")
+    resources = child(package, "Resources")
+    for language in ("nb-NO", "en-US", "sv-SE", "da-DK", "de-DE"):
+        child(resources, "Resource", Language=language)
     app = child(child(package, "Applications"), "Application", Id="Voltverk",
                 Executable=LAUNCHER.replace("/", "\\"), EntryPoint="Windows.FullTrustApplication")
     child(app, "uap:VisualElements", DisplayName="Voltverk", BackgroundColor="transparent",

@@ -3,7 +3,7 @@
 WinGet er Microsofts pakkebehandler for Windows. Et IT-miljø kan bruke den til å installere,
 oppgradere og avinstallere samme utgave på mange PC-er. Voltverk bruker den samme
 [Windows-pakken som på GitHub](https://github.com/alexanderpett/Voltverk/releases/latest).
-Programmet har norsk grensesnitt og kjører lokalt.
+Programmet kjører lokalt. I tillegg til bokmål finnes språkutkast på engelsk, svensk, dansk og tysk.
 
 ## Finn pakken
 
@@ -27,10 +27,10 @@ utenfor programmappen og lukk programmet før oppgradering eller avinstallasjon.
 
 ## Prøv en testet pakke før den finnes i katalogen
 
-For IT-miljøer som tillater lokale WinGet-manifester, finnes det en egen ZIP med fire YAML-filer når Windows-testen for utgaven har bestått. Hent **Voltverk-2026.12.6-WinGet.zip** fra [utgivelsen](https://github.com/alexanderpett/Voltverk/releases/tag/v2026.12.6). Pakk ut arkivet, åpne PowerShell i mappen som inneholder **manifests**, og kjør følgende.
+For IT-miljøer som tillater lokale WinGet-manifester, finnes det en egen ZIP med fire YAML-filer når Windows-testen for utgaven har bestått. Hent **Voltverk-2026.12.7-WinGet.zip** fra [utgivelsen](https://github.com/alexanderpett/Voltverk/releases/tag/v2026.12.7). Pakk ut arkivet, åpne PowerShell i mappen som inneholder **manifests**, og kjør følgende.
 
 ~~~powershell
-$m = '.\manifests\v\Voltverk\Voltverk\2026.12.6'
+$m = '.\manifests\v\Voltverk\Voltverk\2026.12.7'
 winget validate --manifest $m
 if ($LASTEXITCODE -ne 0) { throw 'WinGet avviste manifestet' }
 winget install --manifest $m --scope user
@@ -45,12 +45,12 @@ Fullfør eventuell kodesignering og pakking før du beregner kontrollsummen.
 WinGet kontrollerer SHA-256 for hele ZIP-filen. Windows kontrollerer en eventuell
 Authenticode-signatur på den kjørbare filen separat.
 
-Eksemplet bruker den publiserte utgaven 2026.12.6 og kontrollerer en lokal kopi av ZIP-filen
+Eksemplet bruker den publiserte utgaven 2026.12.7 og kontrollerer en lokal kopi av ZIP-filen
 mot den utgitte kontrollsummen. Bytt versjon og kontrollsum sammen for hver nye utgave.
 
 ~~~powershell
 python packaging/test_winget.py
-$version = '2026.12.6'
+$version = '2026.12.7'
 $sha256 = (Get-Content .\SHA256SUMS.txt -First 1).Split(" ")[0]
 $zip = "Voltverk-$version-Windows-x64.zip"
 python packaging/winget.py --version $version --sha256 $sha256 --archive $zip --output staging

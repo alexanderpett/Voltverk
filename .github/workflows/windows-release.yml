@@ -53,7 +53,7 @@ jobs:
             SHA256SUMS.txt
           if-no-files-found: error
   publish:
-    needs: build
+    needs: [build, copilot]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -76,3 +76,23 @@ jobs:
           else
             gh release create "$TAG" Voltverk-*.zip SHA256SUMS.txt --verify-tag --title "Voltverk ${TAG#v}" --generate-notes "${flags[@]}"
           fi
+  copilot:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-windows
+          path: dist
+      - name: Exercise the unpacked build through GitHub Copilot CLI with a local model stub
+        shell: pwsh
+        run: |
+          $zip = (Get-ChildItem dist/*-Windows-x64.zip).FullName
+          $expected = (Get-Content ./dist/SHA256SUMS.txt -First 1).Split(" ")[0]
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Unexpected archive' }
+          Expand-Archive -LiteralPath $zip -DestinationPath 'test package'
+          ./packaging/check_copilot.ps1 -Voltverk './test package/Voltverk'

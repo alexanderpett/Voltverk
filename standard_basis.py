@@ -13,6 +13,7 @@ from overload import IEC_OVERLOAD_RULE
 DEFAULT_PROFILE = "base"
 PROFILE_LABELS = {
     "base": "NEK 400 og IEC 60364",
+    "iec": "IEC 60364",
     "offshore": "Offshoreinstallasjon",
     "quarters": "Boligkvarter",
     "custom": "Egendefinert",
@@ -20,6 +21,7 @@ PROFILE_LABELS = {
 }
 PROFILE_STANDARDS = {
     "base": "NEK 400:2026; IEC 60364",
+    "iec": "IEC 60364",
     "offshore": "IEC 61892; IEC 60364; IEC 60079-14",
     "quarters": "NEK 400:2026",
 }

@@ -9,6 +9,8 @@ from dataclasses import dataclass, replace
 from math import isfinite
 from tkinter import ttk
 
+from localization import tr
+
 from component_forms import (CONTEXT_CHOICES, SUGGESTIONS, inactive_fields, inherited_network,
                              refresh_inheritance, show_required, switch_state_field)
 from cable_table import FIELDS as TABLE_FIELDS
@@ -27,6 +29,19 @@ class Field:
     positive: bool = False
     choices: tuple = ()
 
+    def for_display(self, references=None):
+        """Translate enum captions on an editor-local copy. Keep project references intact."""
+        if references is not None:
+            choices = tuple((key, name if key else tr(name)) for key, name in references)
+        elif self.choices:
+            choices = tuple((key, tr(name)) for key, name in self.choices)
+        else:
+            return self
+        # A translation must never make two different stored values indistinguishable.
+        if len({name for _, name in choices}) != len(choices):
+            choices = references if references is not None else self.choices
+        return replace(self, choices=choices)
+
     @property
     def numeric(self):
         return self.positive or self.minimum is not None or self.maximum is not None
@@ -39,21 +54,21 @@ class Field:
             for key, display in self.choices:
                 if display == value:
                     return key or None
-            raise ValueError("Velg en verdi i listen.")
+            raise ValueError(tr("Velg en verdi i listen."))
         if not self.numeric:
             return value
         try:
             number = float(value.replace(",", "."))
         except ValueError:
-            raise ValueError("Skriv inn et tall.") from None
+            raise ValueError(tr("Skriv inn et tall.")) from None
         if not isfinite(number):
-            raise ValueError("Skriv inn et endelig tall.")
+            raise ValueError(tr("Skriv inn et endelig tall."))
         if self.positive and number <= 0:
-            raise ValueError("Verdien må være større enn null.")
+            raise ValueError(tr("Verdien må være større enn null."))
         if self.minimum is not None and number < self.minimum:
-            raise ValueError(f"Minste verdi er {self.minimum:g}.")
+            raise ValueError(tr("Minste verdi er {limit}.", limit=f"{self.minimum:g}"))
         if self.maximum is not None and number > self.maximum:
-            raise ValueError(f"Største verdi er {self.maximum:g}.")
+            raise ValueError(tr("Største verdi er {limit}.", limit=f"{self.maximum:g}"))
         return number
 
     def display(self, value):
@@ -76,7 +91,7 @@ class ActivePowerField(Field):
             return super().read(value)
         magnitude = value[:suffix.start()].strip()
         if not magnitude:
-            raise ValueError("Oppgi effekt, for eksempel 18 W eller 0,018 kW.")
+            raise ValueError(tr("Oppgi effekt, for eksempel 18 W eller 0,018 kW."))
         number = super().read(magnitude)
         return number / 1000 if suffix.group(1).lower() == "w" else number
 
@@ -103,16 +118,11 @@ class TraceField(Field):
 
 class OptionalFlag(Field):
     def display(self, value):
-        return (
-            "Ja"
-            if value in (True, "yes", "true")
-            else "Nei"
-            if value in (False, "no", "false")
-            else "Uspesifisert"
-        )
+        key = "yes" if value in (True, "yes", "true") else "no" if value in (False, "no", "false") else ""
+        return super().display(key)
 
     def read(self, raw):
-        return {"Ja": True, "Nei": False, "Uspesifisert": None, "": None}[raw]
+        return {"yes": True, "no": False, None: None}[super().read(raw)]
 
 
 FLAGS = (("", "Uspesifisert"), ("yes", "Ja"), ("no", "Nei"))
@@ -194,7 +204,7 @@ def trip_inputs(data, system):
     ranges = setting_ranges(data, system)
     if ranges:
         labels = {"ir_a": "Termisk utløser Ir", "magnetic_setting_a": "Magnetisk utløser Ii"}
-        return tuple(Field(key, f"{labels[key]}\n{low:g}–{high:g} A", minimum=low, maximum=high)
+        return tuple(Field(key, f"{tr(labels[key])}\n{low:g}–{high:g} A", minimum=low, maximum=high)
                      for key, (low, high) in ranges.items())
     return () if setting_options(data, system) else TRIP_SETTING
 
@@ -766,7 +776,7 @@ class Inspector(ttk.Frame):
             padding=(7, 5),
         )
         self.title = ttk.Label(
-            self, text="Egenskaper", style="VoltInspectorHeading.TLabel"
+            self, text=tr("Egenskaper"), style="VoltInspectorHeading.TLabel"
         )
         self.title.grid(
             row=0, column=0, columnspan=2, sticky="ew", padx=12, pady=(9, 5)
@@ -791,10 +801,10 @@ class Inspector(ttk.Frame):
             footer, textvariable=self._error, foreground="#a13224", wraplength=245
         ).grid(column=0, row=0, columnspan=2, sticky="ew")
         self.revert_button = ttk.Button(
-            footer, text="Tilbakestill felt", command=self.revert
+            footer, text=tr("Tilbakestill felt"), command=self.revert
         )
         self.revert_button.grid(row=1, column=0, sticky="w")
-        self.apply_button = ttk.Button(footer, text="Bruk", command=self.flush)
+        self.apply_button = ttk.Button(footer, text=tr("Bruk"), command=self.flush)
         self.apply_button.grid(row=1, column=1, sticky="e")
         self.show({}, None, [])
 
@@ -836,7 +846,7 @@ class Inspector(ttk.Frame):
                 for group in self._board_readouts:
                     for child in group.winfo_children():
                         child.destroy()
-                    ttk.Label(group, text="Bruk endringene for å oppdatere resultatene.", wraplength=220).pack(anchor="w")
+                    ttk.Label(group, text=tr("Bruk endringene for å oppdatere resultatene."), wraplength=220).pack(anchor="w")
             self._dirty = True
             self._error.set("")
             self.revert_button.state(["!disabled"])
@@ -862,7 +872,7 @@ class Inspector(ttk.Frame):
         button.pack(fill="x")
 
         def update():
-            button.configure(text=("−  " if opened else "+  ") + label)
+            button.configure(text=("−  " if opened else "+  ") + tr(label))
             if opened:
                 body.pack(fill="x")
             else:
@@ -876,14 +886,14 @@ class Inspector(ttk.Frame):
     def _reference_field(self, field, current):
         field = switch_state_field(field, self.obj.get("kind"), self.obj.get("data"))
         options = reference_options(field.key, self._last_project, self.obj, current)
-        return replace(field, choices=options) if options is not None else field
+        return field.for_display(options)
 
     def _field(self, parent, field, value):
         field = self._reference_field(field, value)
         row = ttk.Frame(parent)
         row.pack(fill="x")
         self._field_rows[field.key] = row
-        ttk.Label(row, text=field.label, wraplength=225).pack(anchor="w", pady=(4, 1))
+        ttk.Label(row, text=tr(field.label), wraplength=225).pack(anchor="w", pady=(4, 1))
         display = field.display(value)
         options = [title for _, title in field.choices] if field.choices else None
         if options is not None and value not in (None, "") and not display:
@@ -891,7 +901,7 @@ class Inspector(ttk.Frame):
             options.insert(0, display)
         variable = tk.StringVar(self, value=display)
         entry = guided_input(
-            row, variable, field.key, label=field.label, choices=options, numeric=field.numeric,
+            row, variable, field.key, label=tr(field.label), choices=options, numeric=field.numeric,
             suggestions=SUGGESTIONS.get(field.key, ()),
             effective=self._input_context, data=self.obj["data"], kind=self.obj.get("kind", "edge"),
             hover_enabled=lambda: self._tooltips_enabled, width=14,
@@ -972,7 +982,7 @@ class Inspector(ttk.Frame):
                 self._tip.wm_geometry(f"+{pos[0]}+{pos[1]}")
                 ttk.Label(
                     self._tip,
-                    text=hint,
+                    text=tr(hint),
                     padding=7,
                     wraplength=285,
                     relief="solid",
@@ -1002,7 +1012,7 @@ class Inspector(ttk.Frame):
     def _action(self, parent, label, callback):
         if callable(callback):
             ttk.Button(
-                parent, text=label, command=lambda: callback() if self.flush() else None
+                parent, text=tr(label), command=lambda: callback() if self.flush() else None
             ).pack(fill="x", pady=2)
 
     def _upstream(self):
@@ -1072,10 +1082,10 @@ class Inspector(ttk.Frame):
             )
         if self.obj is None:
             self.selection = None
-            self.caption.configure(text="Ingen markering")
+            self.caption.configure(text=tr("Ingen markering"))
             ttk.Label(
                 self.body,
-                text="Velg et symbol eller en forbindelse på tegningen.",
+                text=tr("Velg et symbol eller en forbindelse på tegningen."),
                 wraplength=225,
                 foreground="#536674",
             ).pack(anchor="w", pady=10)
@@ -1099,7 +1109,7 @@ class Inspector(ttk.Frame):
         self._input_context = inherited_context(self._effective, project, ident)
         self._inherit_enabled = obj["data"].get("inherit_settings", True)
         self._inherited_network = inherited_network(project, self.selection, obj, self._effective)
-        self.caption.configure(text=f"{TYPES.get(kind, kind)}  ·  {ident}")
+        self.caption.configure(text=f"{tr(TYPES.get(kind, kind))}  ·  {ident}")
         selected = [
             r for r in checks if r.get("scope") == scope and r.get("id") == ident
         ]
@@ -1189,14 +1199,14 @@ class Inspector(ttk.Frame):
 
             channel = self._group("Elektronisk vern DC", True)
             for name, value in channel_readouts(data):
-                ttk.Label(channel, text=f"{name} · {value}", wraplength=220).pack(anchor="w")
+                ttk.Label(channel, text=f"{tr(name)} · {value}", wraplength=220).pack(anchor="w")
             for field in electronic_channel_fields(data):
                 self._field(channel, field, data.get(field.key))
             if data.get("dc_trip_points"):
                 self.product_settings = ProductSettings(channel, data, self._change_product_setting, compact=True)
                 self.product_settings.pack(fill="x", pady=(4, 0))
             else:
-                ttk.Label(channel, text="Velg vern for å hente kanalinnstillinger og utkoblingstider.",
+                ttk.Label(channel, text=tr("Velg vern for å hente kanalinnstillinger og utkoblingstider."),
                           wraplength=220).pack(anchor="w", pady=(5, 0))
             self._data_group("Last og overlastvern", (BASELINE, *PROTECTION))
             self._data_group("Dokumentert total brytetid DC", DC_TRIP)
@@ -1232,7 +1242,7 @@ class Inspector(ttk.Frame):
             self._drop_scope.set(self._scope_state(data.get("local_only_settings", [])))
             cb = ttk.Checkbutton(
                 drop,
-                text="Grensen gjelder bare denne forbindelsen",
+                text=tr("Grensen gjelder bare denne forbindelsen"),
                 variable=self._drop_scope,
                 onvalue="yes",
                 offvalue="no",
@@ -1271,7 +1281,7 @@ class Inspector(ttk.Frame):
         rules = self._group("Kontrollvalg og referanser")
         for key in keys:
             variable = tk.BooleanVar(self, value=not data.get("skip_" + key, False))
-            toggle = ttk.Checkbutton(rules, text=CRITERIA[key], variable=variable, command=self._mark)
+            toggle = ttk.Checkbutton(rules, text=tr(CRITERIA[key]), variable=variable, command=self._mark)
             toggle.pack(anchor="w")
             self._criteria_rows[key] = toggle
             self._skips[key] = variable
@@ -1296,14 +1306,14 @@ class Inspector(ttk.Frame):
         val = self._effective.get("standard")
         if isinstance(val, list):
             val = "; ".join(val)
-        ttk.Label(frame, text=f"Valgte standarder · {val or 'Uavklart'}", wraplength=215).pack(anchor="w")
+        ttk.Label(frame, text=tr("Valgte standarder · {standards}", standards=val or tr("Uavklart")), wraplength=215).pack(anchor="w")
         if self.on_norm_basis:
-            ttk.Button(frame, text="Åpne normgrunnlag…", command=self.on_norm_basis).pack(anchor="w", pady=3)
+            ttk.Button(frame, text=tr("Åpne normgrunnlag…"), command=self.on_norm_basis).pack(anchor="w", pady=3)
         self._inherit = tk.BooleanVar(self, value=data.get("inherit_settings", True))
         self._inherit.trace_add("write", self._refresh_context)
         ttk.Checkbutton(
             frame,
-            text="Arv fra prosjekt og matevei",
+            text=tr("Arv fra prosjekt og matevei"),
             variable=self._inherit,
             command=self._mark,
         ).pack(anchor="w")
@@ -1311,7 +1321,7 @@ class Inspector(ttk.Frame):
             if field.key not in self._fields:
                 self._field(frame, field, data.get(field.key))
         ttk.Label(
-            frame, text="Lokale verdier som kun gjelder dette objektet", wraplength=220
+            frame, text=tr("Lokale verdier som kun gjelder dette objektet"), wraplength=220
         ).pack(anchor="w", pady=(6, 0))
         row = ttk.Frame(frame)
         row.pack(fill="x")
@@ -1324,7 +1334,7 @@ class Inspector(ttk.Frame):
         self._local_list.configure(yscrollcommand=scroll.set)
         self._local_keys = [f.key for f in BASIS]
         for index, field in enumerate(BASIS):
-            self._local_list.insert("end", field.label)
+            self._local_list.insert("end", tr(field.label))
             if field.key in data.get("local_only_settings", []):
                 self._local_list.selection_set(index)
         self._local_list.bind("<<ListboxSelect>>", self._sync_local_scope)
@@ -1384,7 +1394,7 @@ class Inspector(ttk.Frame):
             self.on_circuit_editor()
             return
         win = tk.Toplevel(self)
-        win.title(TYPES.get(kind, kind) + " · komponentveiviser")
+        win.title(tr("{kind} · komponentveiviser", kind=tr(TYPES.get(kind, kind))))
         win.transient(self.winfo_toplevel())
         win.geometry("610x540")
         book = ttk.Notebook(win)
@@ -1419,7 +1429,7 @@ class Inspector(ttk.Frame):
             groups.extend([("Motorstart", MOTOR_START), ("tE", MOTOR)])
         for title, fields in groups:
             tab = ttk.Frame(book, padding=8)
-            book.add(tab, text=title)
+            book.add(tab, text=tr(title))
             tab.columnconfigure(1, weight=1)
             for i, f in enumerate(fields):
                 original = (
@@ -1429,9 +1439,9 @@ class Inspector(ttk.Frame):
                 )
                 f = self._reference_field(f, original)
                 var = tk.StringVar(tab, value=f.display(original))
-                label = ttk.Label(tab, text=f.label, wraplength=220)
+                label = ttk.Label(tab, text=tr(f.label), wraplength=220)
                 label.grid(row=i, column=0, sticky="w", pady=4, padx=3)
-                entry = guided_input(tab, var, f.key, label=f.label, numeric=f.numeric,
+                entry = guided_input(tab, var, f.key, label=tr(f.label), numeric=f.numeric,
                                      choices=[v for _, v in f.choices] if f.choices else None,
                                      data=self.obj["data"], effective=self._input_context,
                                      suggestions=SUGGESTIONS.get(f.key, ()),
@@ -1481,13 +1491,13 @@ class Inspector(ttk.Frame):
                     else:
                         d[f.key] = v
             except ValueError as e:
-                message.set(f"{f.label} · {e}")
+                message.set(f"{tr(f.label)} · {e}")
                 return
             if self.on_apply(self.selection, name, d) is not False:
                 win.destroy()
 
-        ttk.Button(bar, text="Lagre", command=apply).pack(side="right")
-        ttk.Button(bar, text="Avbryt", command=win.destroy).pack(side="right", padx=4)
+        ttk.Button(bar, text=tr("Lagre"), command=apply).pack(side="right")
+        ttk.Button(bar, text=tr("Avbryt"), command=win.destroy).pack(side="right", padx=4)
         win.grab_set()
 
     @staticmethod
@@ -1496,11 +1506,11 @@ class Inspector(ttk.Frame):
             text, color = STATUS.get(row.get("status"), ("Uavklart", "#855e15"))
             ttk.Label(
                 group,
-                text=f"{row.get('title', '')} · {text}",
+                text=f"{tr(row.get('title', ''))} · {tr(text)}",
                 wraplength=225,
                 foreground=color,
             ).pack(anchor="w", pady=(5, 1))
-            ttk.Label(group, text=row.get("detail", ""), wraplength=225).pack(
+            ttk.Label(group, text=tr(row.get("detail", "")), wraplength=225).pack(
                 anchor="w"
             )
 
@@ -1511,7 +1521,7 @@ class Inspector(ttk.Frame):
                 if self.flush():
                     self.on_cable_table()
 
-            ttk.Button(self.body, text="Velg fra kabeltabell…", command=choose).pack(
+            ttk.Button(self.body, text=tr("Velg fra kabeltabell…"), command=choose).pack(
                 fill="x", pady=(6, 2)
             )
         basis = data.get("cable_basis")
@@ -1522,7 +1532,7 @@ class Inspector(ttk.Frame):
                 if value is not None:
                     if isinstance(value, (int, float)):
                         value = format(value, ".8g").replace(".", ",")
-                    ttk.Label(frame, text=f"{label} · {value}", wraplength=225).pack(
+                    ttk.Label(frame, text=f"{tr(label)} · {value}", wraplength=225).pack(
                         anchor="w", pady=1
                     )
 
@@ -1546,7 +1556,7 @@ class Inspector(ttk.Frame):
             finally:
                 self._building = False
             if removed:
-                self.on_message("Bekreft utløserdata på nytt etter endring av innstillingen.")
+                self.on_message(tr("Bekreft utløserdata på nytt etter endring av innstillingen."))
         self._product_draft = updated
         self._mark()
         return updated
@@ -1569,7 +1579,7 @@ class Inspector(ttk.Frame):
             for key, (field, variable, entry) in self._fields.items():
                 if key not in self._edited or key in self._inactive:
                     continue
-                label = field.label
+                label = tr(field.label)
                 value = field.read(variable.get())
                 if key == "_name":
                     name = value or ""
@@ -1630,5 +1640,5 @@ class Inspector(ttk.Frame):
         self.apply_button.state(["disabled"])
         self.revert_button.state(["disabled"])
         if notice:
-            self.on_message(notice)
+            self.on_message(tr(notice))
         return True

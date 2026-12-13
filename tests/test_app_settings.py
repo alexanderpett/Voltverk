@@ -10,18 +10,20 @@ from unittest.mock import patch
 
 from app_settings import AC_PRESET, DC_PRESET, LAYOUTS, edit_preferences, initial_project, preferences
 from engineering import state_of
+from localization import get_language, set_language, tr
 from main import App
 from project import example_project, validate_project
-from project_options import activate_scenario, edit_scenarios
+from project_options import activate_scenario, edit_basis, edit_scenarios
 from ups_operation import operating_mode
 
 
-def button(parent, label):
-    def walk(widget):
-        for child in widget.winfo_children():
-            yield child
-            yield from walk(child)
+def walk(widget):
+    for child in widget.winfo_children():
+        yield child
+        yield from walk(child)
 
+
+def button(parent, label):
     return next(w for w in walk(parent) if isinstance(w, ttk.Button) and w.cget("text") == label)
 
 
@@ -140,3 +142,70 @@ class SettingsWindowTests(unittest.TestCase):
         self.assertEqual(self.app.project, original)
         self.assertEqual(self.app.ribbon.scenario.get(), "Grunnstilling")
         self.assertFalse(activate_scenario(self.app, "Finnes ikke"))
+
+    def test_localized_project_defaults_and_scenario_identity(self):
+        self.addCleanup(set_language, get_language())
+        set_language("en")
+        self.app.preferences = preferences(dict(frequency=60, language="en"))
+        self.app.new()
+        dialog = next(w for w in self.root.winfo_children() if isinstance(w, tk.Toplevel))
+        self.assertEqual(dialog.title(), "New project")
+        form = dialog.defaults
+        form.layout.select("dc")
+        form._layout_changed()
+        dc = form.create("Lagre")
+        self.assertEqual(dc["name"], "Lagre")
+        self.assertNotIn("frequency", dc["nodes"][0]["data"])
+        self.assertNotIn("frequency", dc["settings"]["defaults"])
+        form.layout.select("network")
+        form._layout_changed()
+        button(dialog, tr("Opprett prosjekt")).invoke()
+        project = self.app.project
+        self.assertEqual(project["settings"]["defaults"]["frequency"], 60)
+        self.assertEqual(project["nodes"][0]["data"]["frequency"], 60)
+        self.assertEqual(project["nodes"][0]["data"]["network_profile"], AC_PRESET)
+        name = tr("Grunnstilling")
+        project["nodes"].append(dict(id="U1", name="Lagre", kind="ups", x=10, y=0, data={}))
+        project["settings"]["scenarios"] = {name: {"G1": "open"}}
+        window = edit_scenarios(self.app)
+        self.assertNotEqual(window.choice.get(), name)
+        window.choice.current(1)
+        window.choice.event_generate("<<ComboboxSelected>>")
+        window.filter.current(2)
+        window.filter.event_generate("<<ComboboxSelected>>")
+        self.root.update()
+        self.assertEqual(window.tree.get_children(), ("U1",))
+        self.assertEqual(window.tree.item("U1", "text"), "Lagre")
+        self.assertEqual(window.tree.set("U1", "state"), tr("Velg driftsform"))
+        window.tree.selection_set("U1")
+        self.root.update()
+        button(window, tr("Via bypass")).invoke()
+        button(window, tr("Bruk scenario")).invoke()
+        self.assertEqual(project["settings"]["scenario"], name)
+        self.assertEqual(project["settings"]["scenarios"], {name: {"G1": "open", "U1": "ups_bypass"}})
+
+    def test_localized_project_basis_validates_network_fields(self):
+        self.addCleanup(set_language, get_language())
+        set_language("de")
+        self.app.switch(initial_project(dict(frequency=60)))
+        edit_basis(self.app)
+        dialog = next(w for w in self.root.winfo_children() if isinstance(w, tk.Toplevel))
+        book = next(w for w in walk(dialog) if isinstance(w, ttk.Notebook))
+        book.select(1)
+        widgets = {w.winfo_name(): w for w in walk(dialog)}
+        system, frequency = widgets["system"], widgets["frequency"]
+        self.assertEqual(system.code, "AC3")
+        system.select("DC")
+        self.root.update()
+        self.assertFalse(frequency.winfo_ismapped())
+        system.select("AC1")
+        self.root.update()
+        self.assertTrue(frequency.winfo_ismapped())
+        frequency.set("0")
+        with patch("project_options.messagebox.showerror") as error:
+            button(dialog, tr("Bruk")).invoke()
+            self.assertIn(tr("Frekvens (Hz)"), error.call_args.args[1])
+        self.assertEqual(self.app.project["settings"]["defaults"]["system"], "AC3")
+        frequency.set("60")
+        button(dialog, tr("Bruk")).invoke()
+        self.assertEqual(self.app.project["settings"]["defaults"]["system"], "AC1")

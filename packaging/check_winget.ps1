@@ -50,11 +50,18 @@ try {
       if (!(Test-Path (Join-Path $folder $file))) { throw "Missing $file" }
     }
     Write-Host "Verified installation and executable hash. Requesting normal window launch."
+    # A fresh, isolated user profile tests the saved-language launch path.
+    # test_first_run.py exercises accepting and skipping the welcome screen.
+    $profileDir = Join-Path $env:RUNNER_TEMP 'Voltverk-Test-User'
+    $prefs = Join-Path $profileDir 'Voltverk'
+    New-Item -ItemType Directory -Path $prefs -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $prefs 'visning.json') -Value '{"program":{"setup_complete":true,"language":"en","country":"INT"}}' -Encoding ascii
+    $options = @{ LOCALAPPDATA = $profileDir }
     if ($DefaultExtraction) {
       # Bound the wait in case Windows requires interactive confirmation on this runner.
-      $launch = Start-ThreadJob -ArgumentList $launcher -ScriptBlock {
-        param($path)
-        Start-Process -FilePath $path -WorkingDirectory $env:RUNNER_TEMP -PassThru -ErrorAction Stop
+      $launch = Start-ThreadJob -ArgumentList $launcher,$options -ScriptBlock {
+        param($path,$options)
+        Start-Process -FilePath $path -WorkingDirectory $env:RUNNER_TEMP -Environment $options -PassThru -ErrorAction Stop
       }
       if (!(Wait-Job $launch -Timeout 45)) {
         Get-Process pwsh,Voltverk,pythonw -ErrorAction SilentlyContinue |
@@ -63,7 +70,7 @@ try {
       }
       $p = Receive-Job $launch -ErrorAction Stop
     } else {
-      $p = Start-Process -FilePath $launcher -WorkingDirectory $env:RUNNER_TEMP -PassThru
+      $p = Start-Process -FilePath $launcher -WorkingDirectory $env:RUNNER_TEMP -Environment $options -PassThru
     }
     Write-Host "Windows returned process $($p.Id). Waiting for the project window."
     try {

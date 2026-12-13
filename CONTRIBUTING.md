@@ -1,5 +1,8 @@
 # Bidra til Voltverk
 
+[Help translate Voltverk](locales/README.md) · [Rett en oversettelse uten å kode](locales/README.md)
+
+
 Opprett en feilrapport eller et funksjonsønske i Issues. En kollega skal kunne forstå hendelsen uten å kjenne ditt anlegg. Bruk syntetiske betegnelser, enheter og et minimalt diagram som gjenskaper problemet. Behold operatørtegninger, kursopptak, sertifikater og lisensierte standarddokumenter i prosjektets private arbeidsområde.
 
 Før en endring gjøres, beskriv hvilken arbeidsoppgave brukeren løser. Ved endring i beregninger oppgis metode, gyldighetsområde, enheter, forventet tall og grunnlag. En annen leser skal kunne gjenta kontrollen uavhengig. Bruk «Mangler grunnlag» når nødvendige inndata eller beregningsmetoden mangler.

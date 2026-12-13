@@ -6,6 +6,8 @@ from collections import Counter, defaultdict, deque
 from copy import deepcopy
 from tkinter import ttk
 
+from localization import tr
+
 from engineering import evaluate, state_of
 from native_layout import place_dialog, wrap_at_width
 from equipment_types import (component_caption, DRAW_TOOLS, draw_component, GEAR_GROUPS, GEAR_TOOLS,
@@ -35,8 +37,8 @@ def title_of(obj):
 
 def type_of(obj):
     if "source" in obj:
-        return "Intern forbindelse" if obj["data"].get("kind") == "wire" else "Kabel"
-    return component_caption(obj["kind"], obj["data"])
+        return tr("Intern forbindelse" if obj["data"].get("kind") == "wire" else "Kabel")
+    return tr(component_caption(obj["kind"], obj["data"]))
 
 
 def gear_choices(variant):
@@ -640,7 +642,7 @@ class CircuitEditor(tk.Toplevel):
         self.withdraw()
         self.transient(master.winfo_toplevel())
         self.read_only = read_only
-        self.title("Kursdata · Lesetilgang" if read_only else "Kursdata · Voltverk")
+        self.title(tr("Kursdata · Lesetilgang") if read_only else tr("Kursdata · Voltverk"))
         place_dialog(self, master, (1120, 790), (740, 490))
         self.session = CircuitDraft(project)
         self.endpoint_return = None
@@ -676,7 +678,7 @@ class CircuitEditor(tk.Toplevel):
         picker = ttk.Frame(self, padding=(12, 7))
         picker.pack(fill="x")
         picker.columnconfigure(1, weight=1)
-        ttk.Label(picker, text="Objekt i kretsen").grid(row=0, column=0, sticky="w", padx=(0, 7))
+        ttk.Label(picker, text=tr("Objekt i kretsen")).grid(row=0, column=0, sticky="w", padx=(0, 7))
         self.lookup = ttk.Combobox(picker, state="readonly", width=12)
         self.lookup.grid(row=0, column=1, sticky="ew")
         self.lookup.bind("<<ComboboxSelected>>", self._choose_from_list)
@@ -690,22 +692,22 @@ class CircuitEditor(tk.Toplevel):
         self.identity.columnconfigure(3, weight=2)
         self.name = tk.StringVar(self)
         self.tag = tk.StringVar(self)
-        ttk.Label(self.identity, text="Navn i tegningen").grid(
+        ttk.Label(self.identity, text=tr("Navn i tegningen")).grid(
             row=0, column=0, sticky="w", padx=(0, 6)
         )
         from field_guidance import guided_input
 
-        guided_input(self.identity, self.name, "_name", label="Navn i tegningen", width=1).grid(
+        guided_input(self.identity, self.name, "_name", label=tr("Navn i tegningen"), width=1).grid(
             row=0, column=1, sticky="ew"
         )
-        ttk.Label(self.identity, text="Identifikasjon").grid(
+        ttk.Label(self.identity, text=tr("Identifikasjon")).grid(
             row=0, column=2, sticky="w", padx=(16, 6)
         )
-        guided_input(self.identity, self.tag, "tag", label="Identifikasjon", width=1).grid(
+        guided_input(self.identity, self.tag, "tag", label=tr("Identifikasjon"), width=1).grid(
             row=0, column=3, sticky="ew"
         )
-        self.load_kind_label = ttk.Label(self.identity, text="Lasttype")
-        kinds = [f"{NAMES[k]} (lampe)" if k == "lamp" else NAMES[k] for k in LOAD_TYPES]
+        self.load_kind_label = ttk.Label(self.identity, text=tr("Lasttype"))
+        kinds = [tr("Belysningsarmatur (lampe)") if k == "lamp" else tr(NAMES[k]) for k in LOAD_TYPES]
         self.load_kind = ttk.Combobox(self.identity, state="readonly", values=kinds, width=1)
         self.load_kind_label.grid(row=1, column=0, sticky="w", padx=(0, 6), pady=(4, 0))
         self.load_kind.grid(row=1, column=1, sticky="ew", pady=(4, 0))
@@ -722,16 +724,16 @@ class CircuitEditor(tk.Toplevel):
         self.bottom.columnconfigure(0, weight=1)
         self.note.grid(row=0, column=0, sticky="w", padx=(0, 4))
         wrap_at_width(self.note, self.bottom, .5, 40)
-        self.cancel_button = ttk.Button(self.bottom, text="Avbryt", command=self.cancel)
+        self.cancel_button = ttk.Button(self.bottom, text=tr("Avbryt"), command=self.cancel)
         self.cancel_button.grid(row=0, column=3, padx=(4, 0))
         self.ok_button = ttk.Button(
             self.bottom, text="OK", command=self.accept, default="active"
         )
         self.ok_button.grid(row=0, column=2, padx=4)
         if read_only:
-            self.cancel_button.configure(text="Lukk")
+            self.cancel_button.configure(text=tr("Lukk"))
             self.ok_button.grid_remove()
-        ttk.Button(self.bottom, text="Beregn utkast · F5", command=self.calculate).grid(
+        ttk.Button(self.bottom, text=tr("Beregn utkast · F5"), command=self.calculate).grid(
             row=0, column=1, padx=4
         )
         self.body = ttk.Frame(self, padding=(12, 0, 12, 0))
@@ -744,16 +746,14 @@ class CircuitEditor(tk.Toplevel):
         return self.session.items[self.key]
 
     def _note(self, text="", error=False):
-        self.note.configure(text=text, foreground="#9c3925" if error else "#425f69")
+        self.note.configure(text=tr(text), foreground="#9c3925" if error else "#425f69")
 
     def _tab(self):
         if not self.cable:
             return self.book.current_title()
-        selected = self.book.select()
-        title = self.book.tab(selected, "text") if selected else ""
-        if self.cable and title == "Avansert":
-            return self.fields.active_section or title
-        return title
+        if self.book.select() == str(self.fields.pages["Avansert"]):
+            return self.fields.active_section or "Avansert"
+        return "Kabel"
 
     def _endpoint_navigation(self):
         from circuit_fields import ENDPOINT_TAB
@@ -774,7 +774,7 @@ class CircuitEditor(tk.Toplevel):
                     if node["kind"] in ("board", "source"):
                         source_key = ("node", node["id"])
                         label = node["data"].get("tag") or node.get("name") or node["id"]
-                        button = ttk.Button(page, text=f"Kildens kortslutningsdata · {label}",
+                        button = ttk.Button(page, text=tr("Kildens kortslutningsdata · {label}", label=label),
                                             command=lambda: self._open_endpoint_source(source_key))
                         button.cable_navigation = True
                         button.pack(anchor="w", padx=8, pady=(4, 0))
@@ -783,7 +783,7 @@ class CircuitEditor(tk.Toplevel):
         elif self.fields.is_upstream and self.endpoint_return:
             page = self.fields.pages.get("Kortslutningsdata")
             if page:
-                ttk.Button(page, text="Tilbake til kabelens kursende", command=self._return_from_source).pack(
+                ttk.Button(page, text=tr("Tilbake til kabelens kursende"), command=self._return_from_source).pack(
                     before=page.view, anchor="w", padx=8, pady=(4, 0))
 
     def _open_endpoint_source(self, key):
@@ -813,7 +813,7 @@ class CircuitEditor(tk.Toplevel):
         if not self.cable and self.book.open_title(title):
             return
         for tab in self.book.tabs():
-            if self.book.tab(tab, "text") == title:
+            if self.book.tab(tab, "text") == tr(title):
                 self.book.select(tab)
                 return
         if self.cable:
@@ -845,8 +845,8 @@ class CircuitEditor(tk.Toplevel):
             choices = gear_choices(variant)
             if choices:
                 label = "Vernetype" if variant in GEAR_GROUPS["Vern"] else "Brytertype"
-                self.gear_kind_label.configure(text=label)
-                self.gear_kind.configure(values=[DRAW_TOOLS[k] for k in choices])
+                self.gear_kind_label.configure(text=tr(label))
+                self.gear_kind.configure(values=[tr(DRAW_TOOLS[k]) for k in choices])
                 self.gear_kind.current(choices.index(variant))
                 self.gear_kind_label.grid()
                 self.gear_kind.grid()
@@ -880,7 +880,7 @@ class CircuitEditor(tk.Toplevel):
             )
             route = " / ".join(boards)
             device = " / ".join(devices)
-            self.heading.configure(text="Kursdata · " + (route or type_of(obj)))
+            self.heading.configure(text=tr("Kursdata · {route}", route=route or type_of(obj)))
             context = "   ·   ".join(
                 s
                 for s in (
@@ -895,7 +895,7 @@ class CircuitEditor(tk.Toplevel):
                 child.destroy()
 
             def action(title, callback):
-                button = ttk.Button(self.actions, text=title, command=callback)
+                button = ttk.Button(self.actions, text=tr(title), command=callback)
                 button.pack(side="left", padx=(4, 0))
                 return button
 
@@ -938,11 +938,11 @@ class CircuitEditor(tk.Toplevel):
                 details = self.fields.advanced_block("Dokumentasjon")
                 name_line = ttk.Frame(details, padding=6)
                 name_line.pack(fill="x")
-                ttk.Label(name_line, text="Navn i tegningen").pack(side="left", padx=(0, 8))
+                ttk.Label(name_line, text=tr("Navn i tegningen")).pack(side="left", padx=(0, 8))
                 from field_guidance import guided_input
                 guided_input(name_line, self.name, "_name", width=28).pack(side="left")
                 actions = self.fields.advanced_block("Kortslutning ved kursende")
-                ttk.Button(actions, text="Bekreft I²t-grunnlag…", command=self.confirm_energy).pack(
+                ttk.Button(actions, text=tr("Bekreft I²t-grunnlag…"), command=self.confirm_energy).pack(
                     anchor="w", padx=8, pady=(4, 0))
             else:
                 self.norm_page = ScrollableForm(self.book.page_parent(), horizontal=False)
@@ -1158,7 +1158,7 @@ class CircuitEditor(tk.Toplevel):
             self.results = evaluate(self.session.project)
         except (ValueError, ArithmeticError, RecursionError) as err:
             self.results = []
-            self.pending_message = f"Utkastet kan redigeres. Beregningen stoppet: {err}"
+            self.pending_message = tr("Utkastet kan redigeres. Beregningen stoppet: {err}", err=err)
 
     def _result_tab(self):
         if self.cable:
@@ -1183,7 +1183,7 @@ class CircuitEditor(tk.Toplevel):
             table, columns=tuple(cols), show="headings", height=5, selectmode="browse"
         )
         for k, (name, width) in cols.items():
-            self.tree.heading(k, text=name)
+            self.tree.heading(k, text=tr(name))
             self.tree.column(k, width=width, minwidth=65, stretch=k == "control")
         scroll = ttk.Scrollbar(table, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
@@ -1203,7 +1203,7 @@ class CircuitEditor(tk.Toplevel):
             ids = self.tree.selection()
             if ids:
                 row = self.rows[int(ids[0])]
-                self.detail.configure(text="\n".join([row["detail"], *rule_lines(row)]))
+                self.detail.configure(text="\n".join([tr(row["detail"]), *rule_lines(row)]))
 
         self.tree.bind("<<TreeviewSelect>>", detail)
         self._describe_row = detail
@@ -1220,8 +1220,8 @@ class CircuitEditor(tk.Toplevel):
                 "end",
                 iid=str(i),
                 values=(
-                    r["title"],
-                    STATUS.get(r["status"], r["status"]),
+                    tr(r["title"]),
+                    tr(STATUS.get(r["status"], r["status"])),
                     quantity(r, "actual"),
                     quantity(r, "limit"),
                 ),
@@ -1232,7 +1232,7 @@ class CircuitEditor(tk.Toplevel):
             self.tree.selection_set("0")
             self._describe_row()
         else:
-            self.detail.configure(text="Ingen objektkontroller i valgt driftsbilde.")
+            self.detail.configure(text=tr("Ingen objektkontroller i valgt driftsbilde."))
 
     def on_tab(self, event):
         if self.building or event.widget != self.book:
@@ -1278,8 +1278,8 @@ class CircuitEditor(tk.Toplevel):
                   and row["key"] in FIELDS and row["status"] != "skipped"]
         available = [row for row in checks if row.get("available_energy_binding")]
         if not available:
-            messagebox.showinfo("I²t-grunnlag", "\n\n".join(row["title"] + "\n" + row["detail"] for row in checks)
-                                or "Mangler grunnlag for dette kabelstrekket.", parent=self)
+            messagebox.showinfo(tr("I²t-grunnlag"), "\n\n".join(row["title"] + "\n" + row["detail"] for row in checks)
+                                or tr("Mangler grunnlag for dette kabelstrekket."), parent=self)
             return
         for row in available:
             b = row["available_energy_binding"]
@@ -1296,7 +1296,7 @@ class CircuitEditor(tk.Toplevel):
                       f"{settings}\n{ranges}\n\nGrunnlag: {b['energy_ref']}\n"
                       f"Dekker øvre total I²t = {fmt(b['energy'])} A²s alle feilområdene ovenfor, med denne "
                       f"verninnstillingen og dokumentert {conditions}, ved total brytetid ≤ 5 s og de oppgitte temperaturgrensene?")
-            if messagebox.askyesno("Bekreft I²t-grunnlag", prompt, parent=self, default="no"):
+            if messagebox.askyesno(tr("Bekreft I²t-grunnlag"), prompt, parent=self, default="no"):
                 bind_energy(self.obj["data"], row)
         self.results = None
         self.render("Kontroller")
@@ -1308,7 +1308,7 @@ class CircuitEditor(tk.Toplevel):
 
         sub = tk.Toplevel(self)
         sub.transient(self)
-        sub.title("Arv og kontrollvalg · " + title_of(self.obj))
+        sub.title(tr("Arv og kontrollvalg · {name}", name=title_of(self.obj)))
         sub.geometry(
             f"{min(620, self.winfo_screenwidth() - 60)}x{min(700, self.winfo_screenheight() - 90)}"
         )
@@ -1338,8 +1338,8 @@ class CircuitEditor(tk.Toplevel):
                 saved.append((obj.get("name", ""), obj["data"]))
                 sub.destroy()
 
-        ttk.Button(buttons, text="Avbryt", command=sub.destroy).pack(side="right")
-        ttk.Button(buttons, text="Bruk i utkast", command=accept).pack(
+        ttk.Button(buttons, text=tr("Avbryt"), command=sub.destroy).pack(side="right")
+        ttk.Button(buttons, text=tr("Bruk i utkast"), command=accept).pack(
             side="right", padx=6
         )
         sub.bind("<Escape>", lambda _: sub.destroy())
@@ -1394,7 +1394,7 @@ class CircuitEditor(tk.Toplevel):
         if self.read_only:
             return
         manufacturer = self.cable.manufacturer.get() if self.cable else ""
-        if manufacturer in ("Alle fabrikater", "Ikke oppgitt"):
+        if manufacturer in (tr("Alle fabrikater"), tr("Ikke oppgitt")):
             manufacturer = ""
 
         def choose():

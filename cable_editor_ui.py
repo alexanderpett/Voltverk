@@ -4,6 +4,8 @@ import tkinter as tk
 from dataclasses import replace
 from tkinter import ttk
 
+from localization import tr
+
 from cable_catalog import GENERAL, WIRE_A1, WIRE_B1
 from cable_table import cable_manufacturer, cable_manufacturers
 from cable_overview import METRIC_HINTS, cable_overview, installed_conductor_limit
@@ -47,7 +49,7 @@ SHORT_METHODS = {
 
 def number_text(value, places=2):
     if value is None:
-        return "Uavklart"
+        return tr("Uavklart")
     threshold = 10 ** -places
     if 0 < abs(value) < threshold:
         boundary = format(threshold, f".{places}f").replace(".", ",")
@@ -62,7 +64,7 @@ class CablePage:
         self.main_page = ScrollableForm(notebook, horizontal=False)
         self.main_page.view = self.main_page.canvas
         self.main_page.help_text = tk.StringVar(self.main_page)
-        notebook.add(self.main_page, text="Kabel")
+        notebook.add(self.main_page, text=tr("Kabel"))
         self.outputs = {}
         self.route_rows = {}
         self.body = ttk.Frame(self.main_page.content, padding=(10, 10))
@@ -70,11 +72,11 @@ class CablePage:
 
         identity = ttk.Frame(self.body)
         identity.grid(row=0, column=0, columnspan=3, sticky="ew", pady=(0, 12))
-        ttk.Label(identity, text="Identifikasjon").pack(side="left", padx=(0, 12))
-        self.identifier = guided_input(identity, editor.tag, "tag", label="Identifikasjon",
-                                       prompt="Kabeltag", width=34)
+        ttk.Label(identity, text=tr("Identifikasjon")).pack(side="left", padx=(0, 12))
+        self.identifier = guided_input(identity, editor.tag, "tag", label=tr("Identifikasjon"),
+                                       prompt=tr("Kabeltag"), width=34)
         self.identifier.pack(side="left")
-        self.install = ttk.LabelFrame(self.body, text="Referanseinstallasjonsmetode", padding=8)
+        self.install = ttk.LabelFrame(self.body, text=tr("Referanseinstallasjonsmetode"), padding=8)
         self.install.columnconfigure(0, weight=1)
         self.operating = ttk.Frame(self.body, padding=(6, 8))
         self.operating.columnconfigure(0, weight=1)
@@ -84,7 +86,7 @@ class CablePage:
         self.rating_note.grid(row=6, column=0, columnspan=3, sticky="ew", pady=(4, 0))
         self.rating_note.bind("<Configure>", lambda e: self.rating_note.configure(wraplength=max(40, e.width)))
         self.voltage = ttk.Frame(self.body)
-        drop = ttk.LabelFrame(self.voltage, text="Spenningsfall", padding=8)
+        drop = ttk.LabelFrame(self.voltage, text=tr("Spenningsfall"), padding=8)
         drop.pack(fill="x")
         drop.columnconfigure(0, weight=1)
         for row, metric in enumerate(VOLTAGE_DROP):
@@ -97,29 +99,29 @@ class CablePage:
         self.pairs = ttk.Frame(supply)
         self.pairs.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(7, 0))
 
-        self.product = ttk.LabelFrame(self.body, text="Kabeltype / lederløsning", padding=8)
+        self.product = ttk.LabelFrame(self.body, text=tr("Kabeltype / lederløsning"), padding=8)
         self.product.columnconfigure(1, weight=1)
         obj = editor.obj
         basis = obj["data"].get("cable_basis") or obj["data"].get("cable_product") or {}
         manufacturer = cable_manufacturer(basis)
         brands = cable_manufacturers(editor.session.project)
-        initial = manufacturer or ("Ikke oppgitt" if basis else "Alle fabrikater")
-        choices = list(dict.fromkeys((initial, "Alle fabrikater", *brands)))
+        initial = manufacturer or (tr("Ikke oppgitt") if basis else tr("Alle fabrikater"))
+        choices = list(dict.fromkeys((initial, tr("Alle fabrikater"), *brands)))
         self.manufacturer = tk.StringVar(self.product, initial)
-        ttk.Label(self.product, text="Fabrikat").grid(row=0, column=0, sticky="w", padx=(0, 8))
+        ttk.Label(self.product, text=tr("Fabrikat")).grid(row=0, column=0, sticky="w", padx=(0, 8))
         self.brand_box = ttk.Combobox(self.product, textvariable=self.manufacturer,
                                       state="readonly", values=choices, width=14)
         self.brand_box.grid(row=0, column=1, sticky="ew")
         self.brand_box.bind("<<ComboboxSelected>>", lambda _: editor.pick_cable())
-        ttk.Button(self.product, text="Valg av kabel…", command=editor.pick_cable).grid(
+        ttk.Button(self.product, text=tr("Valg av kabel…"), command=editor.pick_cable).grid(
             row=0, column=2, sticky="ew", padx=(6, 0))
         self.product_name = ttk.Label(self.product, justify="left", width=1)
         self.product_name.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(7, 0))
         self.product_name.configure(text=basis.get("name") or (
-            "Manuelt angitte kabeldata" if any(obj["data"].get(k) is not None for k in ("area", "iz", "rho"))
-            else "Ingen kabel valgt"))
+            tr("Manuelt angitte kabeldata") if any(obj["data"].get(k) is not None for k in ("area", "iz", "rho"))
+            else tr("Ingen kabel valgt")))
         self.product_name.bind("<Configure>", lambda e: self.product_name.configure(wraplength=max(40, e.width)))
-        self.data_button = ttk.Button(self.product, text="Data…", command=editor.cable_data)
+        self.data_button = ttk.Button(self.product, text=tr("Data…"), command=editor.cable_data)
         self.data_button.grid(row=1, column=2, sticky="e", pady=(7, 0))
         self.data_button.cable_navigation = True
         self.help = ttk.Label(self.body, textvariable=self.main_page.help_text, justify="left",
@@ -149,7 +151,7 @@ class CablePage:
 
     def _output(self, parent, row, metric):
         key, title, unit = metric
-        label = ttk.Label(parent, text=title, justify="left", wraplength=150)
+        label = ttk.Label(parent, text=tr(title), justify="left", wraplength=150)
         label.grid(row=row, column=0, sticky="w", padx=(0, 5), pady=3)
         var = self.outputs[key] = tk.StringVar(parent, "—")
         cell = tk.Label(parent, textvariable=var, width=8, anchor="e", padx=3,
@@ -157,7 +159,7 @@ class CablePage:
         cell.grid(row=row, column=1, sticky="ew", pady=3)
         ttk.Label(parent, text=unit, width=3).grid(row=row, column=2, sticky="w", padx=(4, 0))
         for widget in (cell, label):
-            widget.bind("<Enter>", lambda _, k=key: self.main_page.help_text.set(METRIC_HINTS.get(k, "")))
+            widget.bind("<Enter>", lambda _, k=key: self.main_page.help_text.set(tr(METRIC_HINTS.get(k, ""))))
             widget.bind("<Leave>", lambda _: self.main_page.help_text.set(""))
 
     def add_field(self, fields, field):
@@ -170,7 +172,7 @@ class CablePage:
             group.columnconfigure(0, weight=1)
             self.route_rows[key] = group
             title = ROUTE_LABELS[key]
-            ttk.Label(group, text=title).grid(row=0, column=0, sticky="w")
+            ttk.Label(group, text=tr(title)).grid(row=0, column=0, sticky="w")
         else:
             row, title, unit = {
                 "ambient_temp": (0, "Omgivelsestemperatur", "°C"),
@@ -178,20 +180,21 @@ class CablePage:
                 "length": (2, "Lengde", "m"),
             }[key]
             group = self.operating
-            ttk.Label(group, text=title, wraplength=150).grid(row=row, column=0, sticky="w", padx=(0, 5), pady=3)
+            ttk.Label(group, text=tr(title), wraplength=150).grid(row=row, column=0, sticky="w", padx=(0, 5), pady=3)
             if unit:
                 ttk.Label(group, text=unit, width=3).grid(row=row, column=2, sticky="w", padx=(4, 0))
         basis = fields.data.get("cable_basis") or {}
         current = cable_field_initial(key, fields.data)
         if key == "installation":
             inherited = fields.input_context.get(key) or basis.get("installation")
-            automatic = SHORT_METHODS.get(inherited, inherited) or "Fra matevei / kabeltabell"
+            automatic = SHORT_METHODS.get(inherited, inherited) or tr("Fra matevei / kabeltabell")
             field = replace(field, choices=tuple(
-                (value, (f"Automatisk · {automatic}" if inherited else automatic) if not value
+                (value, (tr("Automatisk · {method}", method=tr(automatic)) if inherited else automatic) if not value
                  else SHORT_METHODS.get(value, name)) for value, name in field.choices))
         elif key == "cable_grouping" and basis.get("grouping"):
-            field = replace(field, choices=tuple((v, name if v else "Automatisk · " + str(basis["grouping"]))
+            field = replace(field, choices=tuple((v, name if v else tr("Automatisk · {method}", method=tr(str(basis["grouping"]))))
                                                   for v, name in field.choices))
+        field = field.for_display()
         display = field.display(current)
         options = [name for _, name in field.choices] if field.choices else None
         if options is not None and current not in (None, "") and not display:
@@ -201,21 +204,21 @@ class CablePage:
         hint = None
         if key == "cable_extra_factor":
             prompt = "1"
-            hint = "Ekstra faktor som multipliseres med den samlede faktoren for tabell og forlegning. Tomt felt bruker 1."
+            hint = tr("Ekstra faktor som multipliseres med den samlede faktoren for tabell og forlegning. Tomt felt bruker 1.")
         if key == "cable_e_circuits":
-            prompt = "Angi antall per bro eller stige"
-            hint = "Oppgi det største antallet belastede kurser på én bro eller stige."
+            prompt = tr("Angi antall per bro eller stige")
+            hint = tr("Oppgi det største antallet belastede kurser på én bro eller stige.")
             # Older grouping descriptions can refer to the whole route.
             grouping = fields.data.get("cable_grouping") or basis.get("grouping")
             method = (cable_field_initial("installation", fields.data)
                       or fields.input_context.get("installation") or basis.get("installation"))
             if current in (None, "") and method == "E" and grouping:
-                prompt = f"Tidligere gruppering · {grouping}"
-                hint = f"Tidligere gruppering «{grouping}» må kontrolleres. {hint}"
+                prompt = tr("Tidligere gruppering · {grouping}", grouping=grouping)
+                hint = tr("Tidligere gruppering «{grouping}» må kontrolleres. {hint}", grouping=grouping, hint=hint)
         if key == "ambient_temp" and current is None and basis.get("temperature") is not None:
-            prompt = str(basis["temperature"]).replace(".", ",") + " · tabell"
+            prompt = tr("{temp} · tabell", temp=str(basis["temperature"]).replace(".", ","))
         var = tk.StringVar(group, display)
-        widget = guided_input(group, var, key, label=title, choices=options, numeric=field.numeric,
+        widget = guided_input(group, var, key, label=tr(title), choices=options, numeric=field.numeric,
                               data=fields.data, effective=fields.input_context, kind="edge",
                               suggestions=SUGGESTIONS.get(key, ()),
                               width=1 if is_route else 8, on_help=self.main_page.help_text.set,
@@ -264,11 +267,11 @@ class CablePage:
             rating = next((r for r in rows if (r["scope"], r["id"], r["key"]) ==
                            ("edge", edge["id"], "ampacity") and r["status"] == "pending"), {})
             reason = rating.get("detail", "").partition(" Grunnlag:")[0]
-        self.rating_note.configure(text=reason)
+        self.rating_note.configure(text=tr(reason))
         for child in self.pairs.winfo_children():
             child.destroy()
         voltages = result.get("voltages") or {}
-        ttk.Label(self.pairs, text="Spenninger ved kabelenden", foreground="#37535f").grid(
+        ttk.Label(self.pairs, text=tr("Spenninger ved kabelenden"), foreground="#37535f").grid(
             row=0, column=0, columnspan=2, sticky="w", pady=(0, 3))
         for row, (name, value) in enumerate(voltages.items(), 1):
             ttk.Label(self.pairs, text=name).grid(row=row, column=0, sticky="w", padx=(0, 14))

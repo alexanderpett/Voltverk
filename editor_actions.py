@@ -9,9 +9,10 @@ from math import ceil
 from tkinter import messagebox, ttk
 from uuid import uuid4
 
+from localization import tr
 from native_layout import ui_font
 from project import new_project, validate_project
-from equipment_types import NAMES, remap_node_references
+from equipment_types import NAMES, component_caption, remap_node_references
 from febdok_network import import_records, remap_imports, update_import_links
 
 CLIP_FORMAT = "voltverk/utvalg-1"
@@ -202,13 +203,13 @@ def tree_structure(project):
 def find_object(master, project, *, roots=None):
     """Find objects by identifiers or description, with their distribution for context."""
     dialog = tk.Toplevel(master)
-    dialog.title("Velg foranliggende nett" if roots is not None else "Finn objekt eller kurs")
+    dialog.title(tr("Velg foranliggende nett") if roots is not None else tr("Finn objekt eller kurs"))
     dialog.transient(master)
     dialog.geometry("760x420")
     content = ttk.Frame(dialog, padding=12)
     content.pack(fill="both", expand=True)
     query = tk.StringVar(dialog)
-    ttk.Label(content, text="Søk etter type, tag, kursnummer, navn eller fordeling").pack(anchor="w")
+    ttk.Label(content, text=tr("Søk etter type, tag, kursnummer, navn eller fordeling")).pack(anchor="w")
     entry = ttk.Entry(content, textvariable=query)
     entry.pack(fill="x", pady=(3, 8))
     pane = ttk.Frame(content)
@@ -216,7 +217,7 @@ def find_object(master, project, *, roots=None):
     tree = ttk.Treeview(pane, columns=("type", "tag", "name", "board"), show="headings", selectmode="browse")
     for key, heading, width in (("type", "Type", 158), ("tag", "Tag / ID", 155),
                                 ("name", "Navn", 220), ("board", "Fordeling", 155)):
-        tree.heading(key, text=heading)
+        tree.heading(key, text=tr(heading))
         tree.column(key, width=width, minwidth=60)
     scroll = ttk.Scrollbar(pane, command=tree.yview)
     tree.configure(yscrollcommand=scroll.set)
@@ -234,11 +235,11 @@ def find_object(master, project, *, roots=None):
         if permitted is not None and (not iid.startswith("node:") or obj["id"] not in permitted):
             continue
         kind = NAMES.get(obj.get("kind")) or ("Intern forbindelse" if data.get("kind") == "wire" else "Kabel")
-        if obj.get("kind") == "source" and data.get("source_type") == "generator":
-            kind = "Generator"
-        values = (kind, data.get("tag") or obj["id"], obj.get("name") or label, board)
+        caption = component_caption(obj["kind"], data) if obj.get("kind") in NAMES else kind
+        values = (tr(caption), data.get("tag") or obj["id"], obj.get("name") or label, board)
         aliases = SEARCH_ALIASES.get(obj.get("kind"), ())
-        terms = (*values, *aliases, obj["id"], data.get("course_no", ""),
+        # Old searches still work when a different UI language is selected.
+        terms = (*values, caption, kind, tr(kind), *aliases, obj["id"], data.get("course_no", ""),
                  data.get("description", ""), data.get("model", ""))
         records.append((iid, values, " ".join(map(str, terms)).casefold()))
     result = []
@@ -264,12 +265,12 @@ def find_object(master, project, *, roots=None):
         if matches:
             tree.selection_set(matches[0])
             tree.focus(matches[0])
-        status.set(f"{len(matches)} treff")
+        status.set(tr("{count} treff", count=len(matches)))
         choose.configure(state="normal" if matches else "disabled")
 
-    choose = ttk.Button(buttons, text="Velg" if roots is not None else "Vis i tegning", command=accept)
+    choose = ttk.Button(buttons, text=tr("Velg") if roots is not None else tr("Vis i tegning"), command=accept)
     choose.pack(side="right")
-    ttk.Button(buttons, text="Avbryt", command=dialog.destroy).pack(side="right", padx=6)
+    ttk.Button(buttons, text=tr("Avbryt"), command=dialog.destroy).pack(side="right", padx=6)
     query.trace_add("write", filter_list)
     filter_list()
     dialog.bind("<Escape>", lambda e: dialog.destroy())
@@ -436,7 +437,7 @@ class EditorMixin:
         self.editor_sync_tree()
         self.refresh_inspector()
         if len(items) > 1:
-            self.note(f"{len(items)} objekter valgt.")
+            self.note(tr("{count} objekter valgt.", count=len(items)))
         return True
 
     def editor_select_all(self):
@@ -463,9 +464,9 @@ class EditorMixin:
             return "break"
         menu = tk.Menu(self.root, tearoff=False)
         if iid and len(self.selected_items) == 1:
-            menu.add_command(label="Åpne kurs…", command=self.open_circuit)
+            menu.add_command(label=tr("Åpne kurs…"), command=self.open_circuit)
             if self.item().get("kind") in ("load", "motor", "lamp", "socket"):
-                menu.add_command(label="Koble last til ledig avgang…", command=self.connect_spare)
+                menu.add_command(label=tr("Koble last til ledig avgang…"), command=self.connect_spare)
             menu.add_separator()
         for text, fn in (
             ("Klipp ut", self.editor_cut),
@@ -474,7 +475,7 @@ class EditorMixin:
             ("Dupliser utvalg", self.editor_duplicate),
             ("Slett utvalg…", self.editor_delete),
         ):
-            menu.add_command(label=text, command=fn)
+            menu.add_command(label=tr(text), command=fn)
         if getattr(self, "_object_popup", None):
             self._object_popup.destroy()
         self._object_popup = menu
@@ -497,19 +498,19 @@ class EditorMixin:
             self._drawing_popup.destroy()
         menu = self._drawing_popup = tk.Menu(self.root, tearoff=False)
         if hit and len(self.selected_items) == 1:
-            menu.add_command(label="Åpne kurs…", command=self.open_circuit)
+            menu.add_command(label=tr("Åpne kurs…"), command=self.open_circuit)
         if self.selected_items:
-            menu.add_command(label="Kopier", command=self.editor_copy, accelerator="Ctrl+C")
+            menu.add_command(label=tr("Kopier"), command=self.editor_copy, accelerator="Ctrl+C")
         if not self.is_reader():
             if self.selected_items:
-                menu.add_command(label="Klipp ut", command=self.editor_cut, accelerator="Ctrl+X")
+                menu.add_command(label=tr("Klipp ut"), command=self.editor_cut, accelerator="Ctrl+X")
                 if any(kind == "node" for kind, _ in self.selected_items):
-                    menu.add_command(label="Roter 90°", command=self.rotate_selection, accelerator="R")
+                    menu.add_command(label=tr("Roter 90°"), command=self.rotate_selection, accelerator="R")
                 elif len(self.selected_items) == 1:
-                    menu.add_command(label="Rett linje", command=self.drawing.straighten_route)
-                    menu.add_command(label="Automatisk linjeføring", command=self.drawing.reset_route)
-            menu.add_command(label="Lim inn her", command=lambda: self.editor_paste(anchor))
-        menu.add_command(label="Tilpass tegning", command=self.drawing.fit, accelerator="F")
+                    menu.add_command(label=tr("Rett linje"), command=self.drawing.straighten_route)
+                    menu.add_command(label=tr("Automatisk linjeføring"), command=self.drawing.reset_route)
+            menu.add_command(label=tr("Lim inn her"), command=lambda: self.editor_paste(anchor))
+        menu.add_command(label=tr("Tilpass tegning"), command=self.drawing.fit, accelerator="F")
         try:
             menu.tk_popup(event.x_root, event.y_root)
         finally:
@@ -529,15 +530,20 @@ class EditorMixin:
         extra = sum(node["id"] not in nodes for node in fragment["nodes"])
         warnings = []
         if lost:
-            count = "1 forbindelse" if lost == 1 else f"{lost} forbindelser"
-            warnings.append(f"{count} med tilhørende kabeldata slettes og blir borte ved innliming.")
+            if lost == 1:
+                warnings.append(tr("1 forbindelse med tilhørende kabeldata slettes og blir borte ved innliming."))
+            else:
+                warnings.append(tr("{count} forbindelser med tilhørende kabeldata slettes og blir borte ved innliming.",
+                                   count=lost))
         if extra:
-            count = "1 symbol" if extra == 1 else f"{extra} symboler"
-            warnings.append(f"Innliming lager kopier av {count} utenfor utvalget.")
+            if extra == 1:
+                warnings.append(tr("Innliming lager kopier av 1 symbol utenfor utvalget."))
+            else:
+                warnings.append(tr("Innliming lager kopier av {count} symboler utenfor utvalget.", count=extra))
         if not warnings:
             return True
-        warnings.append("Dra utvalget for å flytte det med forbindelsene i behold.\n\nKlippe ut likevel?")
-        return messagebox.askyesno("Klipp ut deler av en kurs", "\n".join(warnings),
+        warnings.extend((tr("Dra utvalget for å flytte det med forbindelsene i behold."), "", tr("Klippe ut likevel?")))
+        return messagebox.askyesno(tr("Klipp ut deler av en kurs"), "\n".join(warnings),
                                    icon="warning", default="no", parent=self.root)
 
     def editor_copy(self, *, cutting=False):
@@ -555,9 +561,10 @@ class EditorMixin:
             self.root.clipboard_clear()
             self.root.clipboard_append(text)
         except tk.TclError:
-            self.note("Utklippstavlen er utilgjengelig.")
+            self.note(tr("Utklippstavlen er utilgjengelig."))
             return
-        self.note(f"Kopierte {len(fragment['nodes'])} symboler og {len(fragment['edges'])} forbindelser.")
+        self.note(tr("Kopierte {nodes} symboler og {edges} forbindelser.",
+                     nodes=len(fragment["nodes"]), edges=len(fragment["edges"])))
         return True
 
     def _insert_fragment(self, fragment, anchor=None):
@@ -600,9 +607,9 @@ class EditorMixin:
             if self._insert_fragment(fragment, anchor) is False:
                 return
         except (tk.TclError, ValueError, TypeError, OverflowError, RecursionError):
-            self.note("Utklippstavlen inneholder ikke et gyldig Voltverk-utvalg.")
+            self.note(tr("Utklippstavlen inneholder ikke et gyldig Voltverk-utvalg."))
             return
-        self.note("Utvalget er limt inn. Dra et valgt symbol for å flytte gruppen.")
+        self.note(tr("Utvalget er limt inn. Dra et valgt symbol for å flytte gruppen."))
 
     def editor_duplicate(self):
         if self.selected_items and self.inspector.flush():
@@ -640,8 +647,8 @@ class EditorMixin:
             e["id"] for e in self.project["edges"] if e["source"] in nodes or e["target"] in nodes
         )
         if not cutting and not messagebox.askyesno(
-            "Slett utvalg",
-            f"Slette {len(nodes)} symboler og {len(edges)} forbindelser?",
+            tr("Slett utvalg"),
+            tr("Slette {nodes} symboler og {edges} forbindelser?", nodes=len(nodes), edges=len(edges)),
             parent=self.root,
         ):
             return

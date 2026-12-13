@@ -83,7 +83,8 @@ PackageLocale: en-US
 ShortDescription: Draw single-line diagrams and analyse electrical distribution networks.
 Description: >-
   Voltverk is an open-source Windows application for cable sizing, short-circuit calculations,
-  protection coordination and arc flash studies. The application interface is in Norwegian.
+  protection coordination and arc flash studies. The Norwegian interface includes draft
+  translations in English, Swedish, Danish and German.
   This is an early release. Independently verify inputs and results before using them for design.
 Tags:
 - arc-flash

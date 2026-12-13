@@ -1,6 +1,8 @@
 """Read-only operating quantities at a selected distribution board."""
 from math import isfinite
 
+from localization import tr
+
 from cable_overview import cable_overview
 from engineering import active_edges
 
@@ -8,7 +10,7 @@ from engineering import active_edges
 def reading(value, unit=""):
     if isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value):
         return format(value, ".6g").replace(".", ",") + (" " + unit if unit else "")
-    return "Uavklart"
+    return tr("Uavklart")
 
 
 def board_summary(rows, effective):
@@ -18,28 +20,28 @@ def board_summary(rows, effective):
     board = next((r for r in rows if r["key"] == "capacity" and r.get("status") != "skipped"), {})
     system = effective.get("system")
     current = board.get("current_a")
-    result = [("Belastningsstrøm Ib", reading(current, "A"))]
+    result = [(tr("Belastningsstrøm Ib"), reading(current, "A"))]
     phases = board.get("phase_currents_a") or board.get("modeled_phase_currents_a") or {}
     if phases and system != "DC":
         connection = board.get("phase_connection")
         if connection and connection not in ("LN", "LL"):
-            result.append(("Fasekobling i beregningen", "L1–L2–L3" if connection == "ABC"
+            result.append((tr("Fasekobling i beregningen"), "L1–L2–L3" if connection == "ABC"
                            else connection.replace("-", "–")))
-        title = "Sammenlagret strøm" if board.get("phase_currents_a") else "Tegnet last alene"
+        title = tr("Sammenlagret strøm") if board.get("phase_currents_a") else tr("Tegnet last alene")
         result.append((title, "   ".join(
             f"{phase}  {reading(phases[phase], 'A')}" for phase in ("L1", "L2", "L3") if phase in phases
         )))
         if board.get("nominal_ln_voltage") and "N" in phases:
-            result.append(("Strøm i nøytralleder" if board.get("phase_currents_a") else "Nøytralstrøm i tegnet last",
+            result.append((tr("Strøm i nøytralleder") if board.get("phase_currents_a") else tr("Nøytralstrøm i tegnet last"),
                            reading(phases["N"], "A")))
     elif system == "AC3" and current is not None:
-        result.append(("L1 = L2 = L3 (balansert modell)", reading(current, "A")))
+        result.append((tr("L1 = L2 = L3 (balansert modell)"), reading(current, "A")))
     p, s = board.get("active_kw"), board.get("apparent_kva")
-    result.append(("Aktiv effekt P", reading(p, "kW")))
+    result.append((tr("Aktiv effekt P"), reading(p, "kW")))
     if system in ("AC1", "AC3"):
-        result.append(("Tilsynelatende effekt S", reading(s, "kVA")))
-        result.append(("Effektfaktor cos φ", reading(p / s if p is not None and s else None)))
-    result.append(("Strømreserve", reading(board.get("margin_a"), "A")))
+        result.append((tr("Tilsynelatende effekt S"), reading(s, "kVA")))
+        result.append((tr("Effektfaktor cos φ"), reading(p / s if p is not None and s else None)))
+    result.append((tr("Strømreserve"), reading(board.get("margin_a"), "A")))
     return result
 
 
@@ -51,31 +53,31 @@ def board_supply(project, ident, results):
     if len(incoming) == 1:
         edge = incoming[0]
         source = nodes.get(edge["source"], {})
-        rows.append(("Mates fra", source.get("data", {}).get("tag") or source.get("name") or edge["source"]))
+        rows.append((tr("Mates fra"), source.get("data", {}).get("tag") or source.get("name") or edge["source"]))
         if edge["data"].get("kind", "cable") == "cable":
-            rows.append(("Tilførselskabel", edge["data"].get("tag") or edge["id"]))
+            rows.append((tr("Tilførselskabel"), edge["data"].get("tag") or edge["id"]))
             cable = cable_overview(project, edge, results)
-            rows.append(("Strømføringsevne Iz", reading(cable["iz_a"], "A")))
+            rows.append((tr("Strømføringsevne Iz"), reading(cable["iz_a"], "A")))
             overload = next((r for r in results if r["scope"] == "edge" and r["id"] == edge["id"]
                              and r["key"] == "protection" and r.get("status") != "skipped"), {})
             device = nodes.get(overload.get("device_id"), {})
             if device:
-                rows.append(("Vern for tilførselskabel", device["data"].get("tag") or device["name"]))
+                rows.append((tr("Vern for tilførselskabel"), device["data"].get("tag") or device["name"]))
                 symbol = overload.get("rating_symbol") or "In"
-                rows.append(("Innstilt strøm Ir" if symbol == "Ir" else "Merkestrøm In",
+                rows.append((tr("Innstilt strøm Ir") if symbol == "Ir" else tr("Merkestrøm In"),
                              reading(overload.get("device_rating_a"), "A")))
             for pair, voltage in cable["voltages"].items():
-                rows.append((f"Spenning {pair}", reading(voltage, "V")))
+                rows.append((tr("Spenning {pair}", pair=pair), reading(voltage, "V")))
     else:
         has_incoming = any(e["target"] == ident for e in project["edges"])
-        rows.append(("Innmating", "Ingen entydig aktiv matevei" if has_incoming else "Ingen innkommende forbindelse i tegningen"))
+        rows.append((tr("Innmating"), tr("Ingen entydig aktiv matevei") if has_incoming else tr("Ingen innkommende forbindelse i tegningen")))
 
     fault_currents = {}
     for row in results:
         if (row["scope"], row["id"], row["key"]) != ("node", ident, "ac_fault") or row.get("status") == "skipped":
             continue
         bounds = row.get("fault_bounds_a") or {}
-        for key, title in (("max", "Ik3p maks"), ("min", "Ik3p min")):
+        for key, title in (("max", tr("Ik3p maks")), ("min", "Ik3p min")):
             if bounds.get(key) is not None:
                 fault_currents[title] = bounds[key]
         if bounds:

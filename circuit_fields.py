@@ -7,6 +7,8 @@ from dataclasses import dataclass, replace
 from math import isfinite
 from tkinter import ttk
 
+from localization import tr
+
 from board_overview import board_summary, board_supply
 from component_forms import (CONTEXT_CHOICES, SUGGESTIONS, inactive_fields, inherited_network,
                              refresh_inheritance, show_required, switch_state_field)
@@ -95,9 +97,9 @@ class SignedNumber(Field):
         try:
             value = float(text.replace(",", "."))
         except ValueError:
-            raise ValueError("Skriv inn et tall.") from None
+            raise ValueError(tr("Skriv inn et tall.")) from None
         if not isfinite(value):
-            raise ValueError("Skriv inn et endelig tall.")
+            raise ValueError(tr("Skriv inn et endelig tall."))
         return value
 
 
@@ -109,7 +111,7 @@ class PositiveCount(Field):
         if value is None:
             return None
         if not value.is_integer():
-            raise ValueError("Oppgi et helt antall.")
+            raise ValueError(tr("Oppgi et helt antall."))
         return int(value)
 
 
@@ -269,7 +271,7 @@ def feed_choices(project, own_id, current):
         for n in permitted
     ]
     if isinstance(current, str) and current and current not in {key for key, _ in rows}:
-        label = "Utenfor valgbare matinger" if current in nodes else "Slettet referanse"
+        label = tr("Utenfor valgbare matinger") if current in nodes else tr("Slettet referanse")
         rows.append((current, f"{label}  [{current}]"))
     return sorted(rows, key=lambda item: (item[0] not in incoming, item[1].casefold()))
 
@@ -794,14 +796,14 @@ def _number(value, unit=""):
         try:
             value = float(value.replace(",", "."))
         except ValueError:
-            return "Uavklart"
+            return tr("Uavklart")
     if (
         isinstance(value, (int, float))
         and not isinstance(value, bool)
         and isfinite(value)
     ):
         return format(value, ".6g").replace(".", ",") + (" " + unit if unit else "")
-    return "Uavklart"
+    return tr("Uavklart")
 
 
 def installed_cable_summary(data, effective):
@@ -898,7 +900,7 @@ class _Page(ttk.Frame):
             block.grid(row=idx // count, column=idx % count, sticky="new", padx=4, pady=3)
 
     def block(self, title):
-        frame = ttk.LabelFrame(self.content, text=title, padding=(9, 6))
+        frame = ttk.LabelFrame(self.content, text=tr(title), padding=(9, 6))
         self.blocks.append(frame)
         frame.grid(row=len(self.blocks) - 1, column=0, sticky="new", padx=4, pady=3)
         frame.columnconfigure(1, weight=1)
@@ -993,14 +995,14 @@ class CircuitFields:
             tabs = ()
         for title, groups in tabs:
             page = _Page(parent.page_parent() if hasattr(parent, "page_parent") else parent)
-            page.help_text = tk.StringVar(page, "Røde felt mangler en gyldig verdi. Velg et felt og trykk F1 for hjelp.")
+            page.help_text = tk.StringVar(page, tr("Røde felt mangler en gyldig verdi. Velg et felt og trykk F1 for hjelp."))
             help_line = ttk.Label(page, textvariable=page.help_text, foreground="#48626d",
                                   anchor="w", justify="left", padding=(8, 4), wraplength=620)
             help_line.pack(side="bottom", fill="x", before=page.view)
             page.bind("<Configure>", lambda e, w=help_line: w.configure(
                 wraplength=max(180, e.width - 44)), add=True)
             self.pages[title] = page
-            parent.add(page, text=title)
+            parent.add(page, text=title if hasattr(parent, "page_parent") else tr(title))
             if len(self.pages) == 1:
                 if self.kind == "edge" and self.data.get("kind", "cable") == "cable":
                     self._add_installed_cable(page)
@@ -1038,7 +1040,7 @@ class CircuitFields:
                         standard = self.effective.get("standard")
                         if isinstance(standard, (tuple, list)):
                             standard = ", ".join(standard)
-                        self._display_line(block, len(fields), "Gjeldende normgrunnlag", standard or "Uavklart")
+                        self._display_line(block, len(fields), "Gjeldende normgrunnlag", standard or tr("Uavklart"))
                         self.supply_group = page.block("Innmating og feilstrøm")
                         self.refresh_results(results or [])
             if len(self.pages) == 1 and self.kind not in ("source", "board"):
@@ -1055,7 +1057,7 @@ class CircuitFields:
             method_var = self.variables["shock_method"]
             def show_shock_evidence(*_):
                 for title, block in shock_blocks.items():
-                    block.method_hidden = title != method_var.get()
+                    block.method_hidden = tr(title) != method_var.get()
                     if block.method_hidden:
                         block.grid_remove()
                     elif not getattr(block, "context_hidden", False):
@@ -1071,7 +1073,7 @@ class CircuitFields:
             controls = proof.master.grid_slaves(row=row)
             def show_factor_reference(*_):
                 needed = (self.variables["cable_factor"].get().strip()
-                          or self.variables["installation"].get() == CUSTOM
+                          or self.fields["installation"].read(self.variables["installation"].get()) == CUSTOM
                           or self.variables["cable_factor_ref"].get().strip())
                 for widget in controls:
                     widget.grid() if needed else widget.grid_remove()
@@ -1142,11 +1144,11 @@ class CircuitFields:
         if hint:
             self._note(block, len(fields), hint)
         if fields == I2_RULES:
-            ttk.Button(block, text="Bruk generelt IEC-krav (1,45 × Iz)",
+            ttk.Button(block, text=tr("Bruk generelt IEC-krav (1,45 × Iz)"),
                        command=lambda: fill_iec_overload(self.variables)).grid(
                            row=len(fields) + 1, column=0, columnspan=2, sticky="w", pady=4)
         if title == SHOCK_TAB and group_title == SHOCK_METHODS["ads"][0]:
-            ttk.Button(block, text="Bekreft studie for aktiv matevei",
+            ttk.Button(block, text=tr("Bekreft studie for aktiv matevei"),
                        command=self._confirm_shock_study).grid(
                            row=len(fields) + 1, column=0, columnspan=2, sticky="w", pady=4)
 
@@ -1156,7 +1158,7 @@ class CircuitFields:
         page.view = page.canvas
         page.help_text = tk.StringVar(page)
         self.pages["Avansert"] = page
-        self.parent.add(page, text="Avansert")
+        self.parent.add(page, text=tr("Avansert"))
         self.sections = {}
         self.advanced_block("Manuelle kabeldata")
         by_topic = dict(tabs)
@@ -1193,7 +1195,7 @@ class CircuitFields:
     @staticmethod
     def _advanced_group(body, title):
         grid = body.field_groups
-        block = ttk.LabelFrame(grid, text=title, padding=(8, 5))
+        block = ttk.LabelFrame(grid, text=tr(title), padding=(8, 5))
         block.grid(row=grid.grid_size()[1], column=0, sticky="ew", padx=2, pady=3)
         block.columnconfigure(1, weight=1)
         return block
@@ -1204,7 +1206,7 @@ class CircuitFields:
             page = self.pages["Avansert"]
             outer = ttk.Frame(page.content)
             outer.pack(fill="x", padx=6, pady=(3, 0))
-            button = ttk.Button(outer, text="▸  " + title,
+            button = ttk.Button(outer, text="▸  " + tr(title),
                                 command=lambda: self.open_section("" if self.active_section == title else title))
             button.cable_navigation = True
             button.pack(fill="x")
@@ -1223,12 +1225,12 @@ class CircuitFields:
         self.parent.select(page)
         if self.active_section:
             button, interior = self.sections[self.active_section]
-            button.configure(text="▸  " + self.active_section)
+            button.configure(text="▸  " + tr(self.active_section))
             interior.pack_forget()
         self.active_section = title
         if title:
             button, interior = self.sections[title]
-            button.configure(text="▾  " + title)
+            button.configure(text="▾  " + tr(title))
             interior.pack(fill="x")
             page.bind_fields()
             page.update_idletasks()
@@ -1242,12 +1244,12 @@ class CircuitFields:
         scope = self._advanced_group(parent, "Arv og virkeområde")
         self._flag(scope, 0, "inherit_settings", "Arv fra prosjekt og matevei", asserted=False,
                    topic=topic)
-        ttk.Label(scope, text="Begrens disse lokale verdiene til denne forbindelsen").grid(
+        ttk.Label(scope, text=tr("Begrens disse lokale verdiene til denne forbindelsen")).grid(
             row=1, column=0, columnspan=2, sticky="w", pady=4)
         for index, field in enumerate(BASIS):
             value = tk.BooleanVar(scope, value=field.key in self.data.get("local_only_settings", []))
             self.scope_choices[field.key] = value
-            ttk.Checkbutton(scope, text=field.label, variable=value).grid(
+            ttk.Checkbutton(scope, text=tr(field.label), variable=value).grid(
                 row=2 + index // 2, column=index % 2, sticky="w", pady=1)
         keys = (*OBJECT_CHECKS["edge"], *("earth_" + role for role in ("pe", "is", "ie", "fe")))
         for key in keys:
@@ -1266,7 +1268,7 @@ class CircuitFields:
         field = _DefaultOnFlag(key, label, asserted=asserted)
         display = field.display(self.data.get(key))
         var = tk.StringVar(group, value=display)
-        widget = ttk.Checkbutton(group, text=label, variable=var, onvalue="on", offvalue="off")
+        widget = ttk.Checkbutton(group, text=tr(label), variable=var, onvalue="on", offvalue="off")
         widget.grid(row=row, column=0, columnspan=2, sticky="w")
         self.fields[key], self.variables[key], self.widgets[key] = field, var, widget
         self.field_rows[key] = (widget,)
@@ -1293,7 +1295,7 @@ class CircuitFields:
     def _note(group, row, text):
         # The note contributes to this grid column's requested width. Wrapping
         # from the group allocation feeds that width back into Tk on Windows.
-        note = ttk.Label(group, text=text, wraplength=360, justify="left")
+        note = ttk.Label(group, text=tr(text), wraplength=360, justify="left")
         note.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(5, 2))
         return note
 
@@ -1312,7 +1314,7 @@ class CircuitFields:
             if title == "Nøytralleder" and display.get("neutral_same") in (True, "yes", "true"):
                 check = ttk.Checkbutton(group, text=value)
                 check.state(["selected", "disabled"])
-                ttk.Label(group, text=title).grid(row=row, column=0, sticky="w")
+                ttk.Label(group, text=tr(title)).grid(row=row, column=0, sticky="w")
                 check.grid(row=row, column=1, sticky="w")
             else:
                 self._display_line(group, row, title, value)
@@ -1339,7 +1341,7 @@ class CircuitFields:
             captions = [
                 (
                     "Tegnet innmating",
-                    ", ".join(names) or "Ingen innkommende forbindelse",
+                    ", ".join(names) or tr("Ingen innkommende forbindelse"),
                 )
             ]
         for i, (title, value) in enumerate(captions):
@@ -1371,12 +1373,13 @@ class CircuitFields:
         system = self.selected_system()
         voltage = self._network_value("voltage")
         hz = self._network_value("frequency")
-        parts = [v for v in (dict(SYSTEM.choices).get(system), _number(voltage, "V") if voltage else "",
+        parts = [v for v in (tr(dict(SYSTEM.choices).get(system, "")), _number(voltage, "V") if voltage else "",
                              _number(hz, "Hz") if hz and system != "DC" else "", self._network_value("earthing")) if v]
-        self.network_caption.set(" · ".join(parts) or "Uavklart")
+        self.network_caption.set(" · ".join(parts) or tr("Uavklart"))
 
     @staticmethod
     def _display_line(group, row, title, value, *, result=False):
+        title = tr(title)
         ttk.Label(group, text=title, wraplength=field_label_width(group, title), justify="left").grid(
             row=row, column=0, sticky="nw", pady=2, padx=(0, 12)
         )
@@ -1390,15 +1393,15 @@ class CircuitFields:
         key = field.key
         if key in self.fields:
             raise ValueError(f"Dobbelt felt {key}")
-        label = ttk.Label(group, text=field.label, wraplength=field_label_width(group, field.label), justify="left")
+        caption = tr(field.label)
+        label = ttk.Label(group, text=caption, wraplength=field_label_width(group, caption), justify="left")
         label.grid(row=row, column=0, sticky="w", pady=3, padx=(0, 8))
         current = cable_field_initial(key, self.data) if self.cable_layout else self.data.get(key)
         if key == "source_type" and not current:
             from upstream import source_kind
             current = source_kind({**self.effective, **self.data})
         options = reference_options(key, self.project, self.obj, current)
-        if options is not None:
-            field = replace(field, choices=options)
+        field = field.for_display(options)
         if field.choices and isinstance(current, (dict, list)):
             display = str(current)
         else:
@@ -1410,7 +1413,7 @@ class CircuitFields:
             var.set(display)
             options.insert(0, display)
         entry = guided_input(
-            group, var, key, label=field.label, choices=options, numeric=field.numeric,
+            group, var, key, label=caption, choices=options, numeric=field.numeric,
             suggestions=SUGGESTIONS.get(key, ()),
             data=self._live_nameplate if key in (*self._nameplate_keys, *self._document_keys, "output_frequency", "dc_set_voltage") else self.data,
             effective=self.input_context, kind=self.kind, on_help=page.help_text.set,
@@ -1506,7 +1509,7 @@ class CircuitFields:
     def _confirm_shock_study(self):
         self.confirm_shock = True
         self.page_of["shock_method"].help_text.set(
-            "Studien knyttes til gjeldende matevei og verninnstillinger når du bruker utkastet eller beregner med F5."
+            tr("Studien knyttes til gjeldende matevei og verninnstillinger når du bruker utkastet eller beregner med F5.")
         )
 
     def values_with_norms(self, norm_patch, *, focus_error=True):
@@ -1534,7 +1537,7 @@ class CircuitFields:
             except ValueError as exc:
                 if focus_error:
                     self.focus_field(key)
-                raise ValueError(f"{field.label}: {exc}") from None
+                raise ValueError(f"{tr(field.label)}: {exc}") from None
             if value != self.data.get(key):
                 patch[key] = value
         if self.scope_choices:

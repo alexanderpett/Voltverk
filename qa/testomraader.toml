@@ -43,7 +43,7 @@
 
 "Vernfunksjoner i enlinjeskjema" = ["test_function_glyphs"]
 
-"Bånd, innstillinger og valg av utstyr" = ["test_app_settings", "test_ribbon", "test_form_suggestions", "test_ribbon_icons"]
+"Bånd, innstillinger og valg av utstyr" = ["test_app_settings", "test_first_run", "test_localization", "test_localized_dialogs", "test_ribbon", "test_form_suggestions", "test_ribbon_icons"]
 
 "Motorstarter og kontaktoravgang" = ["test_motor_starter"]
 

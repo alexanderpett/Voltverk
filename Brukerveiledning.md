@@ -36,7 +36,11 @@ Under **Symbolbibliotek → Vern** kan du plassere et generelt vern eller velge 
 
 **Kopiering.** Dra en ramme rundt en gruppe. Bruk **Ctrl+X** for å klippe ut eller **Ctrl+C** for å kopiere. Høyreklikk på arket og velg **Lim inn her**, eller bruk **Ctrl+V**. Kontroller tagger og kursnummer i kopien. Når du kobler til en ny avgang, fortsetter Voltverk den lokale nummerserien. Etter -F01, -F02 og -F03 foreslås -F04.
 
-**Startverdier.** Under **Fil → Innstillinger** kan du velge nett, frekvens, starttegning og normgrunnlag. Forslaget ved nytt prosjekt er et 230 V IT-nett med 50 Hz og NEK 400:2026 med IEC 60364. Endringer i startverdiene gjelder fremtidige prosjekter. Du kan også styre rullehjul, rutenett, festing og linjeføring. Røde felt eller ledetekster viser hvilke opplysninger som mangler for en vurdering. Kontroller antatte verdier mot anlegget.
+**Ved første oppstart** kan du velge språk og land uavhengig, justere forslagene og trykke **Kom i gang**. **Senere** beholder gjeldende oppsett og viser dialogen ved neste oppstart. Etterpå kan du gå til **Fil → Innstillinger**. Endret språk vises neste gang du starter Voltverk. Lengder, tverrsnitt og temperatur vises i metriske enheter.
+
+![Velkomstvinduet med forslag for Norge](docs/bilder/forste-oppstart.png)
+
+**Startverdier.** Under **Fil → Innstillinger** kan du velge nett, frekvens, starttegning og normgrunnlag. For Norge foreslås 230 V IT, 50 Hz og NEK 400:2026 med IEC 60364. For andre land foreslås 400 V TN-S, 50 Hz og IEC 60364. Kontroller forslagene og nasjonale særkrav. Valg av land alene dokumenterer ikke samsvar med nasjonale standarder. Endringer i startverdiene gjelder fremtidige prosjekter. Du kan også styre rullehjul, rutenett, festing og linjeføring. Røde felt eller ledetekster viser hvilke opplysninger som mangler for en vurdering. Kontroller antatte verdier mot anlegget.
 
 **Vern.** Trinn, bue og differansestrømmerke viser henholdsvis termisk, elektromagnetisk og jordfeilutløsning der funksjonen er kjent. Utformingen bygger på funksjonstegn i NEK 144:2017. Et generelt vern kan mangle opplysninger om utløser. **Velg vern** starter med valgt apparattype. Bruk **Nullstill filtre** for å se andre typer. Velger du en annen type, følger symbolet produktvalget. Ved manglende treff kan du registrere et dokumentert produkt lokalt.
 
@@ -206,7 +210,7 @@ Se gjennom rapportstatus og listen over mangler før du bruker resultatene. En u
 
 ## Lokal agenttilkobling (MCP)
 
-Velg **AI → Koble til Copilot**. Lagre prosjektet og velg ønsket klient og arbeidsmappe. Velg **Test lokalt** og deretter **Lagre oppsett**. Åpne mappen i VS Code eller Copilot CLI. Oppsettet inneholder lokale stier og bør holdes utenfor Git. Verktøysvar kan sendes til KI-tjenesten. Serveren leser lagret prosjekt ved oppstart. Start tilkoblingen på nytt etter at du har lagret en ny revisjon. [Veiledning for GitHub Copilot](docs/copilot.md)
+Velg **AI → Koble til Copilot**. Lagre prosjektet og velg ønsket klient og arbeidsmappe. Velg **Test lokalt** og deretter **Lagre oppsett**. Åpne mappen i VS Code eller GitHub Copilot CLI, eller løsningen i Visual Studio. Oppsettet gjelder GitHub Copilot. Den ordinære Microsoft Copilot-appen i Windows har ikke dokumentert støtte for oppsettet. Oppsettet inneholder lokale stier og bør holdes utenfor Git. Verktøysvar kan sendes til KI-tjenesten. Serveren leser lagret prosjekt ved oppstart. Start tilkoblingen på nytt etter at du har lagret en ny revisjon. [Veiledning for GitHub Copilot](docs/copilot.md)
 
 Klienten kan lese modellen, liste navngitte revisjoner med bruker og tidspunkt, sammenligne en revisjon med arbeidsmodellen, hente feltbeskrivelser, søke i de medleverte katalogene, beregne alternativer og skrive et forslag til den angitte .voltforslag-filen. Prosjekt og forslag er separate filer. Velg AI → Gjennomgå forslag og les forskjellene fra den åpne tegningen. Avvis lukker forslaget. Bruk i tegningen oppdaterer arbeidskopien og beregner den på nytt. Forslag må samsvare med den åpne prosjektrevisjonen. Lagre prosjektet etter aksept. Ved nytt forslag brukes en ny forslagsfil eller en ledig filsti.
 

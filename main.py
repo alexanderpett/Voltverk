@@ -12,6 +12,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from uuid import uuid4
 
+from localization import set_language, tr
 from native_layout import show_tree_labels, ui_font
 from drawing import Drawing
 from ribbon_icons import icon
@@ -43,11 +44,11 @@ def identity(prefix):
 
 
 def light_label(parent, text, **kwargs):
-    return tk.Label(parent, text=text, bg=WHITE, fg=INK, font=(FONT, 10), **kwargs)
+    return tk.Label(parent, text=tr(text), bg=WHITE, fg=INK, font=(FONT, 10), **kwargs)
 
 
 class App(HistoryMixin, EditorMixin):
-    def __init__(self, root):
+    def __init__(self, root, *, first_start=False):
         self.root = root
         assets = Path(__file__).resolve().parent / "assets"
         self.logo = tk.PhotoImage(master=root, file=str(assets / "voltverk-32.png"))
@@ -106,10 +107,6 @@ class App(HistoryMixin, EditorMixin):
         self.tool_buttons = {}
         self.report_rows = {}
         self.palette_drag = None
-        self.state_text = tk.StringVar(
-            value="Velg et symbol, eller dra en forbindelse mellom to tilkoblingspunkter."
-        )
-        self.status_filter = tk.StringVar(value="Alle resultater")
         config = Path(os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
         self.preference_file = config / "Voltverk" / "visning.json"
         try:
@@ -118,10 +115,19 @@ class App(HistoryMixin, EditorMixin):
             saved = {}
         if not isinstance(saved, dict):
             saved = {}
-        from app_settings import configure_preferences, initial_project
+        from app_settings import configure_preferences, initial_project, preferences
         from ribbon import Ribbon
 
-        self.project = initial_project(saved.get("program", {}))
+        raw = saved.get("program", {})
+        program = preferences(raw)
+        welcome = first_start and not program["setup_complete"]
+        if welcome:
+            from first_run import setup
+            program = setup(root, raw)
+        set_language(program["language"])
+        self.state_text = tk.StringVar(root, tr("Velg et symbol, eller dra en forbindelse mellom to tilkoblingspunkter."))
+        self.status_filter = tk.StringVar(root, tr("Alle resultater"))
+        self.project = initial_project(program)
         self.clean = copy.deepcopy(self.project)
         self.start_sessions(saved)
         self.show_properties = tk.BooleanVar(root, value=saved.get("egenskapspanel") is True)
@@ -131,7 +137,9 @@ class App(HistoryMixin, EditorMixin):
         self._menus()
         self.ribbon = Ribbon(self, saved.get("ribbon", {}), icon)
         self._workspace()
-        configure_preferences(self, saved.get("program", {}))
+        configure_preferences(self, program)
+        if welcome and program["setup_complete"]:
+            self.save_view_preferences()
         self._bindings()
         self.init_editor()
         self.update_all()
@@ -149,8 +157,8 @@ class App(HistoryMixin, EditorMixin):
                     m.add_separator()
                 else:
                     name, fn, *shortcut = item
-                    m.add_command(label=name, command=fn, accelerator=shortcut[0] if shortcut else "")
-            menubar.add_cascade(label=label, menu=m)
+                    m.add_command(label=tr(name), command=fn, accelerator=shortcut[0] if shortcut else "")
+            menubar.add_cascade(label=tr(label), menu=m)
 
         menu(
             "Fil",
@@ -192,13 +200,13 @@ class App(HistoryMixin, EditorMixin):
                 ("Brukerveiledning", self.guide),
                 ("Faggrunnlag", lambda: webbrowser.open((BASE / "Faggrunnlag.html").as_uri())),
                 ("Importmerknader", self.import_notes),
-                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2026.12.6 · Tidlig utgave\nProsjektformat 2", parent=self.root)),
+                ("Om Voltverk…", lambda: messagebox.showinfo(tr("Om Voltverk"), "Voltverk 2026.12.7 · " + tr("Tidlig utgave") + "\n" + tr("Prosjektformat 2"), parent=self.root)),
             ],
         )
-        view = menubar.nametowidget(menubar.entrycget("Vis", "menu"))
-        view.add_checkbutton(label="Vis egenskapspanelet", variable=self.show_properties, command=self.toggle_properties)
+        view = menubar.nametowidget(menubar.entrycget(tr("Vis"), "menu"))
+        view.add_checkbutton(label=tr("Vis egenskapspanelet"), variable=self.show_properties, command=self.toggle_properties)
         view.add_checkbutton(
-            label="Vis hjelpetekst ved musepekeren",
+            label=tr("Vis hjelpetekst ved musepekeren"),
             variable=self.help_bubbles,
             command=self.toggle_help,
         )
@@ -223,7 +231,7 @@ class App(HistoryMixin, EditorMixin):
         tree_header = tk.Frame(left, bg=WHITE)
         tree_header.pack(fill="x", padx=9, pady=(6, 5))
         light_label(tree_header, "Prosjekttre", anchor="w").pack(side="left")
-        ttk.Button(tree_header, text="Finn…", width=6, command=self.find).pack(side="right")
+        ttk.Button(tree_header, text=tr("Finn…"), command=self.find).pack(side="right")
         ttk.Style(left).configure("Project.Treeview", indent=11, font=(FONT, 9))
         self.objects = ttk.Treeview(left, show="tree", selectmode="browse", height=5, style="Project.Treeview")
         self.objects.tag_configure("connection", foreground=MUTED)
@@ -273,16 +281,16 @@ class App(HistoryMixin, EditorMixin):
         bar = tk.Frame(dock, bg=WHITE)
         bar.pack(fill="x", padx=9, pady=5)
         light_label(bar, "Kontrollresultater").pack(side="left")
-        ttk.Button(bar, text="Kursender…", command=self.end_results).pack(side="left", padx=6)
+        ttk.Button(bar, text=tr("Kursender…"), command=self.end_results).pack(side="left", padx=6)
         filt = ttk.Combobox(
             bar,
             state="readonly",
             textvariable=self.status_filter,
-            values=["Alle resultater", "Avvik", "Mangler grunnlag", "Innenfor", "Beregnet", "Utelatt"],
+            values=[tr(v) for v in ("Alle resultater", "Avvik", "Mangler grunnlag", "Innenfor", "Beregnet", "Utelatt")],
             width=16,
         )
-        ttk.Button(bar, text="Lukk", command=self.drawing_mode).pack(side="right", padx=(5, 0))
-        ttk.Button(bar, text="Vurder tiltak…", command=self.fix).pack(side="right", padx=(4, 0))
+        ttk.Button(bar, text=tr("Lukk"), command=self.drawing_mode).pack(side="right", padx=(5, 0))
+        ttk.Button(bar, text=tr("Vurder tiltak…"), command=self.fix).pack(side="right", padx=(4, 0))
         filt.pack(side="right")
         filt.bind("<<ComboboxSelected>>", lambda e: self.fill_results())
         self.result_list = ttk.Treeview(
@@ -300,7 +308,7 @@ class App(HistoryMixin, EditorMixin):
             ("actual", "Verdi", 104),
             ("limit", "Grense", 90),
         ]:
-            self.result_list.heading(key, text=title, anchor="w")
+            self.result_list.heading(key, text=tr(title), anchor="w")
             self.result_list.column(key, width=width, minwidth=55, stretch=True)
         self.result_list.tag_configure("fail", foreground="#aa3225")
         self.result_list.tag_configure("pending", foreground="#9d351d", background="#fff6f2")
@@ -414,7 +422,7 @@ class App(HistoryMixin, EditorMixin):
             self.root.bind(seq, run)
 
     def note(self, text):
-        self.state_text.set(text)
+        self.state_text.set(tr(text))
 
     def record(self):
         if self.is_reader():
@@ -438,9 +446,9 @@ class App(HistoryMixin, EditorMixin):
         for name, active, action in (("Enlinjeskjema", not study, self.show_diagram),
                                      ("Hendelsesenergi", study, self.open_arc_study)):
             if active:
-                widget = tk.Label(bar, text=name, bg=WHITE, fg=INK, font=(FONT, 10, "bold"), padx=10)
+                widget = tk.Label(bar, text=tr(name), bg=WHITE, fg=INK, font=(FONT, 10, "bold"), padx=10)
             else:
-                widget = bar.switch = tk.Button(bar, text=name, command=action, bg="#e7edf0",
+                widget = bar.switch = tk.Button(bar, text=tr(name), command=action, bg="#e7edf0",
                     fg="#006579", font=(FONT, 10), activebackground="#d2e7ed", cursor="hand2",
                     bd=0, relief="flat", padx=9, highlightbackground="#e7edf0")
             widget.pack(side="left", fill="y", pady=(4, 0), padx=(4, 0))
@@ -464,7 +472,7 @@ class App(HistoryMixin, EditorMixin):
         if self.arc_window is not None:
             self.arc_window.book.select(0)
             if self.arc_window.edit_site() is None:
-                messagebox.showinfo("Studiegrunnlag", "Velg en tavle eller et vern i enlinjeskjemaet.", parent=self.root)
+                messagebox.showinfo(tr("Studiegrunnlag"), tr("Velg en tavle eller et vern i enlinjeskjemaet."), parent=self.root)
 
     def arc_all(self):
         self.open_arc_study()
@@ -476,7 +484,7 @@ class App(HistoryMixin, EditorMixin):
         self.open_arc_study()
         if self.arc_window is not None:
             if self.arc_window.uid not in self.arc_window.sites:
-                messagebox.showinfo("Tidsgrunnlag", "Velg et arbeidssted i studien først.", parent=self.root)
+                messagebox.showinfo(tr("Tidsgrunnlag"), tr("Velg et arbeidssted i studien først."), parent=self.root)
                 return
             self.arc_window.export_catalogue_times()
 
@@ -497,15 +505,19 @@ class App(HistoryMixin, EditorMixin):
 
     def update_title(self):
         dirty = self.project != self.clean
-        name = self.project["name"] + (" *" if dirty else "")
+        name = self.project["name"]
+        if not self.path and name == "Nytt prosjekt":
+            name = tr("Nytt prosjekt")
+        name += " *" if dirty else ""
         if self.is_reader():
-            name += " · Lesetilgang"
+            name += " · " + tr("Lesetilgang")
         if self.session and self.session.history["revisions"]:
             name += " · Rev. " + self.session.history["revisions"][-1]["label"]
         self.root.title(name + " — Voltverk")
         self.ribbon.refresh(name)
         self.count.configure(
-            text=f"{len(self.project['nodes'])} symboler   ·   {len(self.project['edges'])} forbindelser"
+            text=tr("{nodes} symboler   ·   {edges} forbindelser",
+                    nodes=len(self.project["nodes"]), edges=len(self.project["edges"]))
         )
 
     def sync_selection(self):
@@ -531,19 +543,19 @@ class App(HistoryMixin, EditorMixin):
             for obj in self.project[collection]
         }
         for r in self.results:
-            status = STATUS[r["status"]]
-            if self.status_filter.get() not in ("Alle resultater", status):
+            status = tr(STATUS[r["status"]])
+            if self.status_filter.get() not in (tr("Alle resultater"), status):
                 continue
             item = lookup.get((r["scope"], r["id"]))
-            name = (item.get("data", {}).get("tag") or item.get("name") or item["id"]) if item else "Prosjekt"
+            name = (item.get("data", {}).get("tag") or item.get("name") or item["id"]) if item else tr("Prosjekt")
             row = self.result_list.insert(
                 "",
                 "end",
                 values=(
                     status,
                     name,
-                    r["title"],
-                    requirement(r),
+                    tr(r["title"]),
+                    tr(requirement(r)),
                     quantity(r, "actual"),
                     quantity(r, "limit"),
                 ),
@@ -647,7 +659,7 @@ class App(HistoryMixin, EditorMixin):
             return
         identifiers = {n["name"].partition(" · ")[0] for n in self.project["nodes"]}
         stored_kind, data = draw_component(kind)
-        title = DRAW_TOOLS[kind]
+        title = tr(DRAW_TOOLS[kind])
         prefix = PREFIX[stored_kind]
         i = 1
         while f"{prefix}{i}" in identifiers:
@@ -882,7 +894,7 @@ class App(HistoryMixin, EditorMixin):
         if self.project == self.clean:
             return True
         answer = messagebox.askyesnocancel(
-            "Lagre endringer?", f"Lagre endringene i «{self.project['name']}»?", parent=self.root
+            tr("Lagre endringer?"), tr("Lagre endringene i «{name}»?", name=self.project["name"]), parent=self.root
         )
         return self.save() if answer else answer is False
 
@@ -906,7 +918,7 @@ class App(HistoryMixin, EditorMixin):
             self.note("Prosjektet er åpnet. Plasser eller koble symbolene på tegningen.")
 
     def open_example(self):
-        path = filedialog.askopenfilename(parent=self.root, initialdir=BASE / "examples", filetypes=FILES)
+        path = filedialog.askopenfilename(parent=self.root, initialdir=BASE / "examples", filetypes=[(tr(label), pattern) for label, pattern in FILES])
         if path and self.can_leave():
             try:
                 self.switch(load_project(path))
@@ -927,7 +939,7 @@ class App(HistoryMixin, EditorMixin):
         if not self.inspector.flush():
             return
         name = simpledialog.askstring(
-            "Prosjektnavn", "Navn", initialvalue=self.project["name"], parent=self.root
+            tr("Prosjektnavn"), tr("Navn"), initialvalue=self.project["name"], parent=self.root
         )
         if name and name.strip() and name.strip() != self.project["name"]:
             if self.record() is False:
@@ -938,7 +950,7 @@ class App(HistoryMixin, EditorMixin):
     def open(self, path=None, *, reading=False):
         if not self.can_leave():
             return
-        f = path or filedialog.askopenfilename(filetypes=FILES, parent=self.root)
+        f = path or filedialog.askopenfilename(filetypes=[(tr(label), pattern) for label, pattern in FILES], parent=self.root)
         if not f:
             return
         candidate = None
@@ -971,7 +983,7 @@ class App(HistoryMixin, EditorMixin):
         if not self.inspector.flush():
             return
         f = filedialog.askopenfilename(
-            title="Sett inn nett fra prosjekt", filetypes=FILES, parent=self.root
+            title=tr("Sett inn nett fra prosjekt"), filetypes=[(tr(label), pattern) for label, pattern in FILES], parent=self.root
         )
         if not f:
             return
@@ -1003,7 +1015,7 @@ class App(HistoryMixin, EditorMixin):
         if not self.inspector.flush():
             return
         filename = filedialog.askopenfilename(
-            parent=self.root, title="Velg Febdok-eksport",
+            parent=self.root, title=tr("Velg Febdok-eksport"),
             filetypes=[("Febdok-eksport", "*.fdwb"), ("Alle filer", "*")],
         )
         if not filename:
@@ -1120,7 +1132,7 @@ class App(HistoryMixin, EditorMixin):
                 defaultextension=".voltverk",
                 initialfile=self.project["name"] + ".voltverk",
                 initialdir=initialdir,
-                filetypes=FILES,
+                filetypes=[(tr(label), pattern) for label, pattern in FILES],
                 parent=self.root,
             )
         if not path:
@@ -1142,7 +1154,7 @@ class App(HistoryMixin, EditorMixin):
             self.path = path
             self.clean = copy.deepcopy(self.project)
             self.update_title()
-            self.note("Lagret i " + str(path) if revision is None else "Lagret som revisjon " + revision)
+            self.note(tr("Lagret i {path}", path=path) if revision is None else tr("Lagret som revisjon {revision}", revision=revision))
             return True
         except (ValueError, OSError) as err:
             if candidate and candidate is not self.session:
@@ -1158,7 +1170,8 @@ class App(HistoryMixin, EditorMixin):
         fail = sum(r["status"] == "fail" for r in self.results)
         pending = sum(r["status"] == "pending" for r in self.results)
         self.note(
-            f"{len(self.results)} kontroller · {fail} avvik · {pending} mangler grunnlag. Velg en rad for detaljer."
+            tr("{total} kontroller · {fail} avvik · {pending} mangler grunnlag. Velg en rad for detaljer.",
+               total=len(self.results), fail=fail, pending=pending)
         )
         return True
 
@@ -1173,21 +1186,21 @@ class App(HistoryMixin, EditorMixin):
         if not self.inspector.flush():
             return
         dialog = tk.Toplevel(self.root)
-        dialog.title("Kontrollvalg for prosjektet")
+        dialog.title(tr("Kontrollvalg for prosjektet"))
         dialog.transient(self.root)
         frame = ttk.Frame(dialog, padding=18)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text="Aktive kontroller", font=(FONT, 13, "bold")).pack(anchor="w")
+        ttk.Label(frame, text=tr("Aktive kontroller"), font=(FONT, 13, "bold")).pack(anchor="w")
         ttk.Label(
             frame,
-            text="Valgene gjelder hele prosjektet. Åpne en kurs for å se krav og referanser for objektet.",
+            text=tr("Valgene gjelder hele prosjektet. Åpne en kurs for å se krav og referanser for objektet."),
             wraplength=360,
         ).pack(anchor="w", pady=(3, 10))
         disabled = self.project["settings"].get("disabled_checks", [])
         choices = {}
         for key, label in CRITERIA.items():
             choices[key] = tk.BooleanVar(value=key not in disabled)
-            ttk.Checkbutton(frame, text=label, variable=choices[key]).pack(anchor="w")
+            ttk.Checkbutton(frame, text=tr(label), variable=choices[key]).pack(anchor="w")
 
         def confirm():
             selected = [k for k, v in choices.items() if not v.get()]
@@ -1200,8 +1213,8 @@ class App(HistoryMixin, EditorMixin):
 
         bar = ttk.Frame(frame)
         bar.pack(anchor="e", pady=(12, 0))
-        ttk.Button(bar, text="Avbryt", command=dialog.destroy).pack(side="left")
-        ttk.Button(bar, text="Bruk", command=confirm).pack(side="left", padx=5)
+        ttk.Button(bar, text=tr("Avbryt"), command=dialog.destroy).pack(side="left")
+        ttk.Button(bar, text=tr("Bruk"), command=confirm).pack(side="left", padx=5)
         dialog.grab_set()
         dialog.bind("<Escape>", lambda e: dialog.destroy())
 
@@ -1484,13 +1497,13 @@ class App(HistoryMixin, EditorMixin):
         self.text_window(
             "Importmerknader",
             "\n\n".join(self.project.get("settings", {}).get("import_notes", []))
-            or "Prosjektet har ingen registrerte importmerknader.",
+            or tr("Prosjektet har ingen registrerte importmerknader."),
             plain_text=True,
         )
 
     def text_window(self, title, text, *, directory=None, plain_text=False):
         win = tk.Toplevel(self.root)
-        win.title(title)
+        win.title(tr(title))
         win.geometry("760x590")
         box = tk.Text(win, wrap="word", padx=22, pady=18, font=(FONT, 11), spacing3=4, relief="flat")
         sb = ttk.Scrollbar(win, command=box.yview)
@@ -1545,7 +1558,7 @@ class App(HistoryMixin, EditorMixin):
 
 def preview_changes(app, proposal):
     win = tk.Toplevel(app.root)
-    win.title("Gjennomgå agentforslag")
+    win.title(tr("Gjennomgå agentforslag"))
     win.transient(app.root)
     model = proposal["project"]
     lines = [proposal["summary"], ""]
@@ -1568,12 +1581,12 @@ def preview_changes(app, proposal):
     box.configure(state="disabled")
     bar = ttk.Frame(win, padding=8)
     bar.pack(fill="x")
-    ttk.Button(bar, text="Avvis", command=win.destroy).pack(side="right")
+    ttk.Button(bar, text=tr("Avvis"), command=win.destroy).pack(side="right")
 
     def apply():
         from mcp_server import fingerprint
         if fingerprint(app.project) != proposal["base_sha256"]:
-            messagebox.showerror("Prosjektet er endret", "Oppdater forslaget før du bruker det.", parent=win)
+            messagebox.showerror(tr("Prosjektet er endret"), tr("Oppdater forslaget før du bruker det."), parent=win)
             return False
         if app.record() is False:
             return False
@@ -1587,9 +1600,9 @@ def preview_changes(app, proposal):
         app.note("Forslag tatt inn i arbeidskopien. Velg Lagre for å skrive prosjektfilen.")
 
     if app.is_reader():
-        ttk.Label(bar, text="Lesetilgang. Reserver prosjektet for å ta i bruk forslag.").pack(side="left")
+        ttk.Label(bar, text=tr("Lesetilgang. Reserver prosjektet for å ta i bruk forslag.")).pack(side="left")
     else:
-        ttk.Button(bar, text="Bruk i tegningen", command=apply).pack(side="right", padx=5)
+        ttk.Button(bar, text=tr("Bruk i tegningen"), command=apply).pack(side="right", padx=5)
     win.grab_set()
 
 
@@ -1599,7 +1612,7 @@ if __name__ == "__main__":
 
         windll.user32.SetProcessDPIAware()
     root = tk.Tk()
-    app = App(root)
+    app = App(root, first_start=True)
     if len(sys.argv) > 1:
         root.after(180, lambda: app.open(sys.argv[1]))
     root.mainloop()

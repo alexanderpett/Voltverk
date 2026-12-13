@@ -1,10 +1,12 @@
 """Verify the ribbon artwork at real display sizes, without a graphics package."""
 
+from itertools import product
 import tkinter as tk
 from types import SimpleNamespace
 import unittest
 import zlib
 
+from localization import LANGUAGES, get_language, set_language
 from ribbon import ACTIVE, LABELS, TEAL, Ribbon
 from ribbon_icons import _glyph, _png, icon, icon_size
 
@@ -73,13 +75,17 @@ class CanvasArtwork(unittest.TestCase):
     def test_large_text_keeps_tabs_and_scenario_controls_accessible(self):
         root = self.root
         root.tk.call("tk", "scaling", 192 / 72)
+        self.addCleanup(set_language, get_language())
         app = SimpleNamespace(root=root, logo=tk.PhotoImage(master=root, width=32, height=32),
+                              project={"settings": {}}, is_reader=lambda: False,
                               scenarios=lambda: None, save_view_preferences=lambda: None,
                               tool="select", tool_buttons={}, arc_window=None)
         ribbon = Ribbon(app, {}, icon)
         buttons = [button for button, _ in ribbon.tabs.values()]
-        controls = [*buttons, ribbon.custom_button, ribbon.toggle_button, ribbon.scenario]
-        for width in (920, 1600, 920):
+        controls = [*buttons, ribbon.custom_button, ribbon.toggle_button, ribbon.scenario, ribbon.config_button]
+        for language, width in product(LANGUAGES, (920, 1600, 920)):
+            set_language(language)
+            ribbon.refresh("Test")
             root.geometry(f"{width}x600+0+0")
             root.update()
             ribbon.tabs["AI"][0].invoke()
@@ -89,7 +95,7 @@ class CanvasArtwork(unittest.TestCase):
                 root.update()
                 self.assertEqual(ribbon.collapsed, collapsed)
                 for widget in controls:
-                    with self.subTest(width=width, collapsed=collapsed, widget=str(widget)):
+                    with self.subTest(language=language, width=width, collapsed=collapsed, widget=str(widget)):
                         self.assertTrue(widget.winfo_ismapped())
                         self.assertGreaterEqual(widget.winfo_width(), widget.winfo_reqwidth())
                         left = widget.winfo_rootx() - ribbon.winfo_rootx()

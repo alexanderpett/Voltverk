@@ -1,0 +1,1198 @@
+nb;en
+1   Prosjekt;1   Project
+1 egen stilling;1 override
+1 forbindelse med tilhørende kabeldata slettes og blir borte ved innliming.;1 connection and its cable data will be deleted. Pasting will not restore them.
+11 kV · impedansjordet stjerne;11 kV · impedance-earthed star
+110 V DC IT · isolert;110 V DC IT · isolated
+2   Klient;2   Client
+2 like belastede kretser i bunt;2 equally loaded circuits in a bundle
+220 V DC TN-S · jordet midtpunkt, M;220 V DC TN-S · earthed midpoint, M
+230 V IT · enfase L–L;230 V IT · single-phase L–L
+230 V TN-S · enfase L–N;230 V TN-S · single-phase L–N
+24 V DC IT · isolert;24 V DC IT · isolated
+24 V DC TN-S · L− til jord;24 V DC TN-S · L− earthed
+24 V DC TT · L− til jord;24 V DC TT · L− earthed
+24 V DC · poljordet;24 V DC · one pole earthed
+3   Oppsettsfil;3   Config file
+3 like belastede kretser i bunt;3 equally loaded circuits in a bundle
+4 like belastede kretser i bunt;4 equally loaded circuits in a bundle
+400 V TN-C-S · etter PEN-deling;400 V TN-C-S · after PEN separation
+48 V DC TN-S · L+ til jord (telekom);48 V DC TN-S · L+ earthed (telecom)
+6,6 kV · impedansjordet stjerne;6.6 kV · impedance-earthed star
+A1 · enkeltledere i isolert vegg;A1 · single conductors in insulated wall
+AC · enfase;AC · single-phase
+AC · trefase;AC · three-phase
+Adiabatisk holdfasthet;Adiabatic withstand
+Agentforslag;Agent proposal
+AI;AI
+Aktiv effekt P;Active power P
+Aktiv inngangseffekt P (kW);Active input power P (kW)
+Aktive kontroller;Active checks
+Alle apparater;All devices
+Alle driftsbilder;All scenarios
+Alle fabrikater;All manufacturers
+Alle filer;All files
+Alle resultater;All results
+Angi antall per bro eller stige;Enter number per tray or ladder
+Angi avvikende prosjektgrense for denne kursen og fyll inn begrunnelsen. Sammenlign også med referansekravet.;Enter and justify the alternative project limit for this circuit. Compare it with the reference requirement.
+Angi dimensjonerende omgivelsestemperatur langs kabelen, også når produsentens belastningstabell mangler denne temperaturen.;Enter the design ambient temperature along the cable, even if the manufacturer's rating table omits that temperature.
+Angi effektfaktoren ved kortslutning for den aktuelle feiltypen og driftstilstanden.;Enter the short-circuit power factor for the fault type and operating state.
+Angi et prosjektnavn.;Enter a project name.
+Angi faktisk kabellengde én vei langs traseen i meter. Returveien inngår i beregningsmetoden.;Enter the one-way cable route length in metres. The calculation accounts for the return path.
+Angi feilstrømmen ved vernet for feiltypen og driftsscenarioet som tidskontrollen gjelder.;Enter the fault current at the protective device for the fault type and scenario used in the time check.
+Angi forventet temperatur inne i fordelingen ved drift. Verdien gjelder fordelingen. Kabelens omgivelsestemperatur angis langs kabeltraseen.;Enter the expected temperature inside the switchboard during operation. Specify cable ambient temperature separately along the route.
+Angi hvem fordelingen er beregnet for, i samsvar med prosjektets eller tavlebyggerens dokumentasjon.;Identify the intended switchboard users according to the project or builder’s documentation.
+Angi Ir som den dokumenterte I₂-verdien gjelder ved. Kontrollen bruker den aktuelle innstillingen.;Enter the Ir setting for which I₂ is documented. The check uses the actual setting.
+Angi kravet til forholdet mellom vernets konvensjonelle utløsestrøm og kabelens strømføringsevne i denne kursen.;Specify the required ratio of conventional tripping current to cable current-carrying capacity for this circuit.
+Angi samtidighetsfaktoren fra lastlisten som andel over 0 til og med 1.;Enter the coincidence factor from the load list as a fraction greater than 0 and at most 1.
+Angi strømterskelen som vernet er garantert å løse ut ved på de dokumenterte betingelsene.;Enter the current threshold at which tripping is guaranteed under the documented conditions.
+Angre;Undo
+Anlegget er åpnet med lesetilgang.;The installation is open in read-only mode.
+Annen føring / flere lag;Other routing / multiple layers
+Annen korreksjonsfaktor;Additional correction factor
+Antall broer / stiger;Number of trays / ladders
+Antall ledere;Number of conductors
+Antall PSU-er i parallell;Parallel PSUs
+Antall strømforsyninger koblet til samme DC-skinne. Registrer samlet kapasitet og kortslutningsdata.;Number of supplies on the same DC bus. Enter combined capacity and short-circuit data.
+Apparat;Device
+Arbeidskopi;Working copy
+Arv fra forsyning;Inherit from supply
+Arv fra matevei;Inherit from supply path
+Arv fra prosjekt og matevei;Inherit from project and supply path
+Arv og kontrollvalg · {name};Inheritance and checks · {name}
+Arv og kontrollvalg…;Inheritance and checks…
+Arv og virkeområde;Inheritance and scope
+Arvet fra {origin};Inherited from {origin}
+Arvet fra {origin} · {value}. {detail};Inherited from {origin} · {value}. {detail}
+Arvet · {value};Inherited · {value}
+Automatisk;Automatic
+Automatisk fra tabell;Automatic from table
+Automatisk linjeføring;Automatic routing
+Automatisk utkobling (ADS);Automatic disconnection (ADS)
+Automatisk · {method};Automatic · {method}
+Automatsikring;MCB
+Av;Off
+Avansert;Advanced
+Avbryt;Cancel
+Avslutt;Exit
+Avstand mellom kabler;Cable spacing
+Avstand til vegg og mellom broer;Wall and tray spacing
+Avvik;Failed
+Avvis;Reject
+B1 · enkeltledere i rør på vegg;B1 · single conductors in conduit on wall
+Bare dette objektet;This object only
+Batteri og autonomitid;Battery and backup time
+Batteriets nominelle DC-spenning (V);Nominal battery DC voltage (V)
+Begrens disse lokale verdiene til denne forbindelsen;Limit these local values to this connection
+Begrunnelse og dokument;Reason and document
+Begrunnelse og referanse;Reason and reference
+Bekreft I²t-grunnlag;Confirm I²t basis
+Bekreft I²t-grunnlag…;Confirm I²t basis…
+Bekreft lik leder bare når materiale, tverrsnitt og lengde stemmer for tur og retur.;Confirm equal conductors only if material, cross-section and length match on both paths.
+Bekreft studie for aktiv matevei;Confirm study for active supply path
+Bekreft utløserdata på nytt etter endring av innstillingen.;Reconfirm trip data after changing the setting.
+Bekreftet;Confirmed
+Belastning i bypassdrift;Load in bypass mode
+Belastning i valgt driftsbilde;Load in the selected scenario
+Belastning på inngangen;Input load
+Belastninger;Loads
+Belastningsstrøm Ib;Load current Ib
+Belysningsarmatur;Luminaire
+Belysningsarmatur (lampe);Luminaire (light)
+Beregn;Calculate
+Beregn utkast · F5;Calculate draft · F5
+Beregnet;Calculated
+Beregnet driftsscenario · {name};Operating scenario calculated · {name}
+Beregnet forslag · {formula} = {value} {unit}. Velg verdien i listen for å bruke den. {detail};Calculated suggestion · {formula} = {value} {unit}. Select the value from the list to use it. {detail}
+Beregning;Calculation
+Beregningsgrunnlag;Calculation settings
+Berørbare ledende deler;Accessible conductive parts
+Berørbare, men isolert;Accessible but insulated
+Beskriv hva som begrunner prosjektets avvikende kortslutningsgrense.;Explain why the project uses a different short-circuit limit.
+Beskriv hva utstyret forsyner, eller hvor det er plassert.;Describe the loads supplied or the equipment location.
+Beskrivelse;Description
+Beskyttelse mot elektrisk sjokk;Protection against electric shock
+Beskyttelsesjordleder (PE);Protective earthing conductor (PE)
+Beskyttelsesmetode;Protective measure
+Bestillingsnummer;Order number
+Betegnelse i UPS-skjema;Designation in UPS diagram
+Betjening av fordelingen;Board users
+Bibliotek;Library
+Bolig;Residential
+Boligkvarter;Living quarters
+Bruk;Apply
+Bruk 1,45 × Iz (IEC);Use 1.45 × Iz (IEC)
+Bruk aktiv elektrisk inngangseffekt i kW ved aktuelt driftspunkt. Ved kjent wattverdi deler du på 1000.;Use active electrical input power in kW at the operating point. Divide watts by 1000.
+Bruk aktiv elektrisk inngangseffekt ved aktuelt driftspunkt. Skriv f.eks. 18 W eller 0,018 kW. Tall uten enhet tolkes som kW.;Use active electrical input power at the operating point. Enter 18 W or 0.018 kW, for example. Values without a unit are in kW.
+Bruk bare et sammenhengende område med samme dokumenterte maksimale brytetid. La feltet stå tomt når dokumentasjonen kun viser ett prøvepunkt.;Use only a continuous range with the same documented maximum clearing time. Leave blank if only one test point is documented.
+Bruk beskyttelsesart eller fullstendig Ex-merking fra merkeskiltet. Kontroller mot sertifikatet.;Use the protection concept or full Ex marking from the nameplate. Check it against the certificate.
+Bruk bypassstillingen i aktuell driftsbeskrivelse. Tegn de tilhørende matingene i enlinjeskjemaet.;Use the bypass state in the current operating description. Draw the associated supplies in the single-line diagram.
+Bruk dokumentert bryteevne i kA for apparatets aktuelle spenning, strømtype og driftsbetingelser.;Use the documented breaking capacity in kA for the device voltage, current type and operating conditions.
+Bruk dokumentert effektfaktor for last og driftspunkt. Skriv et desimaltall over 0 til og med 1.;Use the documented power factor for this load and operating point. Enter a value greater than 0 and at most 1.
+Bruk dokumentert minimumsspenning eller maksimal indre resistans fra DC-kildens modell for feiltilfellet.;Use the documented minimum voltage or maximum internal resistance from the DC source model for this fault case.
+Bruk dokumentert øvre totale brytetid ved aktuell feilstrøm, driftsinnstilling og feiltype.;Use the documented maximum total clearing time for the actual fault current, setting and fault type.
+Bruk endringene for å oppdatere resultatene.;Apply changes to update the results.
+Bruk generelt IEC-krav (1,45 × Iz);Apply general IEC criterion (1.45 × Iz)
+Bruk grunnvalg;Use default
+Bruk i tegningen;Apply to drawing
+Bruk i utkast;Apply to draft
+Bruk k-verdien for ledermateriale, isolasjon og de aktuelle start- og sluttemperaturene.;Use the k value for the conductor material, insulation and actual initial and final temperatures.
+Bruk kildeimpedans per fase i ohm for angitt feiltilfelle. På fanen «Kortslutningsdata» kan også feilstrøm og cos φ registreres.;Use the source impedance per phase in ohms for this fault case. The short-circuit data tab also accepts fault current and cos φ.
+Bruk klemmebetegnelse eller angitt utførelse i utstyrets koblingsskjema.;Use the terminal designation or configuration shown in the wiring diagram.
+Bruk kursnummeret i fordelingens kursfortegnelse.;Use the circuit number from the switchboard schedule.
+Bruk lederantallet på skjøteledningens merking.;Use the conductor count marked on the extension lead.
+Bruk lederens nominelle tverrsnitt fra kabelmerkingen eller produktbladet. Angi aktuell fase-, N- eller PE-leder.;Use the nominal cross-section on the cable marking or data sheet. Enter the relevant phase, N or PE conductor size.
+Bruk merkestrømmen som er oppgitt for omformerens utgang ved aktuelle driftsbetingelser.;Use the converter’s rated output current for the relevant operating conditions.
+Bruk merkestrømmen som tavlebyggeren oppgir for fordelingen og den aktuelle utførelsen.;Use the current rating specified by the switchboard builder for this configuration.
+Bruk målt eller dokumentert startforløp for motoren med valgt startmetode og mekanisk last.;Use the measured or documented motor starting profile for the chosen starting method and mechanical load.
+Bruk nominell frekvens på den aktuelle siden av utstyret. Frekvens gjelder vekselstrøm.;Use the nominal frequency on this side of the equipment. Frequency applies to AC.
+Bruk nominell spenning ved det aktuelle tilkoblingspunktet. For trefase oppgis spenningen mellom to faseledere.;Use the nominal voltage at the connection point. For three-phase AC enter the line-to-line voltage.
+Bruk området og vilkårene som hører til produsentens dokumenterte totale brytetid for dette vernet.;Use the range and conditions specified by the manufacturer for the total clearing time of this device.
+Bruk produsentnavnet på merkeskiltet eller velg en profil fra utstyrsbiblioteket.;Use the manufacturer on the nameplate or select a library profile.
+Bruk project_read fra voltverk og vis bare prosjektnavnet.;Use project_read from voltverk and show only the project name.
+Bruk prospektiv maksimal pol–pol-strøm ved starten av kabelen, med aktuell driftstilstand, spenning og kildeimpedans.;Use the maximum prospective pole-to-pole current at the cable start for the actual operating state, voltage and source impedance.
+Bruk resistans eller reaktans for hele feilsløyfen, inkludert returleder, ved oppgitt temperatur i Ω/km.;Use the resistance or reactance of the entire fault loop including the return conductor at the specified temperature in Ω/km.
+Bruk scenario;Apply scenario
+Bruk spenningsfaktoren som hører til dette tilfellet i kortslutningsberegningen.;Use the voltage factor for this case in the short-circuit calculation.
+Bruk strømføringsevnen etter korreksjon for den aktuelle lederens forlegning, omgivelsestemperatur og gruppering.;Use the current-carrying capacity corrected for conductor installation method, ambient temperature and grouping.
+Bruk tE eller forholdet IA/In oppgitt for denne motoren i sertifikatet eller på merkeskiltet.;Use tE or the IA/In ratio specified on the motor certificate or nameplate.
+Bruk UPS-ens merkeverdi eller sammenhørende verdier fra overlastkurven for valgt driftsmodus.;Use the UPS rating or matching values from the overload curve for the selected operating mode.
+Bruk UPS-leverandørens batteri- eller autonomidata ved angitt belastning og driftsforhold.;Use the UPS supplier’s battery or runtime data for the specified load and operating conditions.
+Bruk utstyrsbetegnelsen fra taglisten eller enlinjeskjemaet. Feltet er valgfritt.;Use the equipment tag from the tag list or single-line diagram. Optional.
+Bruk vernets merkedata eller faktiske utløserinnstilling. «Velg vern…» henter apparatdata fra produktbiblioteket.;Use the device rating or actual trip setting. The protection selector loads data from the product library.
+Bruk ytelsen eller reaktansen på produsentens merkegrunnlag for det aktuelle utstyret.;Use the power rating or reactance on the manufacturer’s rating basis for this equipment.
+Brukerveiledning;User guide
+Bryteevne;Breaking capacity
+Bryterdata;Switch data
+Brytere og kontaktorer;Switches and contactors
+Brytertype;Switch type
+Bypass forsyner lasten;Load supplied by bypass
+Bypass og feildata;Bypass and fault data
+Bypass · nominell frekvens (Hz);Bypass · nominal frequency (Hz)
+Bypass · nominell spenning (V);Bypass · nominal voltage (V)
+c fra feilberegningen;c from fault calculation
+cos φ fra lastdata;cos φ from load data
+Danmark;Denmark
+Data for belastningen;Load data
+Data for fordelingen;Distribution board data
+Datablad / kildereferanse;Data sheet / source reference
+Datablad eller beregning;Data sheet or calculation
+Datablad og vilkår for tåleevne;Data sheet and withstand conditions
+Data…;Data…
+DC · likestrøm;DC · direct current
+DC-feilstrøm;DC fault current
+DC-kilde;DC source
+DC-kilde og første fordeling;DC source and first switchboard
+DC-kildemodell;DC source model
+DC-kurve · dokumentreferanse;DC curve · document reference
+DC-spenning for oppgitt brytetid (V);DC voltage for specified clearing time (V)
+DC-utløsepunkt;DC trip point
+Dette objektet og nedstrøms kurser;This object and downstream circuits
+Dimensjonerende strøm IB;Design current IB
+Dimensjonering;Sizing
+Dimensjoneringsgrunnlag;Sizing basis
+Dimensjoneringskriterier;Sizing criteria
+Dimensjonsgrunnlag;Design basis
+Direkte;Direct
+Direkte jordet nøytralpunkt;Solidly earthed neutral point
+Disse punktene har allerede en felles intern forbindelse.;These points already share an internal connection.
+Disse valgene gjelder nye prosjekter på denne maskinen.;These settings apply to new projects on this computer.
+Dobbel eller forsterket isolasjon;Double or reinforced insulation
+Dobbeltklikk for å åpne kursen. Dra et symbol for å flytte det.;Double-click to edit a circuit. Drag a symbol to move it.
+Dobbeltklikk på matingen for å kontrollere nettdata og registrere feilstrømmer.;Double-click the supply to check grid data and enter fault currents.
+Dokument og driftsbilde for bypass;Bypass document and scenario
+Dokument og revisjon;Document and revision
+Dokument, revisjon og side;Document, revision and page
+Dokument, utgave og punkt;Document, edition and clause
+Dokumentasjon;Documentation
+Dokumentasjon av forbindelse eller isolasjon;Connection or insulation documentation
+Dokumentasjon av kapasitet;Capacity documentation
+Dokumentasjon av kilde og gjennomføring;Source and implementation documentation
+Dokumentasjon av polkobling, polaritet og L/R;Pole connection, polarity and L/R documentation
+Dokumentert autonomitid (min);Documented backup time (min)
+Dokumentert brytetid for valgt feiltype;Documented clearing time for selected fault
+Dokumentert bypassstilling;Documented bypass state
+Dokumentert jordfeilstudie for kursen;Documented circuit earth fault study
+Dokumentert konvensjonell prøvetid (s);Documented conventional test time (s)
+Dokumentert spenning L–N (V);Documented L–N voltage (V)
+Dokumentert tilgjengelig kontinuerlig strøm etter reduksjon for temperatur, lastdeling og eventuell reserve.;Documented continuous current available after derating for temperature, load sharing and any reserve.
+Dokumentert total inngangseffekt (kW);Documented total input power (kW)
+Dokumentgrunnlag for lading og hjelpekraft;Charging and auxiliary power documentation
+Dra en ramme rundt rapportområdet. Esc avbryter.;Drag a box around the report area. Esc cancels.
+Dra for å rotere i trinn på 15°. Hold Shift for fri vinkel. Esc avbryter.;Drag to rotate in 15° steps. Hold Shift to rotate freely. Esc cancels.
+Dra ledningen for å forme den. Dobbeltklikk et knekkpunkt for å fjerne det.;Drag the wire to reshape it. Double-click a bend to remove it.
+Dra på tegneflaten for å panorere.;Drag on the canvas to pan.
+Dra utvalget for å flytte det med forbindelsene i behold.;Drag the selection to move it with its connections intact.
+Driftsbilde;Operating scenario
+Driftsscenario;Operating scenario
+Driftsscenario og koblingstilstand;Operating scenario and switching states
+Dupliser;Duplicate
+Dupliser utvalg;Duplicate selection
+E · Flerleder i luft (inkl. stige);E · Multicore in air (incl. ladder)
+Effektbryter;Power circuit breaker
+Effektfaktor cos φ;Power factor cos φ
+Effektfaktor cos φ (AC);Power factor cos φ (AC)
+Effektfaktor for eget forbruk;Power factor for own consumption
+Effektfaktor på inngang;Input power factor
+Effektfaktor ved bypassmatingen;Bypass supply power factor
+Egen dokumentert forlegning;Custom documented installation
+Egen forbindelse;Separate connection
+Egendefinert;Custom
+Egenskaper;Properties
+Eget effektforbruk (kW);Own power consumption (kW)
+Egne standarder og utgaver;Custom standards and editions
+Egne stillinger;Overridden states
+Eksisterende belastningsstrøm (A);Existing load current (A)
+Eksisterende oppsett kan ikke oppdateres automatisk. Bruk Kopier JSON.;Cannot update the existing configuration automatically. Use Copy JSON.
+Eksplosjonsvern / Ex-type;Explosion protection / Ex type
+Eksport;Export
+Ekstra faktor som multipliseres med den samlede faktoren for tabell og forlegning. Tomt felt bruker 1.;Multiplies the combined table and installation factor. A blank field uses 1.
+Elektrisk adskillelse;Electrical separation
+Elektriske data og egne krav;Electrical data and project requirements
+Elektronisk vern DC;Electronic DC protection
+Emne;Topic
+En transformator endrer ikke frekvensen. Beregningen bruker {value} Hz fra primærsiden.;Transformers preserve frequency. The calculation uses {value} Hz from the primary.
+Endringslogg;Change log
+Enfase vekselstrøm;Single-phase AC
+Enlinjeskjema;Single-line diagram
+Erstatt bare «voltverk» i {path}? Andre servere beholdes.;Replace only “voltverk” in {path}? Other servers will be kept.
+Ex-motor;Ex motor
+Excel;Excel
+Fabrikat;Manufacturer
+Fabrikat på merkeskilt;Manufacturer on nameplate
+Faggrunnlag;Technical basis
+Fant ikke Python eller mcp_server.py. Pakk ut hele Voltverk-pakken og prøv igjen.;Python or mcp_server.py is missing. Extract the entire Voltverk package and retry.
+Fasekobling;Phase connection
+Fasekobling i beregningen;Phase connection used
+Faseledere;Phase conductors
+Faselederens termiske holdfasthet;Phase conductor thermal withstand
+Faseledernes impedans;Phase conductor impedance
+Faser og nøytralleder;Phases and neutral
+Fasespenning U L–N;Phase voltage U L–N
+Fasetilkobling;Phase connection
+Favoritter;Favorites
+FE · vurderingsreferanse;FE · assessment reference
+FE-dokumentasjon;FE documentation
+Feilsløyfe;Fault loop
+Feilstrøm fra vekselretter;Inverter fault current
+Feiltype;Fault type
+Felles beskyttelsesjord;Common protective earth
+Felles beskyttelsesjord og separate jordelektroder;Common protective earth and separate earth electrodes
+Felles prosjektmappe…;Shared project folder…
+Felles tilkoblingspunkt opprettet. Grenene kan nå kobles videre hver for seg.;Shared connection point created. You can now extend each branch separately.
+Fest til rutenettet;Snap to grid
+Fil;File
+Finn;Find
+Finn objekt eller kurs;Find object or circuit
+Finn objekt eller kurs…;Find object or circuit…
+Finn…;Find…
+Fjern fra Favoritter;Remove from Favorites
+Fjern valgte;Remove selected
+Fjerne «{name}»?;Remove “{name}”?
+Flest kurser per bro eller stige;Most circuits per tray or ladder
+Flytt filene til en mappe uten variabeluttrykk i navnet.;Move the files to a folder without variables in its name.
+Flytt til høyre;Move right
+Flytt til venstre;Move left
+Foranliggende nett;Upstream grid
+Foranliggende nett og første fordeling;Upstream grid and first switchboard
+Forbindelse;Connection
+Forbindelser;Connections
+Forbindelsestype;Connection type
+Fordeling;Distribution board
+Fordelingens funksjon;Board function
+Fordelingsdata;Board details
+Fordelingssystem;Earthing system
+Fordelingssystem på utgangen;Output earthing system
+Forlegning;Installation
+Forlegningsmåte;Installation method
+Forslag fra R90 i kabeltabellen;Suggested from R90 in the cable table
+Forslag tatt inn i arbeidskopien. Velg Lagre for å skrive prosjektfilen.;Proposal applied to the working copy. Choose Save to write the project file.
+Forslag · {value} {unit};Suggested · {value} {unit}
+Forsyner lasten;Supplying load
+Forsyning;Supply
+Forsyning og fordeling;Supply and distribution
+Forsyning og tegning;Supply and drawing
+Forsyningsdata;Supply data
+Fra;From
+Fra apparatets merkeskilt;From device nameplate
+Fra batteriets datablad;From battery data sheet
+Fra DC-feilstrømsstudien;From DC fault current study
+Fra DC-kildens data;From DC source data
+Fra dokumentert lastliste;From documented load list
+Fra dokumenterte nettdata;From documented network data
+Fra energi- eller prøvedokumentasjonen;From energy or test documentation
+Fra Ex-merkingen;From Ex marking
+Fra feilberegningen;From fault calculation
+Fra forlegningsgrunnlag;From installation data
+Fra forventet belastning;From expected load
+Fra kabelens impedansdata;From cable impedance data
+Fra kabelens lederdata;From cable conductor data
+Fra kabeltabell;From cable table
+Fra koblingsskjema;From wiring diagram
+Fra korrigert kabelgrunnlag;From corrected cable data
+Fra kortslutningsprøven;From short-circuit test
+Fra kortslutningsrapport;From short-circuit report
+Fra kortslutningsrapporten;From short-circuit report
+Fra kravgrunnlaget for kortslutning;From short-circuit requirements
+Fra kursfortegnelsen;From circuit schedule
+Fra lastliste eller datablad;From load list or data sheet
+Fra lastliste eller måling;From load list or measurement
+Fra lastliste · W eller kW;From load list · W or kW
+Fra leder- og isolasjonsdata;From conductor and insulation data
+Fra maskinens merkedata;From machine ratings
+Fra matevei / kabeltabell;From supply path / cable table
+Fra matevei eller kabeltabell;From supply path or cable table
+Fra merkeskilt eller katalog;From nameplate or catalogue
+Fra motorens Ex-sertifikat;From motor Ex certificate
+Fra motorens startdata;From motor starting data
+Fra omformerens merkeskilt;From converter nameplate
+Fra omløpsbryterens datablad;From bypass switch data sheet
+Fra primærsiden · {value} Hz;From primary · {value} Hz
+Fra produsentens prøvedata;From manufacturer test data
+Fra prosjektdokumentasjon;From project documentation
+Fra prosjektets kravgrunnlag;From project requirements
+Fra sertifikatet;From certificate
+Fra stasjonær kildemodell;From steady-state source model
+Fra strømforsyningens data;From power supply data
+Fra tagliste;From tag list
+Fra tavlens merkeskilt;From board nameplate
+Fra transformatorens merkeskilt;From transformer nameplate
+Fra transformatorens skilt;From transformer nameplate
+Fra UPS-leverandøren;From UPS supplier
+Fra utløserens datablad;From trip unit data sheet
+Fra valgt utgangskanal;From selected output channel
+Fra vekselretterens feilkurve;From inverter fault curve
+Fra verndata;From protection data
+Fra vernets datablad;From protection data sheet
+Fra vernets I²t-kurve;From protection I²t curve
+Fra vernets tidsgrunnlag;From protection timing data
+Fra vernets utløsekurve;From tripping curve
+Fra vernvurderingen;From protection assessment
+Frekvens (Hz);Frequency (Hz)
+Frekvensomformer;Variable frequency drive
+Fremført nøytral- eller PEN-leder;Neutral or PEN conductor provided
+Frigi reservasjon;Release reservation
+Full Ex-merking;Full Ex marking
+Funksjon og plassering;Function and location
+Får ikke lest prosjektfilen. Åpne den i Voltverk og lagre en gyldig kopi.;Cannot read the project. Open it in Voltverk and save a valid copy.
+Følg grunnstilling;Use base state
+Følg profilens I₂-krav;Use the profile’s I₂ requirement
+Følger Un;Follows Un
+Følger Un · {value} V;Follows Un · {value} V
+Føring i ett lag (≥ 20 mm til vegg);Single layer (≥ 20 mm from wall)
+Første fordeling;First switchboard
+Garantert AC-brytetid;Guaranteed AC clearing time
+Garantert største totale brytetid (s);Guaranteed max. total clearing time (s)
+Garantert utløsestrøm (A);Guaranteed tripping current (A)
+Generator;Generator
+Generator og første fordeling;Generator and first switchboard
+Generell fast installasjon · B.4;General fixed installation · B.4
+Generell overbelastningskontroll etter IEC 60364-4-43:2023. Eventuelle særkrav for anleggsdelen vurderes særskilt.;General overload check per IEC 60364-4-43:2023. Assess any additional requirements for this section separately.
+Gjeldende inngangsnett;Current input network
+Gjeldende nett;Current network
+Gjeldende normgrunnlag;Current standards
+Gjelder bare dette objektet.;Applies only to this object.
+Gjelder dette objektet og nedstrøms kurser.;Applies to this object and downstream circuits.
+Gjelder GitHub Copilot. Windows-appen Microsoft Copilot støttes ikke her. Bruk en privat mappe og hold filene utenfor Git. Prosjektdata og revisjoner kan sendes til KI-tjenesten.;For GitHub Copilot. The Microsoft Copilot Windows app is unsupported here. Use a private folder and keep files out of Git. Project data and revisions may be sent to the AI service.
+Gjelder nye kurser og objekter som arver fra prosjektet.;Applies to new circuits and objects that inherit from the project.
+Gjennomgå agentforslag;Review agent proposal
+Gjennomgå forslag;Review proposal
+Gjenoppta arv;Resume inheritance
+Gjør om;Redo
+Godkjenn bare kjente servere. Be Copilot om «{prompt}»;Approve only known servers. Ask Copilot “{prompt}”
+Gren {name};Branch {name}
+Grense;Limit
+Grense for spenningsfall (%);Voltage drop limit (%)
+Grensefaktor uavklart;Limit factor unresolved
+Grensen gjelder bare denne forbindelsen;Limit applies only to this connection
+Grensen i ampere er faktoren multiplisert med kabelens korrigerte Iz. Velg IEC-knappen for det generelle kravet, eller angi prosjektets verdi og kravreferanse.;The limit in amperes is the factor times the corrected cable Iz. Choose IEC for the general rule or enter the project factor and reference.
+Grunnlag;Input data
+Grunnlag for dimensjonering;Design basis
+Grunnlag for eksisterende belastning;Existing load basis
+Grunnstilling;Base case
+Gruppering;Grouping
+Hendelsesenergi;Incident energy
+Hent lederens impedanskomponent fra kabeldata ved angitt temperatur og frekvens. Skriv i Ω/km.;Use the conductor impedance component from cable data for the specified temperature and frequency. Enter Ω/km.
+Hent materialet for den aktuelle delen fra tavlebyggerens dokumentasjon.;Look up the part material in the switchboard builder’s documentation.
+Hent strøm og tilhørende varighet for samme feiltype og driftsmodus fra UPS-leverandørens kurve.;Read the current and corresponding duration from the UPS supplier’s curve for the same fault type and operating mode.
+Hent uk, ur og ux fra samme kortslutningsprøve, i prosent på samme spennings- og effektbasis.;Use uk, ur and ux from the same short-circuit test as percentages on a common voltage and power base.
+Hent verdi og tilhørende varighet eller betingelser fra databladet for den statiske bryteren.;Use the value and associated duration or conditions in the static switch data sheet.
+Hent verdien fra dokumentert stasjonær modell ved tomgang. Spenning og fasevinkel må ha felles referanse for samkjørte kilder.;Use the documented steady-state no-load model. Parallel sources require a common reference for voltage and phase angle.
+Hent «{label}» fra utstyrets datablad eller dokumentert beregning. Bruk enheten i feltetiketten.;Take “{label}” from the equipment data sheet or a documented calculation. Use the unit shown.
+Henvis til prosjektets dimensjoneringsgrunnlag med dokumentnummer, revisjon og relevant avsnitt.;Cite the project design basis with document number, revision and relevant section.
+Historikk;History
+Hjelp;Help
+Høyeste spenningsfaktor cmax;Max. voltage factor cmax
+ID for installert vern;Installed protection ID
+Identifikasjon;Identification
+Identitet;Identity
+IE · vurderingsreferanse;IE · assessment reference
+IE-dokumentasjon;IE documentation
+Ik3p maks;Ik3p max
+Ikke angitt;Not specified
+Ikke installert;Not installed
+Ikke oppfylt;Not met
+Ikke oppgitt;Not specified
+Ikke-sakkyndig person;Ordinary person
+Impedans for hel feilsløyfe;Full fault loop impedance
+Impedansjordet;Impedance-earthed
+Importer Febdok som nytt anlegg…;Import Febdok as a new installation…
+Importer Febdok til dette anlegget…;Import Febdok into this installation…
+Importer kursliste;Import circuit list
+Importer kursliste fra Excel eller CSV…;Import circuit list from Excel or CSV…
+Importmerknader;Import notes
+Ingen;None
+Ingen angitt;None specified
+Ingen arvet normprofil.;No inherited standards profile.
+Ingen entydig aktiv matevei;No unique active supply path
+Ingen forbindelse;No connection
+Ingen forslag funnet. Koble til Copilot og be om et forslag med stage_proposal. Velg Oppdater liste når filen er klar, eller åpne en .voltforslag-fil fra en annen mappe.;No proposals found. Connect to Copilot and ask for a proposal with stage_proposal. Refresh the list when ready or open a .voltforslag file from another folder.
+Ingen fremført midtleder;No mid-point conductor
+Ingen innkommende forbindelse;No incoming connection
+Ingen innkommende forbindelse i tegningen;No incoming connection in the drawing
+Ingen kabel valgt;No cable selected
+Ingen markering;No selection
+Ingen N/PEN fremført;No N/PEN provided
+Ingen objektkontroller i valgt driftsbilde.;No component checks for this operating scenario.
+Innenfor;Passed
+Inngang;Input
+Inngangsdata · referanse;Input data · reference
+Inngangsspenning (V);Input voltage (V)
+Innliming lager kopier av 1 symbol utenfor utvalget.;Pasting will also copy 1 symbol outside the selection.
+Innliming lager kopier av {count} symboler utenfor utvalget.;Pasting will also copy {count} symbols outside the selection.
+Innmating;Supply
+Innmating og feilstrøm;Supply and fault current
+Innstillinger;Settings
+Innstillinger…;Settings…
+Innstilt spenning Uinn (V);Set voltage Uinn (V)
+Innstilt strøm Ir;Current setting Ir
+Innstilt strøm Ir (A);Current setting Ir (A)
+Inntil seks kabler · generell installasjon;Up to six cables · general installation
+Intern forbindelse;Internal connection
+Intern forbindelse opprettet.;Internal connection created.
+Internasjonalt;International
+IP-grad fra merkeskilt;IP rating from nameplate
+IS · vurderingsreferanse;IS · assessment reference
+IS-dokumentasjon;IS documentation
+Isolert;Isolated
+Isolert fra jord;Isolated from earth
+IT · Berøringsspenning, varsling eller utkobling ved første jordfeil;IT · Touch voltage, indication or disconnection at first earth fault
+IT · Beskyttelse ved første jordfeil;IT · First earth fault protection
+IT · Jordingsutførelse ved andre jordfeil;IT · Earthing at second earth fault
+I²t-grunnlag;I²t basis
+I₂ · dokumentreferanse;I₂ · document reference
+Ja;Yes
+Jordet;Earthed
+Jordet gjennom impedans;Earthed via impedance
+Jordet pol · polaritet ukjent;Earthed pole · unknown polarity
+Jordfeilautomat;RCBO
+Jordfeilbryter;RCCB
+Jordfeilutkobling med;Earth fault disconnection by
+Jordfeilvern;Residual current protection
+Jording og lederføring;Earthing and conductor arrangement
+Jordingsfunksjoner;Earthing functions
+Jordingsfunksjoner (PE, IS, IE, FE);Earthing functions (PE, IS, IE, FE)
+JSON-prosjekt;JSON project
+Justerbart langtidsvern;Adjustable long-time protection
+Kabel;Cable
+Kabel opprettet. Dobbeltklikk for kabeldata.;Cable created. Double-click to view cable data.
+Kabeldata;Cable data
+Kabeldata og tabellgrunnlag er lagret på forbindelsen.;Cable data and reference table data saved for the connection.
+Kabelens strømføringsevne;Cable current-carrying capacity
+Kabelkontroll;Cable check
+Kabeltag;Cable tag
+Kabeltype / lederløsning;Cable type / conductor arrangement
+Kabler;Cables
+Kan ikke starte Python. Kontroller pakken og tillatelser for å kjøre programmer.;Cannot start Python. Check the package and the permission to run programs.
+Kan ikke åpne forslaget;Cannot open proposal
+Kanalens normalstilling;Normal channel state
+Kapasitet innenfor;Within capacity
+Kapasitet overskredet;Capacity exceeded
+Kapasitet uavklart;Capacity unknown
+Kapasitet utelatt;Capacity check skipped
+Kapslingsgrad (IP);IP rating
+Kapslingsmateriale;Enclosure material
+Kilde / omformerutgang;Source / converter output
+Kilde for DC-polkobling;DC pole connection reference
+Kilde og driftsbilde · dokumentreferanse;Source and scenario · document reference
+Kilde, feiltype og driftsbilde;Source, fault type and scenario
+Kilde, krets, kontakter og bruksvilkår;Source, circuit, contacts and conditions of use
+Kildedata · dokumentreferanse;Source data · document reference
+Kildens kortslutningsdata · {label};Source short-circuit data · {label}
+Klemme / rekkeklemme;Terminal / terminal block
+Klemmetype / utførelse;Terminal type / design
+Klikk for neste knekkpunkt eller avslutt på et symbol. Tilbake sletter siste punkt.;Click to add a bend or finish on a symbol. Backspace removes the last point.
+Klikk i tegningen for å plassere symbolet.;Click in the drawing to place the symbol.
+Klipp ut;Cut
+Klipp ut deler av en kurs;Cut part of a circuit
+Klippe ut likevel?;Cut anyway?
+Knutepunkt;Junction
+Koble last til ledig avgang…;Connect load to spare feeder…
+Koble til Copilot;Connect to Copilot
+Koble til GitHub Copilot;Connect to GitHub Copilot
+Kobling og tidskrav;Connection and time limits
+Koblingsboks;Junction box
+Koblingsdata;Connection data
+Koblingsgruppe, f.eks. Dyn11;Vector group, e.g. Dyn11
+Koblingsstilling;Switch position
+Kom i gang;Get started
+Konfigurer…;Configure…
+Kontaktor;Contactor
+Kontroll;Check
+Kontroll av overbelastning;Overload check
+Kontroller;Checks
+Kontroller tallverdien i feltet {field};Check the number entered for {field}.
+Kontrollresultater;Check results
+Kontrollvalg;Check options
+Kontrollvalg for prosjektet;Project checks
+Kontrollvalg og referanser;Checks and references
+Konvensjonell prøvetid for oppgitt I₂ i sekunder. Se prøvetiden i verndokumentasjonen.;Enter the conventional test time for I₂ in seconds from the protective device documentation.
+Konvensjonell utløsestrøm;Conventional tripping current
+Konvensjonell utløsestrøm I₂;Conventional tripping current I₂
+Koordinering av leder og vern;Conductor and protection coordination
+Kopier;Copy
+Kopier JSON;Copy JSON
+Kopier testspørsmål;Copy test prompt
+Kopiert. Behold andre servere hvis du legger til voltverk manuelt.;Copied. Keep other servers if you add voltverk manually.
+Kopierte {nodes} symboler og {edges} forbindelser.;Copied {nodes} symbols and {edges} connections.
+Kortslutning ved kursende;Short circuit at circuit end
+Kortslutning ved kursende · tidskrav;Circuit-end short circuit · time limit
+Kortslutning ved kursende · tillatt brytetid (s);End-of-circuit short circuit · allowed clearing time (s)
+Kortslutning ved kursenden;Short circuit at circuit end
+Kortslutningsdata;Short-circuit data
+Kortslutningsdata på utgangen · AC;Output short-circuit data · AC
+Kortslutningsdata på utgangen · DC;Output short-circuit data · DC
+Kortslutningsspenning;Short-circuit voltage
+Korttidsstrøm ved feil (A);Short-time fault current (A)
+Krav fra {origin};Requirement from {origin}
+Krav og avsnitt for jordfeilutkobling;Earth fault disconnection requirement and clause
+Krav til spenningsfall;Voltage drop requirements
+Kravgrunnlag;Requirement
+Kravgrunnlag · utgave og punkt;Requirement · edition and clause
+Kravreferanse for I₂/Iz;I₂/Iz requirement reference
+Kravreferanse for kortslutning ved kursende;Requirement reference for end-of-circuit short circuit
+Kravreferanse for registrert feiltype;Requirement reference for selected fault type
+Kravreferanse for spenningsfall;Voltage drop requirement reference
+Kravreferanse mangler;Requirement reference missing
+Kunne ikke bekrefte verktøy og prosjekt med project_read. Åpne prosjektet på nytt og kontroller at serveren kommer fra samme Voltverk-versjon.;Unable to confirm tools and project with project_read. Reopen the project and check that the server matches this Voltverk version.
+Kurs og kontroll;Circuit and checks
+Kurs og tilkobling;Circuit and connection
+Kursdata oppdatert. Angre gjenoppretter hele endringen.;Circuit data updated. Undo reverses the entire change.
+Kursdata · Lesetilgang;Circuit data · Read only
+Kursdata · Voltverk;Circuit data · Voltverk
+Kursdata · {route};Circuit data · {route}
+Kursender;Circuit endpoints
+Kursender…;Circuit ends…
+Kursens beskyttelsesleder;Circuit protective conductor
+Kurser;Circuits
+Kursnummer;Circuit number
+L+ til jord · DC ground (telekom);L+ earthed · DC ground (telecom)
+L1 = L2 = L3 (balansert modell);L1 = L2 = L3 (balanced model)
+L1–L2–L3 · trefase;L1–L2–L3 · three-phase
+La feltet stå tomt for tabellens samlede faktor. En egen dokumentert faktor erstatter tabellens faktor.;Leave blank to use the combined table factor. A documented custom factor overrides it.
+Lagre;Save
+Lagre endringene i «{name}»?;Save changes to “{name}”?
+Lagre endringer?;Save changes?
+Lagre innstillinger;Save settings
+Lagre oppsett;Save setup
+Lagre prosjekt;Save project
+Lagre prosjektet først. Voltverk fyller inn filstier og startkommando automatisk.;Save the project first. Voltverk fills in the paths and launch command automatically.
+Lagre prosjekt…;Save project…
+Lagre som…;Save as…
+Lagret i {path};Saved to {path}
+Lagret som revisjon {revision};Saved as revision {revision}
+Land eller område;Country or region
+Langs denne kabelen;Along this cable
+Langtidsstrøm ved feil (A);Long-time fault current (A)
+Last;Load
+Last og driftsbilde ved oppgitt autonomi;Load and scenario for backup time
+Lastbryter;Load switch
+Lastskillebryter;Switch-disconnector
+Laststrøm, Ib;Load current, Ib
+Lasttype;Load type
+Laveste kildespenning (V);Min. source voltage (V)
+Laveste spenningsfaktor cmin;Min. voltage factor cmin
+Lederpar;Conductor pair
+Ledig avgang;Spare feeder
+Legg til;Add
+Legg til en mating eller en rottavle for å angi foranliggende nett.;Add a supply or a top-level distribution board to specify the upstream grid.
+Legg til en mating, bryter eller UPS i tegningen.;Add a supply, switch or UPS to the diagram.
+Legg til favoritter…;Add favorites…
+Legg til i Favoritter;Add to Favorites
+Lengde;Length
+Lengde langs traseen;Route length
+Lengde én vei i meter;One-way length in metres
+Lesetilgang;Read only
+Lesetilgang · Viser de lagrede kursdataene som gjaldt ved åpning.;Read only · Showing the circuit data saved when opened.
+Lesetilgang. Reserver prosjektet for å ta i bruk forslag.;Read only. Reserve the project to apply proposals.
+Lesetilgang. Velg Fil → Reserver for redigering for å endre prosjektet.;Read-only access. Choose File → Reserve for editing to edit the project.
+Likeretter i bypass · effektfaktor;Rectifier in bypass mode · power factor
+Likeretter i bypass · inntatt effekt (kW);Rectifier in bypass mode · input power (kW)
+Likeretterens mating i tegningen;Rectifier supply in drawing
+Likestrøm;Direct current
+Likestrømskilde (DC);Direct current source (DC)
+Lim inn;Paste
+Lim inn her;Paste here
+Lim inn spørsmålet i en ny chat. Sjekk at Copilot bruker verktøyet project_read.;Paste the prompt into a new chat. Check that Copilot uses the project_read tool.
+Linjespenning U L–L;Line voltage U L–L
+Lokal integrasjon;Local integration
+Lokal MCP-server  ·  stdio;Local MCP server  ·  stdio
+Lokale nettverdier;Local network values
+Lokale verdier som kun gjelder dette objektet;Local values for this object only
+Lukk;Close
+Lukk / koble inn;Close / switch on
+Lukket;Closed
+Lukket / inne;Closed / on
+Lukket · standard;Closed · default
+Lysbuestudie;Arc flash study
+L–L · fasepar uavklart;L–L · phase pair unresolved
+L–N · fase uavklart;L–N · phase unresolved
+L− til jord;L− earthed
+M er en separat midtleder. PEM kombinerer beskyttelsesleder (PE) og midtleder (M). Registrer om lederen er fremført.;M is a separate midpoint conductor. PEM combines protective (PE) and midpoint (M) conductors. Indicate whether the conductor is routed to the circuit.
+M · separat midtleder;M · separate mid-point conductor
+Maks. ledertemperatur i drift;Max. operating conductor temperature
+Maks. lengde ved spenningsfall;Max. length for voltage drop
+Maks. total brytetid (s);Max. total clearing time (s)
+Mangler grunnlag;Missing data
+Mangler grunnlag for dette kabelstrekket.;Missing data for this cable segment.
+Mangler stilling;Missing state
+Manuelle kabeldata;Manual cable data
+Manuelt angitte kabeldata;Manually entered cable data
+Materiale fra datablad;Material from data sheet
+Mates fra;Supplied by
+Mateveiene gir et uavklart krav til I₂/Iz. Avklar anleggsdelens normgrunnlag og krav.;The supply paths yield conflicting I₂/Iz requirements. Check the applicable standards and requirements for this section.
+Mating;Supply
+Mating ved tilkoblingspunktet;Supply at connection point
+Matinger og statisk bryter;Supplies and static switch
+MCP-serveren bruker siste lagrede versjon av prosjektet.;The MCP server uses the last saved version of the project.
+MCP-serveren stoppet. Kontroller at hele pakken er pakket ut og åpne prosjektet på nytt.;The MCP server stopped. Extract the whole package and reopen the project.
+Med avstand (mål uavklart);Spaced (distance unknown)
+Merk alle;Select all
+Merkedata;Ratings
+Merkegrunnlag, betingelser og dokument;Ratings, conditions and document
+Merkestrøm fra stikkontakten;Socket rated current
+Merkestrøm In;Rated current In
+Merkestrøm In (A);Rated current In (A)
+Merkeytelse fra merkeskilt;Rated power from nameplate
+Merkeytelse Sn (kVA);Rated apparent power Sn (kVA)
+Metrisk · m, mm², °C;Metric · m, mm², °C
+Midtleder;Mid-point conductor
+Midtpunkt til jord;Mid-point earthed
+Mine valg;My tools
+Minst én kabeldiameter;At least one cable diameter
+Minste feilstrøm i dokumentert område (A RMS);Min. documented fault current (A RMS)
+Minste kildereaktans per fase (Ω);Min. source reactance per phase (Ω)
+Minste kilderesistans per fase (Ω);Min. source resistance per phase (Ω)
+Minste verdi er {limit}.;Minimum value is {limit}.
+Modell;Model
+Modell for trefaset kortslutning;Three-phase short-circuit model
+Modell, dokument, utgave og side;Model, document, edition and page
+Motor;Motor
+Motorens tE-tid;Motor tE time
+Motorstart;Motor starting
+Motorstarter / feeder;Motor starter / feeder
+Motorvern;Motor protection
+Musehjul;Mouse wheel
+N fremført;N provided
+Navigasjon;Navigation
+Navn;Name
+Navn i tegningen;Drawing name
+Navn på driftsscenario;Scenario name
+Nei;No
+NEK 400 og IEC 60364;NEK 400 and IEC 60364
+Nett med oppgitte verdier (AC);Network with specified values (AC)
+Nett, transformator og første fordeling;Grid, transformer and first switchboard
+Nett- og beregningsgrunnlag;Network and calculation basis
+Nettdata;Network data
+Nettgrunnlag;Network basis
+Nettsystem;Supply system
+Nettsystem · forhåndsvalg;Supply system preset
+Nipler og innføringer;Cable glands and entries
+Nominell aktiv utgangseffekt (kW);Nominal active output power (kW)
+Nominell spenning fase–jord ved kilden;Nominal phase-to-earth voltage at source
+Nominell spenning Un (V);Nominal voltage Un (V)
+Nominell spenning ved last;Nominal load voltage
+Nominell utgangsstrøm (A);Nominal output current (A)
+Norge;Norway
+Normaldrift;Normal operation
+Normaldrift (likeretter);Normal operation (rectifier)
+Normalstilling;Normal position
+Normgrunnlag;Applicable standards
+Normprofil;Standards profile
+Ny installasjon;New installation
+Ny revisjon;New revision
+Nye anlegg;New installations
+Nye forbindelser;New connections
+Nytt driftsscenario;New operating scenario
+Nytt fra Febdok;New from Febdok
+Nytt prosjekt;New project
+Nytt prosjekt…;New project…
+Nytt…;New…
+Nøytralleder;Neutral conductor
+Nøytralleder på utgang;Output neutral
+Nøytralstrøm i tegnet last;Neutral current of drawn load
+Objekt;Object
+Objekt i kretsen;Circuit component
+Objekter;Objects
+Offshoreinstallasjon;Offshore installation
+Om Voltverk;About Voltverk
+Om Voltverk…;About Voltverk…
+Omfang, poler, temperatur og innstilling;Scope, poles, temperature and setting
+Omforming og UPS;Conversion and UPS
+Omgivelsestemperatur;Ambient temperature
+Omgivelsestemperatur for kabler (°C);Cable ambient temperature (°C)
+Omløpsmating i tegningen;Bypass supply in drawing
+Oppdater forslaget før du bruker det.;Refresh the proposal before applying it.
+Oppdater liste;Refresh list
+Oppdater Voltverk-tilkobling?;Update Voltverk connection?
+Oppgi 0 A for eksisterende last når alle lastene er tegnet.;Enter 0 A for the existing load if all loads are drawn.
+Oppgi aktuelle standarder, deler og utgaver fra prosjektets normgrunnlag. Et valg i listen kan utvides med delnummer og utgave.;Enter the project standards, parts and editions. Add part and edition to a list entry if needed.
+Oppgi avvikende tidsgrense i sekunder sammen med en dokumentert begrunnelse.;Enter the alternative time limit in seconds and provide a documented justification.
+Oppgi DC-kretsspenningen produsenten eller en dokumentert prøve bruker for punktet med garantert total brytetid.;Enter the DC circuit voltage specified by the manufacturer or test for the point with guaranteed total clearing time.
+Oppgi det største antallet belastede kurser på én bro eller stige.;Enter the highest number of loaded circuits on a single tray or ladder.
+Oppgi dimensjonerende strøm gjennom skjøteledningen for lasten som skal tilkobles.;Enter the extension lead design current for the load to be connected.
+Oppgi dokument og side for tilgjengelig strøm ved innstilt spenning. Dokumenter lastdelingen ved parallellkobling.;Cite the document and page for available current at the set voltage. Document load sharing for parallel supplies.
+Oppgi dokument og side som bekrefter serieforbundne poler, bryteretning, polaritet og tillatt L/R for denne koblingen.;Cite the document and page confirming series-connected poles, switching direction, polarity and permitted L/R for this connection.
+Oppgi dokument, revisjon og avsnitt som hjemler egen samlet korreksjonsfaktor.;Cite the document, revision and section supporting the custom combined correction factor.
+Oppgi dokument, revisjon og tabell eller figur som gir øvre total I²t for dette vernet. Bekreft gyldighetsområdet i Kursdata.;Cite the document, revision and table or figure giving the maximum total I²t for this device. Confirm the applicable range in circuit details.
+Oppgi dokumentert spenning mellom faseleder og nøytralleder på denne siden av utstyret.;Enter the documented line-to-neutral voltage on this side of the equipment.
+Oppgi dokumentert øvre total gjennomsluppet energi for installert vern, innstilling og hele feilstrømområdet ved aktuell spenning.;Enter the documented maximum total let-through energy for the installed protective device, setting and full fault current range at this voltage.
+Oppgi dokumenterte jordingsfunksjoner. Flere kan skilles med komma i samsvar med anleggets jordingsfilosofi.;Enter the documented earthing functions. Separate multiple functions with commas according to the installation’s earthing design.
+Oppgi effekt, for eksempel 18 W eller 0,018 kW.;Enter power, e.g. 18 W or 0.018 kW.
+Oppgi eksisterende belastningsstrøm utenom tegnede laster. Skriv 0 når alle belastningene allerede er modellert.;Enter existing load current excluding loads in the diagram. Enter 0 if all loads are already modelled.
+Oppgi en positiv frekvens i Hz.;Enter a positive frequency in Hz.
+Oppgi et helt antall.;Enter a whole number.
+Oppgi grensen som gjelder denne kursen, fra angitt standardpunkt eller prosjektkrav. Registrer tilhørende kravreferanse.;Enter the limit for this circuit from the applicable standard clause or project requirement. Include the reference.
+Oppgi IA/In som ble brukt til å bestemme brytetiden til motorvernet.;Enter the IA/In ratio used to determine the motor protection clearing time.
+Oppgi innstilt spenning mellom L+ og L−. Tomt felt følger Un. Laststrøm og prosentvis spenningsfall beregnes ved Un.;Enter the set voltage between L+ and L−. A blank field uses Un. Load current and percentage voltage drop use Un.
+Oppgi kapslingsgraden som er dokumentert for den monterte utførelsen.;Enter the documented IP rating for the installed configuration.
+Oppgi prosjektkrav eller standardpunkt som fastsetter tidsgrensen ved kortslutning. En jordfeilgrense er et eget krav.;Cite the project requirement or standard clause setting the short-circuit time limit. Earth faults have a separate limit.
+Oppgi rapportnummer, side og driftssituasjon for disse kortslutningsverdiene.;Enter the report number, page and operating conditions for these short-circuit values.
+Oppgi resistivitet for angitt materiale og temperatur i Ω·mm²/m. Kabelvelgeren kan hente dokumenterte lederdata.;Enter resistivity in Ω·mm²/m for the material and temperature. The cable selector can supply documented conductor data.
+Oppgi største tillatte brytetid for feil mellom strømførende ledere ved kabelenden, i sekunder. Kontroller at kravet gjelder aktuelt spenningssystem og driftsbilde.;Enter the maximum clearing time in seconds for a fault between live conductors at the cable end. Check that the requirement applies to this voltage system and operating state.
+Oppgi tag eller type på den statiske omløpsbryteren i produsentens UPS-skjema.;Enter the tag or type of the static bypass switch in the manufacturer’s UPS diagram.
+Oppgi virkningsgraden ved aktuell last som andel. For eksempel registreres 96 % som 0,96.;Enter efficiency at this load as a fraction. For example, enter 0.96 for 96%.
+Oppgi årsak, kravstiller og dokumentreferanse for den lokale grensen.;Provide the reason, responsible party and document reference for the local limit.
+Oppgitt omkoblingstid (ms);Specified transfer time (ms)
+Oppgitt samtidighetsfaktor (0–1);Specified coincidence factor (0–1)
+Opprett prosjekt;Create project
+Oppsettet ble endret underveis. Prøv igjen.;Configuration changed during the update. Try again.
+Oppsettet ble ikke endret.;Configuration unchanged.
+Oppsettet har kommentarer, ugyldig JSON eller et annet format. Ingen endringer. Bruk Kopier JSON og legg inn voltverk manuelt.;Comments, invalid JSON or an unsupported format. No changes made. Use Copy JSON and add voltverk manually.
+Oppsettet inneholder duplikater.;Duplicate entries in configuration.
+Over seks flerlederkabler · faktor 0,85;Over six multicore cables · factor 0.85
+Overbelastning · grensefaktor for I₂/Iz;Overload · maximum I₂/Iz ratio
+Overbelastningsbeskyttelse;Overload protection
+Overlast;Overload
+Overlast i prosent av merkeverdi (%);Overload as percentage of rating (%)
+Overskredet;Exceeded
+Overstrømsvern;Overcurrent protection
+Overstyrt korreksjonsfaktor;Correction factor override
+Panorer;Pan
+Panorer ved å holde musehjulet inne og dra.;Hold down the mouse wheel and drag to pan.
+PE · vurderingsreferanse;PE · assessment reference
+PE-dokumentasjon;PE documentation
+PE-lederens termiske holdfasthet;PE thermal withstand
+PEM · kombinert PE og M;PEM · combined PE and M
+PEN fremført;PEN provided
+Perforert kabelbro;Perforated tray
+Primærside;Primary side
+Primærspenning U1 (V);Primary voltage U1 (V)
+Produkt- eller installasjonsgrunnlag;Product or installation basis
+Produkter;Products
+project_read bekreftet riktig prosjekt og {count} verktøy lokalt. Test pålogging og tilgang i Copilot.;project_read confirmed the correct project and {count} tools locally. Check your sign-in and permissions in Copilot.
+Prosjekt;Project
+Prosjektendringer;Project changes
+Prosjekteringsdokument;Design document
+Prosjekteringsgrunnlag;Design basis
+Prosjekteringsgrunnlag og arv;Design basis and inheritance
+Prosjektet er endret;The project has changed
+Prosjektet er åpnet. Plasser eller koble symbolene på tegningen.;Project opened. Place or connect symbols in the drawing.
+Prosjektet har ingen registrerte importmerknader.;This project has no import notes.
+Prosjektet inneholder ingen symboler.;The project contains no symbols.
+Prosjektets beregningsgrunnlag;Project calculation settings
+Prosjektets lokale grense;Local project limit
+Prosjektfilen er endret. Åpne den på nytt før du kobler til Copilot.;The project file has changed. Reopen it before connecting to Copilot.
+Prosjektformat 2;Project format 2
+Prosjektgrense;Project limit
+Prosjektmappen velges ved lagring;The project folder is selected when saving
+Prosjektnavn;Project name
+Prosjektnavn…;Project name…
+Prosjekttre;Project tree
+Prøverapport / merkeskilt;Test report / nameplate
+På;On
+På · standard;On · default
+Pågående tegneoperasjon avbrutt.;Drawing action canceled.
+Rapport;Report
+Rapport og driftstilstand;Report and operating state
+Rapport og utskrift;Report and print
+Rapport og utskrift…;Report and print…
+Rapportområdet ble ikke valgt.;No report area selected.
+Reaktiv komponent ux (%);Reactive component ux (%)
+Rediger;Edit
+Redigerer utkast. F5 oppdaterer beregnede verdier.;Editing draft. F5 updates calculated values.
+Referanseinstallasjonsmetode;Reference installation method
+Registrer «{label}» fra tegning, utstyrsdokumentasjon eller prosjektets kravgrunnlag.;Enter “{label}” from the drawing, equipment documentation or project requirements.
+Registrert feiltype · tillatt brytetid (s);Selected fault type · allowed clearing time (s)
+Rekkeklemmer og tilkoblinger;Terminal blocks and connections
+Relativ kortslutningsspenning uk (%);Relative short-circuit voltage uk (%)
+Reserver anlegget fra Fil-menyen for å tegne.;Reserve the installation in the File menu before drawing.
+Reserver for redigering;Reserve for editing
+Reserver prosjektet for redigering før du importerer til dette anlegget.;Reserve the project for editing before importing into this installation.
+Resistiv komponent ur (%);Resistive component ur (%)
+Resultat;Result
+Resultater (CSV);Results (CSV)
+Rett linje;Straight line
+Rettvinklet;Orthogonal
+Revisjoner;Revisions
+Rippelfri ved likespenning;Ripple-free DC
+Roter;Rotate
+Roter 90°;Rotate 90°
+Rull med hjulet, zoom med Ctrl;Scroll with wheel, zoom with Ctrl
+Røde felt mangler en gyldig verdi. Velg et felt og trykk F1 for hjelp.;Red fields need a valid value. Select a field and press F1 for help.
+Sakkyndig eller instruert person;Skilled or instructed person
+Samkjøring ved tomgang;Parallel operation at no load
+Samleskinnemateriale;Busbar material
+Sammenlagret strøm;Coincident current
+Seksjonsbryter;Bus tie
+Sekundærside;Secondary side
+Sekundærspenning U2 (V);Secondary voltage U2 (V)
+Sekundærviklingens kobling;Secondary winding connection
+Selektivitet;Selectivity
+Senere;Later
+Separate jordelektroder;Separate earth electrodes
+Sertifikat og Ex-merking;Certificate and Ex marking
+Sertifikatnummer;Certificate number
+Serveren svarte ikke innen 15 sekunder. Prøv en lokal kopi av prosjektet.;Server did not respond within 15 seconds. Try a local copy of the project.
+Sett inn fra Febdok;Insert from Febdok
+Sett inn nett;Insert network
+Sett inn nett fra fil…;Insert network from file…
+Sett inn nett fra prosjekt;Insert network from project
+Sikker strømkilde og beskyttende adskillelse;Safety source and protective separation
+Sikksakk (Z);Zigzag (Z)
+Skillekilde og adskillelse fra andre kretser;Isolating source and separation from other circuits
+Skjul bånd;Hide ribbon
+Skjøteledning;Extension lead
+Skjøteledning: uavklart;Extension cord: unresolved
+Skjøteledningslengde;Extension lead length
+Skriv et gjenkjennelig navn, for eksempel «Nødlys i verksted».;Enter a recognisable name such as “Workshop emergency lighting”.
+Skriv inn et endelig tall.;Enter a finite number.
+Skriv inn et tall.;Enter a number.
+Skriv lengden av skjøteledningen som skal kontrolleres, målt én vei.;Enter the one-way length of the extension lead under review.
+Skriv produsentens eksakte type- eller bestillingsbetegnelse for installert utstyr.;Enter the manufacturer’s exact type or order code for the installed equipment.
+"Skriv punkter som «0,05; 150 | 0,4; 90» med tid i sekunder og strøm i ampere. Tallene viser formatet.";"Enter points such as “0.05; 150 | 0.4; 90” with time in seconds and current in amperes. The numbers illustrate the format."
+Skriv sertifikatnummeret med revisjon og eventuelt suffiks X eller U slik det står i sertifikatet.;Copy the certificate number, revision and any X or U suffix from the certificate.
+Slett;Delete
+Slett scenario;Delete scenario
+Slett utvalg;Delete selection
+Slett utvalg…;Delete selection…
+Slette {nodes} symboler og {edges} forbindelser?;Delete {nodes} symbols and {edges} connections?
+Slettet referanse;Deleted reference
+Smeltesikring;Fuse
+Spenning fase–nøytral (V);Phase-to-neutral voltage (V)
+Spenning og strømforsyning;Voltage and power supply
+Spenning {pair};Voltage {pair}
+Spenninger ved kabelenden;Voltages at cable end
+Spenninger ved tilkoblingspunktet;Voltages at connection point
+Spenningsfall;Voltage drop
+Spenningsførende deler mot jord;Live parts relative to earth
+Spenningsgrunnlag for DC-vernet;DC protection reference voltage
+Sperret;Inhibited
+Språk;Language
+Språket endres neste gang du starter Voltverk.;The language will change the next time you start Voltverk.
+Standard for denne kontrollen;Standard for this check
+Standard for kontrollen;Standard for check
+Start copilot i arbeidsmappen. Godkjenn bare en mappe du stoler på. Sjekk at voltverk vises med /mcp list.;Start copilot in this folder. Only approve a folder you trust. Check for voltverk with /mcp list.
+Start tegningen med;Start drawing with
+Statisk bryter · merkestrøm (A);Static switch · rated current (A)
+Statisk bryter · tålestrøm (A RMS);Static switch · withstand current (A RMS)
+Statisk bryter · tålt I²t (A²s);Static switch · withstand I²t (A²s)
+Statisk omløpsbryter · type / TAG;Static bypass switch · type / tag
+Status;Status
+Stiger, knekter mm.;Ladders, brackets, etc.
+Stikkontakt;Socket outlet
+Stjerne (Y);Star (Y)
+Strøm i nøytralleder;Neutral current
+Strømart for vernet;Protection current type
+Strømart og faseantall;Current type and phases
+Strømforsyning · DC;DC power supply
+Strømføringsevne Iz;Current-carrying capacity Iz
+Strømføringsevne, Iz;Current-carrying capacity, Iz
+Strømreserve;Spare current capacity
+Strøm–tid / selektivitet…;Time–current / selectivity…
+Strøm–tid-diagram for kursen…;Circuit time–current diagram…
+Studie;Study
+Studiegrunnlag;Study inputs
+Studien knyttes til gjeldende matevei og verninnstillinger når du bruker utkastet eller beregner med F5.;Applying the draft or calculating with F5 links the study to the current supply path and protection settings.
+Studier;Studies
+Største feilstrøm i dokumentert område (A RMS);Max. documented fault current (A RMS)
+Største kildereaktans per fase (Ω);Max. source reactance per phase (Ω)
+Største kilderesistans (Ω);Max. source resistance (Ω)
+Største kilderesistans per fase (Ω);Max. source resistance per phase (Ω)
+Største tillatte utkoblingstid ved jordfeil (s);Maximum permitted earth fault disconnection time (s)
+Største verdi er {limit}.;Maximum value is {limit}.
+Sverige;Sweden
+Symbol plassert. Trekk en forbindelse, eller legg inn egenskaper når du er klar.;Symbol placed. Draw a connection or enter the properties.
+Symbolbibliotek;Symbol library
+Symbolene er rotert. R roterer videre.;Symbols rotated. Press R to rotate again.
+Symboler;Symbols
+Symbolgruppe;Symbol group
+Symmetrisk bryteevne (kA RMS);Symmetrical breaking capacity (kA RMS)
+System på utgang;Output system
+Systemjording ved kilden;Source earthing
+Søk etter apparat eller kurs;Find device or circuit
+Søk etter type, tag, kursnummer, navn eller fordeling;Search by type, tag, circuit number, name or distribution board
+Tag;Tag
+Tag / ID;Tag / ID
+Tap i kabel;Cable losses
+Tavlekapasitet;Board capacity
+Tavlens merkestrøm (A);Board rated current (A)
+Tegnemodus. Kjør beregning med F5 når du ønsker det.;Drawing mode. Press F5 to run calculations.
+Tegnet innmating;Supply in drawing
+Tegnet last alene;Drawn load only
+Tegning;Drawing
+Tegning (SVG);Drawing (SVG)
+Tegning og navigasjon;Drawing and navigation
+Tegningen har ingen mating. Reserver prosjektet for å legge til en.;The drawing has no supply. Reserve the project to add one.
+Temperatur i fordelingen (°C);Board temperature (°C)
+Temperatur inne i tavlen;Temperature inside board
+Temperatur ved kabelen;Temperature near cable
+Termisk beskyttelse;Thermal protection
+Test lokalt;Test locally
+Testet og lagret i {file}. {guide} Prøv «{prompt}»;Tested and saved in {file}. {guide} Try “{prompt}”
+Tid og strøm fra startforløp;Starting time and current
+Tidlig utgave;Early release
+Tidligere gruppering «{grouping}» må kontrolleres. {hint};Check the previous grouping “{grouping}”. {hint}
+Tidligere gruppering · {grouping};Previous grouping · {grouping}
+Tidsgrunnlag;Timing data
+Tidsgrunnlag (CSV);Clearing times (CSV)
+Til;To
+Til belastning;To load
+Til kabelstart;To cable start
+Tilbake til kabelens kursende;Back to cable end
+Tilbakestill felt;Reset fields
+Tilbakestill {tab};Reset {tab}
+Tilførselskabel;Supply cable
+Tilgjengelig;Available
+Tilgjengelig strøm totalt (A);Total available current (A)
+Tilkobling;Connection
+Tilkobling og gjeldende nett;Connection and current network
+Tilkoblingspunktene er allerede forbundet.;The connection points are already linked.
+Tillat separate .voltforslag-filer for manuell gjennomgang;Allow separate .voltforslag files for manual review
+Tillatt varighet ved overlast (s);Permitted overload duration (s)
+Tilpass;Fit to view
+Tilpass tegning;Fit drawing to view
+Tilpass ▾;Customize ▾
+Tilsynelatende effekt S;Apparent power S
+Tom tegning;Blank drawing
+Tomme nettverdier følger prosjektet og kursens matevei.;Blank network values follow the project and circuit supply path.
+Total brytetid fra vernkurve;Total clearing time from device curve
+Transformator;Transformer
+Transformatorens dokumentasjon;Transformer documentation
+Transformatorens koblingsgruppe;Transformer vector group
+Trefase;Three-phase
+Trefase vekselstrøm;Three-phase AC
+Trefaset kortslutning;Three-phase short circuit
+Trekant (D);Delta (D)
+Trekant (Δ);Delta (Δ)
+TT med jordfeilvern · Rₐ (Ω);TT with RCD · Rₐ (Ω)
+TT med jordfeilvern · Uₗ (V);TT with RCD · Uₗ (V)
+Type;Type
+Type foranliggende nett;Upstream source type
+Tyskland;Germany
+Tåleevne;Withstand capability
+Uavklart;Unresolved
+Ukjent profil ({profile});Unknown profile ({profile})
+Ukjent stilling;Unknown position
+Uperforert kabelbro;Unperforated tray
+UPS;UPS
+Uspesifisert;Unspecified
+Utelatt;Skipped
+Uten avstand;Touching
+Uten standardgrunnlag;No applicable standard selected
+Utenfor valgbare matinger;Outside available supplies
+Utfør kontroll;Run check
+Utførelse;Construction
+Utførelse med dobbel eller forsterket isolasjon;Double or reinforced insulation design
+Utgang;Output
+Utgangens lederføring;Output conductors
+Utgangsfrekvens (Hz);Output frequency (Hz)
+Utgangsmodell · referanse;Output model · reference
+Utgangsspenning (V);Output voltage (V)
+Utjevnings- / beskyttelsesforbindelse;Bonding / protective connection
+Utkastet kan redigeres. Beregningen stoppet: {err};You can edit the draft. Calculation stopped: {err}
+Utklippstavle;Clipboard
+Utklippstavlen er utilgjengelig.;The clipboard is unavailable.
+Utklippstavlen inneholder ikke et gyldig Voltverk-utvalg.;The clipboard does not contain a valid Voltverk selection.
+Utkoblingstid;Disconnection time
+Utløsedata;Trip data
+Utsatte ledende deler;Exposed conductive parts
+Utskrift;Printing
+Utstyr;Equipment
+Utstyr og kildedata;Equipment and source data
+Utstyr og sertifikater;Equipment and certificates
+Utstyrsbibliotek…;Equipment library…
+Utstyrsvalg;Equipment selection
+Utvalget er limt inn. Dra et valgt symbol for å flytte gruppen.;Selection pasted. Drag a selected symbol to move the group.
+Valg av kabel…;Select cable…
+Valgene gjelder hele prosjektet. Åpne en kurs for å se krav og referanser for objektet.;These settings apply to the entire project. Open a circuit to see its requirements and references.
+Valgfritt prosjektkrav;Optional project requirement
+Valgt kabelgrunnlag;Selected cable data
+Valgt metode;Selected method
+Valgt scenario;Selected scenario
+Valgte standarder;Selected standards
+Valgte standarder · {standards};Selected standards · {standards}
+Varighet for korttidsstrøm (s);Short-time current duration (s)
+Varighet for langtidsstrøm (s);Long-time current duration (s)
+Varighet ved tålestrøm (s);Duration at withstand current (s)
+Ved egen faktor;For custom factor
+Vekselretter;Inverter
+Velg;Select
+Velg alternativet for «{label}» som gjelder i denne kursen.;Select the applicable option for “{label}” in this circuit.
+Velg antall kretser og gruppering som svarer til den faktiske forlegningen.;Select the number of circuits and grouping for the actual installation.
+Velg arbeidsmappe for Copilot;Select Copilot workspace folder
+Velg betjening;Select users
+Velg brytere og UPS hver for seg.;Select switches and UPS units separately.
+Velg bypassstilling;Select bypass state
+Velg dokument eller skriv referanse;Choose document or enter reference
+Velg dokumentert retur;Select documented return path
+Velg driftsform;Select operating mode
+Velg eller skriv dokumentert koblingsgruppe og klokketall.;Select or enter the documented vector group and clock number.
+Velg eller skriv fordelingssystemet som er dokumentert for installasjonen.;Select or enter the documented earthing system for the installation.
+Velg eller skriv funksjoner;Select or enter functions
+Velg eller skriv hele koblingsgruppen fra merkeskiltet, inkludert klokketall.;Select or enter the full vector group on the nameplate, including the clock number.
+Velg eller skriv Hz;Select or enter Hz
+Velg eller skriv mm²;Select or enter mm²
+Velg eller skriv standard;Select or enter standard
+Velg eller skriv tavletype;Select or enter board type
+Velg eller skriv volt;Select or enter volts
+Velg en dokumentert kombinasjon av nominell spenning, fordelingssystem og lederføring. Egendefinert gir tilgang til enkeltverdiene.;Select the documented combination of nominal voltage, earthing system and conductor arrangement. Select Custom to edit individual values.
+Velg en egen prosjektmappe. Hjemmemappen kan gi global tilgang til prosjektet.;Choose a dedicated project folder. Using the home folder could give global access to the project.
+Velg en forbindelse i tegningen først.;Select a connection in the drawing first.
+Velg en kabelforbindelse på arket først.;Select a cable connection in the drawing first.
+Velg en støttet Copilot-klient.;Choose a supported Copilot client.
+Velg en tavle eller et vern i enlinjeskjemaet.;Select a board or protective device in the single-line diagram.
+Velg en vanlig arbeidsmappe uten omdirigert oppsettsfil.;Choose a normal workspace folder without a redirected configuration file.
+Velg en verdi fra listen.;Choose a value from the list.
+Velg en verdi i listen.;Select a value from the list.
+Velg endepunkt eller klikk i tegningen for å sette knekkpunkt. Esc avbryter.;Select the endpoint or click in the drawing to add a bend. Esc cancels.
+Velg et arbeidssted i studien først.;Select a work location in the study first.
+Velg et symbol eller en forbindelse på tegningen.;Select a symbol or connection in the drawing.
+Velg et symbol som startpunkt for forbindelsen.;Select a symbol to start the connection.
+Velg et symbol, eller dra en forbindelse mellom to tilkoblingspunkter.;Choose a symbol or drag between two terminals to connect them.
+Velg et unikt navn.;Choose a unique name.
+Velg ett eller flere apparater for å endre stilling.;Select one or more devices to change their state.
+Velg ett eller flere symboler for å rotere dem.;Select one or more symbols to rotate.
+Velg ett symbol eller én forbindelse for å åpne kursen.;Select one symbol or connection to open the circuit editor.
+Velg ett vern eller én tilkoblet kurs for å åpne strøm–tid-diagrammet.;Select one protective device or connected circuit to open the time-current diagram.
+Velg faselederne som er tilkoblet ifølge koblingsskjemaet. L1–N, L2–N og L3–N forutsetter fremført nøytralleder.;Select the phases connected in the wiring diagram. L1–N, L2–N and L3–N require a neutral conductor.
+Velg Febdok-eksport;Select a Febdok export
+Velg fil…;Choose file…
+Velg foranliggende nett;Select upstream grid
+Velg fordelingens funksjon i anlegget eller skriv en egen betegnelse.;Select the switchboard function or enter a custom description.
+Velg fordelingssystem;Select earthing system
+Velg forlegningsmåten som gjelder denne kabelen. Kursdata bruker kabeltabellen for den valgte forlegningen.;Choose the installation method for this cable. Circuit details use the corresponding cable table.
+Velg forslag for å se endringene før du eventuelt tar dem inn i tegningen.;Choose a proposal to review the changes before applying them to your drawing.
+Velg fra kabeltabell…;Select from cable table…
+Velg fra listen eller skriv standarddel og utgave.;Choose from the list or enter the standard part and edition.
+Velg i listen;Select from list
+Velg kabel;Select cable
+Velg krav eller angi faktor;Select criterion or enter factor
+Velg mappen med Visual Studio-løsningen. Åpne løsningen og aktiver voltverk i verktøylisten i Copilot Chat.;Choose the Visual Studio solution folder. Open the solution and enable voltverk in the Copilot Chat tools list.
+Velg mappe…;Select folder…
+Velg midtleder;Select mid-point conductor
+Velg minst én standard eller velg en annen normprofil.;Select at least one standard or choose a different profile.
+Velg nett med oppgitte verdier, en generator eller en likestrømskilde. Symbolet og de tilgjengelige kildefeltene følger valget.;Select a grid with specified values, a generator or a DC source. The symbol and source fields follow the selection.
+Velg nettsystem;Select supply system
+Velg separat mating for hver UPS-inngang.;Select a separate supply for each UPS input.
+Velg spenningsfaktoren som ble brukt i rapporten for dette feiltilfellet. Samme strøm gir ulik utledet impedans ved ulik spenningsfaktor.;Use the voltage factor in the report for this fault case. Different factors give different impedances for the same current.
+Velg standardverdier for nye anlegg. Du kan endre dem i Innstillinger.;Choose defaults for new installations. You can change them in Settings.
+Velg stilling;Select state
+Velg strømsystem;Select current type
+Velg tilkoblede ledere;Select connected conductors
+Velg to forskjellige symboler.;Select two different symbols.
+Velg to tilkoblingspunkter. Klikk underveis for knekkpunkt. Alt bytter linjeføring. Esc avbryter.;Select two connection points. Click along the way to add bends. Alt changes the route. Esc cancels.
+Velg type mating;Select supply type
+Velg utstyr…;Select equipment…
+Velg vekselstrøm med angitt faseantall eller likestrøm for dette tilkoblingspunktet.;Select AC with the appropriate phase count or DC at this connection point.
+Velg vern;Select protection
+Velg vern for å hente kanalinnstillinger og utkoblingstider.;Select a protection device to load channel settings and disconnection times.
+Velg vern…;Select protection…
+Velkommen til Voltverk;Welcome to Voltverk
+Verdi;Value
+Verdi fra datablad;Value from data sheet
+Verdien må være større enn null.;The value must be greater than zero.
+Vern;Protection
+Vern for tilførselskabel;Supply cable protection
+Vern og driftsbetingelser · referanse;Protection and operating conditions · reference
+Vern som kobler ut;Tripping device
+Verndata;Protection data
+Vernets konvensjonelle utløsestrøm I₂ (A);Conventional tripping current I₂ (A)
+Vernets merkestrøm;Protection rated current
+Vernetype;Protection type
+Verninnstilling;Protection setting
+Verninnstilling (A);Protection setting (A)
+Via bypass;Use bypass
+Via kursens PE;Via circuit PE
+Viklingskobling på utgang;Output winding connection
+Virkeområde;Scope
+Virkningsgrad gjennom bypass η;Bypass efficiency η
+Virkningsgrad η (0–1);Efficiency η (0–1)
+Vis;View
+Vis bånd;Show ribbon
+Vis egenskapspanelet;Show properties panel
+Vis endringer;View changes
+Vis hjelpetekst ved musepekeren;Show tooltips
+Vis i Favoritter;Show in Favorites
+Vis i tegning;Show in drawing
+Vis rutenett;Show grid
+Viser {shown} av {total};Showing {shown} of {total}
+Visning;View
+Visningen er endret for denne økten. Innstillingen kunne ikke lagres.;The view has changed for this session. The setting could not be saved.
+Voltverk-prosjekt;Voltverk project
+VS Code · eldre Local-oppsett;VS Code · legacy Local setup
+Vurder nasjonale krav for hvert anlegg.;Check the national requirements for each installation.
+Vurder tiltak;Review actions
+Vurder tiltak…;Review actions…
+Zoom inn;Zoom in
+Zoom med hjulet, rull med Ctrl;Zoom with wheel, scroll with Ctrl
+Zoom ut;Zoom out
+{count} egne stillinger;{count} overrides
+{count} forbindelser med tilhørende kabeldata slettes og blir borte ved innliming.;{count} connections and their cable data will be deleted. Pasting will not restore them.
+{count} mangler stilling;Missing states · {count}
+{count} objekter valgt.;{count} objects selected.
+{count} treff;Matches: {count}
+{count} valgt;Selected · {count}
+{criterion}: maks. {limit} m · {size};{criterion}: max. {limit} m · {size}
+{current} A last  ·  {margin} A ledig;{current} A load  ·  {margin} A spare
+{current} A last  ·  {margin} A over grensen;{current} A load  ·  {margin} A over limit
+{kind} · komponentveiviser;{kind} · component wizard
+{nodes} symboler   ·   {edges} forbindelser;{nodes} symbols   ·   {edges} connections
+{temp} · tabell;{temp} · table
+{total} kontroller · {fail} avvik · {pending} mangler grunnlag. Velg en rad for detaljer.;{total} checks · {fail} failed · {pending} missing data. Select a row for details.
+«Lagre oppsett» tester serveren lokalt. {guide};“Save setup” tests the server locally. {guide}
+Åpen;Open
+Åpen / ute;Open / off
+Åpen · standard;Open · default
+Åpne;Open
+Åpne / koble ut;Open / switch off
+Åpne arbeidsmappen i VS Code. Bruk «MCP: List Servers» i kommandopaletten og start voltverk.;Open the folder in VS Code. Run “MCP: List Servers” from the Command Palette and start voltverk.
+Åpne arbeidsmappen i VS Code. Kontroller kommandoen før du godkjenner serveren i Copilot.;Open the workspace folder in VS Code. Check the command before approving the server in Copilot.
+Åpne beregningseksempel…;Open calculation example…
+Åpne i VS Code;Open in VS Code
+Åpne kurs;Open circuit editor
+Åpne kurs…;Open circuit editor…
+Åpne matingens kursdata…;Open supply circuit data…
+Åpne normgrunnlag…;Open standards…
+Åpne prosjekt…;Open project…
+Åpne tegneeksempel;Open sample drawing
+Åpne {folder} i VS Code med Fil → Åpne mappe…;Open {folder} in VS Code with File → Open Folder…
+Én ekvivalent kilde;One equivalent source
+Én kabel / én strømkrets;One cable / one circuit
+Én PSU;One PSU
+Én strømkrets;One circuit
+Øvre grense i DC-verndokumentet;Upper limit in DC protection document
+Øvre strøm for dokumentert brytetid (A);Upper current for documented clearing time (A)
+Øvre total utkoblingstid ved jordfeil (s);Upper total earth fault disconnection time (s)
+η fra virkningsgradskurven;η from efficiency curve
+≥ 20 mm til vegg, ≥ 300 mm mellom broer;≥ 20 mm to wall, ≥ 300 mm between trays

@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from equipment_types import GEAR_GROUPS
+from localization import get_language, set_language, tr
 from main import App
 from ribbon import FAVORITES, LABELS, SYMBOLS, TABS, TOOL_LABELS, _layout
 
@@ -122,6 +123,45 @@ class DesktopRibbon(unittest.TestCase):
         with patch.object(self.app, "is_reader", return_value=True):
             self.app.update_title()
             self.assertTrue(bar.scenario.instate(["disabled"]))
+
+    @patch.object(tk.Menu, "tk_popup")
+    def test_translated_ui_preserves_symbol_favorite_and_scenario_ids(self, _post):
+        self.addCleanup(set_language, get_language())
+        bar = self.ribbon
+        set_language("en")
+        base_name = tr("Grunnstilling")
+        self.app.project["settings"]["scenarios"] = {base_name: {}, "Lagre": {}}
+        bar.refresh("Lagre")
+        self.root.update()
+        self.assertEqual(bar.project.cget("text"), "Lagre")
+        self.assertNotEqual(bar.scenario.get(), base_name)
+        with patch.object(self.app, "choose_scenario") as choose:
+            for index, expected in [(1, base_name), (0, ""), (2, "Lagre")]:
+                bar.scenario.current(index)
+                bar.scenario.event_generate("<<ComboboxSelected>>")
+                choose.assert_called_with(expected)
+
+        self.assertNotEqual(bar.tabs[SYMBOLS][0].cget("text"), SYMBOLS)
+        bar.tabs[SYMBOLS][0].invoke()
+        bar.palette.set(tr("Vern"))
+        bar.palette.event_generate("<<ComboboxSelected>>")
+        self.root.update()
+        self.assertEqual(bar.symbol_group, "Vern")
+        self.assertEqual(bar.buttons["mcb"][1][2].cget("text"), tr("Automatsikring"))
+        bar.custom_button.invoke()
+        menu = bar._popup_menu
+        symbols = menu.nametowidget(menu.entrycget(tr(SYMBOLS), "menu"))
+        devices = symbols.nametowidget(symbols.entrycget(tr("Vern"), "menu"))
+        devices.invoke(tr("Automatsikring"))
+        saved = json.loads(self.app.preference_file.read_text(encoding="utf-8"))["ribbon"]
+        self.assertEqual(saved[FAVORITES]["Mine valg"], ["mcb"])
+
+        set_language("nb")
+        bar.refresh("Lagre")
+        self.assertEqual(bar.palette.get(), "Vern")
+        self.assertEqual(bar.groups, _layout(saved))
+        bar.show(FAVORITES)
+        self.assertEqual(bar.buttons["mcb"][1][2].cget("text"), "Automatsikring")
 
     def test_tabs_reach_real_actions_and_allow_scrolling(self):
         bar = self.ribbon

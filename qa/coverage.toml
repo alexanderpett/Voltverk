@@ -1539,6 +1539,12 @@ state = "automated"
 check = "Prøv begge knappene i AI-fanen. Bevar eksisterende MCP-innstillinger og skill lesetilgang fra endringsforslag. Avvis utdaterte forslag og angre en endring før lagring."
 boundary = "Lokale testfiler og en lokal MCP-server. Innlogging og bruk av en ekstern modell er utenfor testen."
 tests = [
+    "test_copilot_setup.ConfigTests.test_home_and_incomplete_windows_package_do_not_fall_back_to_global_settings",
+    "test_copilot_setup.ConfigTests.test_installed_client_commands_read_the_right_project_from_another_folder",
+    "test_copilot_setup.ConfigTests.test_local_check_rejects_stale_projects_and_misleading_server_responses",
+    "test_copilot_setup.CopilotDesktop.test_cli_and_visual_studio_offer_the_test_prompt_without_starting_vs_code",
+    "test_mcp_revisions.McpRevisionTest.test_changed_project_requires_restart_before_reading_or_staging",
+    "test_mcp_revisions.McpRevisionTest.test_transport_recovers_and_enforces_tool_inputs",
     "test_copilot_setup.ConfigTests.test_generated_server_returns_project_and_stages_two_drafts_separately",
     "test_copilot_setup.ConfigTests.test_merge_and_confirmation_preserve_other_servers_and_concurrent_edits",
     "test_copilot_setup.ConfigTests.test_portable_command_and_both_config_schemas",
@@ -1571,4 +1577,33 @@ tests = [
     "test_arc_workspace.StudyWorkspace.test_large_text_keeps_drawing_and_all_sites_reachable",
     "test_arc_workspace.StudyWorkspace.test_one_window_round_trip_preserves_selection_and_pan",
     "test_arc_workspace.StudyWorkspace.test_study_shortcuts_do_not_edit_hidden_circuit",
+]
+
+
+[[cases]]
+id = "DRAW-SPRAK"
+role = "drawing"
+state = "automated"
+check = "Kontroller språkfiler, landforslag og normprofil, avbryt og åpne første oppstart igjen. Prøv menyvalg, driftsstilling, tegningsflate og kursvinduer med oversatte tekster."
+boundary = "Kontroller lagrede verdier og resultater på syntetiske anlegg. Oversettelsene er utkast. Testene dekker ikke nasjonale særkrav eller faglig språkvask."
+tests = [
+    "test_app_settings.SettingsWindowTests.test_localized_project_basis_validates_network_fields",
+    "test_app_settings.SettingsWindowTests.test_localized_project_defaults_and_scenario_identity",
+    "test_editor_connections.EditorConnections.test_localized_search_and_menus_preserve_project_names",
+    "test_first_run.RegionTests.test_first_use_only_proposes_supported_standards",
+    "test_first_run.RegionTests.test_upgrade_preserves_existing_profile_supply_and_view",
+    "test_first_run.WelcomeTests.test_check_custom_basis_and_frequency_without_altering_user_text",
+    "test_first_run.WelcomeTests.test_first_launch_saves_once_then_reopens_via_settings",
+    "test_first_run.WelcomeTests.test_live_preview_and_reversible_country_changes_keep_explicit_choices",
+    "test_first_run.WelcomeTests.test_skip_does_not_apply_preview_or_complete_setup",
+    "test_localization.DictionaryTests.test_bad_translations_and_missing_language_revert_to_source",
+    "test_localization.DictionaryTests.test_translations_cover_the_same_phrases_and_parameters",
+    "test_localization.WindowTests.test_saved_languages_render_the_menu_and_filter_without_changing_results",
+    "test_localized_dialogs.DialogLabels.test_ambiguous_translations_do_not_merge_two_choices",
+    "test_localized_dialogs.DialogLabels.test_check_and_board_readouts_are_display_only",
+    "test_localized_dialogs.DialogLabels.test_enums_use_stable_keys_and_references_keep_their_names",
+    "test_localized_dialogs.LocalizedDialogs.test_board_tabs_inheritance_and_live_system_changes",
+    "test_localized_dialogs.LocalizedDialogs.test_cable_route_and_advanced_section_survive_recalculation",
+    "test_localized_dialogs.LocalizedDialogs.test_inspector_switch_and_protection_type_store_native_values",
+    "test_ribbon.DesktopRibbon.test_translated_ui_preserves_symbol_favorite_and_scenario_ids",
 ]

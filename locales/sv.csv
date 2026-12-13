@@ -1,0 +1,1198 @@
+nb;sv
+1   Prosjekt;1   Projekt
+1 egen stilling;1 eget läge
+1 forbindelse med tilhørende kabeldata slettes og blir borte ved innliming.;1 anslutning och tillhörande kabeldata tas bort och återställs inte när du klistrar in.
+11 kV · impedansjordet stjerne;11 kV · impedansjordad stjärna
+110 V DC IT · isolert;110 V DC IT · isolerad
+2   Klient;2   Klient
+2 like belastede kretser i bunt;2 lika belastade kretsar i bunt
+220 V DC TN-S · jordet midtpunkt, M;220 V DC TN-S · jordad mittpunkt, M
+230 V IT · enfase L–L;230 V IT · enfas L–L
+230 V TN-S · enfase L–N;230 V TN-S · enfas L–N
+24 V DC IT · isolert;24 V DC IT · isolerad
+24 V DC TN-S · L− til jord;24 V DC TN-S · L− jordad
+24 V DC TT · L− til jord;24 V DC TT · L− jordad
+24 V DC · poljordet;24 V DC · poljordad
+3   Oppsettsfil;3   Konfigurationsfil
+3 like belastede kretser i bunt;3 lika belastade kretsar i bunt
+4 like belastede kretser i bunt;4 lika belastade kretsar i bunt
+400 V TN-C-S · etter PEN-deling;400 V TN-C-S · efter PEN-delning
+48 V DC TN-S · L+ til jord (telekom);48 V DC TN-S · L+ jordad (telekom)
+6,6 kV · impedansjordet stjerne;6,6 kV · impedansjordad stjärna
+A1 · enkeltledere i isolert vegg;A1 · enkelledare i isolerad vägg
+AC · enfase;AC · enfas
+AC · trefase;AC · trefas
+Adiabatisk holdfasthet;Adiabatisk hållfasthet
+Agentforslag;Agentförslag
+AI;AI
+Aktiv effekt P;Aktiv effekt P
+Aktiv inngangseffekt P (kW);Aktiv ingångseffekt P (kW)
+Aktive kontroller;Aktiva kontroller
+Alle apparater;Alla apparater
+Alle driftsbilder;Alla driftfall
+Alle fabrikater;Alla fabrikat
+Alle filer;Alla filer
+Alle resultater;Alla resultat
+Angi antall per bro eller stige;Ange antal per ränna eller stege
+Angi avvikende prosjektgrense for denne kursen og fyll inn begrunnelsen. Sammenlign også med referansekravet.;Ange och motivera avvikande projektgräns för gruppen. Jämför med referenskravet.
+Angi dimensjonerende omgivelsestemperatur langs kabelen, også når produsentens belastningstabell mangler denne temperaturen.;Ange dimensionerande omgivningstemperatur längs kabeln även om den saknas i tillverkarens belastningstabell.
+Angi effektfaktoren ved kortslutning for den aktuelle feiltypen og driftstilstanden.;Ange effektfaktorn vid kortslutning för aktuell feltyp och driftläge.
+Angi et prosjektnavn.;Ange ett projektnamn.
+Angi faktisk kabellengde én vei langs traseen i meter. Returveien inngår i beregningsmetoden.;Ange kabelns verkliga längd enkel väg i meter. Returvägen ingår i beräkningen.
+Angi feilstrømmen ved vernet for feiltypen og driftsscenarioet som tidskontrollen gjelder.;Ange felströmmen vid skyddet för den feltyp och det driftfall som tidskontrollen gäller.
+Angi forventet temperatur inne i fordelingen ved drift. Verdien gjelder fordelingen. Kabelens omgivelsestemperatur angis langs kabeltraseen.;Ange förväntad temperatur i centralen under drift. Kabelns omgivningstemperatur anges separat längs kabelvägen.
+Angi hvem fordelingen er beregnet for, i samsvar med prosjektets eller tavlebyggerens dokumentasjon.;Ange vem centralen är avsedd för enligt projektets eller tillverkarens dokumentation.
+Angi Ir som den dokumenterte I₂-verdien gjelder ved. Kontrollen bruker den aktuelle innstillingen.;Ange Ir som det dokumenterade I₂-värdet gäller för. Kontrollen använder aktuell inställning.
+Angi kravet til forholdet mellom vernets konvensjonelle utløsestrøm og kabelens strømføringsevne i denne kursen.;Ange kravet på förhållandet mellan skyddets konventionella utlösningsström och kabelns belastningsförmåga i denna grupp.
+Angi samtidighetsfaktoren fra lastlisten som andel over 0 til og med 1.;Ange sammanlagringsfaktorn från lastlistan som en andel över 0 och högst 1.
+Angi strømterskelen som vernet er garantert å løse ut ved på de dokumenterte betingelsene.;Ange strömtröskeln där skyddet garanterat löser ut under de dokumenterade villkoren.
+Angre;Ångra
+Anlegget er åpnet med lesetilgang.;Anläggningen är öppnad för läsning.
+Annen føring / flere lag;Annan förläggning / flera lager
+Annen korreksjonsfaktor;Annan korrektionsfaktor
+Antall broer / stiger;Antal rännor / stegar
+Antall ledere;Antal ledare
+Antall PSU-er i parallell;Parallella nätaggregat
+Antall strømforsyninger koblet til samme DC-skinne. Registrer samlet kapasitet og kortslutningsdata.;Antal strömförsörjningar på samma DC-skena. Ange sammanlagd kapacitet och kortslutningsdata.
+Apparat;Apparat
+Arbeidskopi;Arbetskopia
+Arv fra forsyning;Ärv från matning
+Arv fra matevei;Ärv från matningsväg
+Arv fra prosjekt og matevei;Ärv från projekt och matningsväg
+Arv og kontrollvalg · {name};Arv och kontroller · {name}
+Arv og kontrollvalg…;Arv och kontroller…
+Arv og virkeområde;Arv och omfattning
+Arvet fra {origin};Ärvd från {origin}
+Arvet fra {origin} · {value}. {detail};Ärvt från {origin} · {value}. {detail}
+Arvet · {value};Ärvt · {value}
+Automatisk;Automatisk
+Automatisk fra tabell;Automatiskt från tabell
+Automatisk linjeføring;Automatisk linjedragning
+Automatisk utkobling (ADS);Automatisk frånkoppling (ADS)
+Automatisk · {method};Automatisk · {method}
+Automatsikring;Dvärgbrytare
+Av;Av
+Avansert;Avancerat
+Avbryt;Avbryt
+Avslutt;Avsluta
+Avstand mellom kabler;Avstånd mellan kablar
+Avstand til vegg og mellom broer;Avstånd till vägg och mellan rännor
+Avvik;Avvikelse
+Avvis;Avvisa
+B1 · enkeltledere i rør på vegg;B1 · enkelledare i rör på vägg
+Bare dette objektet;Bara detta objekt
+Batteri og autonomitid;Batteri och reservtid
+Batteriets nominelle DC-spenning (V);Batteriets nominella likspänning (V)
+Begrens disse lokale verdiene til denne forbindelsen;Begränsa dessa lokala värden till denna förbindelse
+Begrunnelse og dokument;Motivering och dokument
+Begrunnelse og referanse;Motivering och referens
+Bekreft I²t-grunnlag;Bekräfta I²t-underlag
+Bekreft I²t-grunnlag…;Bekräfta I²t-underlag…
+Bekreft lik leder bare når materiale, tverrsnitt og lengde stemmer for tur og retur.;Bekräfta lika ledare bara när material, area och längd överensstämmer för fram- och returledare.
+Bekreft studie for aktiv matevei;Bekräfta studie för aktiv matningsväg
+Bekreft utløserdata på nytt etter endring av innstillingen.;Bekräfta utlösningsdata igen efter ändringen.
+Bekreftet;Bekräftat
+Belastning i bypassdrift;Last vid bypassdrift
+Belastning i valgt driftsbilde;Belastning i valt driftfall
+Belastning på inngangen;Ingångslast
+Belastninger;Laster
+Belastningsstrøm Ib;Belastningsström Ib
+Belysningsarmatur;Armatur
+Belysningsarmatur (lampe);Armatur (lampa)
+Beregn;Beräkna
+Beregn utkast · F5;Beräkna utkast · F5
+Beregnet;Beräknat
+Beregnet driftsscenario · {name};Beräknat driftfall · {name}
+Beregnet forslag · {formula} = {value} {unit}. Velg verdien i listen for å bruke den. {detail};Beräknat förslag · {formula} = {value} {unit}. Välj värdet i listan för att använda det. {detail}
+Beregning;Beräkning
+Beregningsgrunnlag;Beräkningsunderlag
+Berørbare ledende deler;Berörbara ledande delar
+Berørbare, men isolert;Berörbara men isolerade
+Beskriv hva som begrunner prosjektets avvikende kortslutningsgrense.;Motivera projektets avvikande kortslutningsgräns.
+Beskriv hva utstyret forsyner, eller hvor det er plassert.;Beskriv vad utrustningen matar eller var den sitter.
+Beskrivelse;Beskrivning
+Beskyttelse mot elektrisk sjokk;Skydd mot elchock
+Beskyttelsesjordleder (PE);Skyddsjordledare (PE)
+Beskyttelsesmetode;Skyddsåtgärd
+Bestillingsnummer;Beställningsnummer
+Betegnelse i UPS-skjema;Beteckning i UPS-schema
+Betjening av fordelingen;Betjäning av fördelningen
+Bibliotek;Bibliotek
+Bolig;Bostad
+Boligkvarter;Bostadskvarter
+Bruk;Verkställ
+Bruk 1,45 × Iz (IEC);Använd 1,45 × Iz (IEC)
+Bruk aktiv elektrisk inngangseffekt i kW ved aktuelt driftspunkt. Ved kjent wattverdi deler du på 1000.;Ange aktiv elektrisk ineffekt vid driftpunkten i kW. Dela wattvärdet med 1000.
+Bruk aktiv elektrisk inngangseffekt ved aktuelt driftspunkt. Skriv f.eks. 18 W eller 0,018 kW. Tall uten enhet tolkes som kW.;Ange aktiv elektrisk ineffekt vid driftpunkten, till exempel 18 W eller 0,018 kW. Tal utan enhet tolkas som kW.
+Bruk bare et sammenhengende område med samme dokumenterte maksimale brytetid. La feltet stå tomt når dokumentasjonen kun viser ett prøvepunkt.;Använd bara ett sammanhängande intervall med samma dokumenterade maximala bryttid. Lämna tomt vid en enda dokumenterad provpunkt.
+Bruk beskyttelsesart eller fullstendig Ex-merking fra merkeskiltet. Kontroller mot sertifikatet.;Ange skyddsform eller fullständig Ex-märkning från märkskylten. Kontrollera mot certifikatet.
+Bruk bypassstillingen i aktuell driftsbeskrivelse. Tegn de tilhørende matingene i enlinjeskjemaet.;Använd bypassläget i aktuell driftbeskrivning. Rita tillhörande matningar i enlinjeschemat.
+Bruk dokumentert bryteevne i kA for apparatets aktuelle spenning, strømtype og driftsbetingelser.;Använd dokumenterad brytförmåga i kA för apparatens spänning, strömart och driftförhållanden.
+Bruk dokumentert effektfaktor for last og driftspunkt. Skriv et desimaltall over 0 til og med 1.;Använd dokumenterad effektfaktor för lasten och driftpunkten. Ange ett värde över 0 och högst 1.
+Bruk dokumentert minimumsspenning eller maksimal indre resistans fra DC-kildens modell for feiltilfellet.;Använd dokumenterad minimispänning eller största inre resistans från DC-källans modell för felfallet.
+Bruk dokumentert øvre totale brytetid ved aktuell feilstrøm, driftsinnstilling og feiltype.;Använd dokumenterad maximal total bryttid vid aktuell felström, inställning och feltyp.
+Bruk endringene for å oppdatere resultatene.;Verkställ ändringarna för att uppdatera resultaten.
+Bruk generelt IEC-krav (1,45 × Iz);Använd allmänt IEC-krav (1,45 × Iz)
+Bruk grunnvalg;Använd standardval
+Bruk i tegningen;Använd i ritningen
+Bruk i utkast;Använd i utkast
+Bruk k-verdien for ledermateriale, isolasjon og de aktuelle start- og sluttemperaturene.;Använd k-värdet för ledarmaterial, isolering samt aktuella start- och sluttemperaturer.
+Bruk kildeimpedans per fase i ohm for angitt feiltilfelle. På fanen «Kortslutningsdata» kan også feilstrøm og cos φ registreres.;Ange källimpedans per fas i ohm för felfallet. På fliken för kortslutningsdata kan även felström och cos φ anges.
+Bruk klemmebetegnelse eller angitt utførelse i utstyrets koblingsskjema.;Använd plintbeteckning eller utförande enligt kopplingsschemat.
+Bruk kursnummeret i fordelingens kursfortegnelse.;Använd gruppnumret från centralens gruppförteckning.
+Bruk lederantallet på skjøteledningens merking.;Använd ledarantalet enligt märkningen på förlängningskabeln.
+Bruk lederens nominelle tverrsnitt fra kabelmerkingen eller produktbladet. Angi aktuell fase-, N- eller PE-leder.;Använd nominell ledararea från kabelmärkning eller produktblad. Ange aktuell fas-, N- eller PE-ledares area.
+Bruk merkestrømmen som er oppgitt for omformerens utgang ved aktuelle driftsbetingelser.;Använd omriktarens märkström på utgången vid aktuella driftförhållanden.
+Bruk merkestrømmen som tavlebyggeren oppgir for fordelingen og den aktuelle utførelsen.;Använd tillverkarens märkström för centralen i detta utförande.
+Bruk målt eller dokumentert startforløp for motoren med valgt startmetode og mekanisk last.;Använd uppmätt eller dokumenterat startförlopp för vald startmetod och mekanisk last.
+Bruk nominell frekvens på den aktuelle siden av utstyret. Frekvens gjelder vekselstrøm.;Ange nominell frekvens på denna sida av utrustningen. Frekvens gäller växelström.
+Bruk nominell spenning ved det aktuelle tilkoblingspunktet. For trefase oppgis spenningen mellom to faseledere.;Ange nominell spänning vid anslutningen. För trefas anges spänningen mellan två faser.
+Bruk området og vilkårene som hører til produsentens dokumenterte totale brytetid for dette vernet.;Använd tillverkarens angivna område och villkor för skyddets totala bryttid.
+Bruk produsentnavnet på merkeskiltet eller velg en profil fra utstyrsbiblioteket.;Ange tillverkaren på märkskylten eller välj en profil i biblioteket.
+Bruk project_read fra voltverk og vis bare prosjektnavnet.;Använd project_read från voltverk och visa bara projektnamnet.
+Bruk prospektiv maksimal pol–pol-strøm ved starten av kabelen, med aktuell driftstilstand, spenning og kildeimpedans.;Använd högsta förväntade pol–pol-ström vid kabelns början för aktuellt driftläge, spänning och källimpedans.
+Bruk resistans eller reaktans for hele feilsløyfen, inkludert returleder, ved oppgitt temperatur i Ω/km.;Ange resistans eller reaktans för hela felslingan inklusive returledaren vid angiven temperatur i Ω/km.
+Bruk scenario;Använd driftfall
+Bruk spenningsfaktoren som hører til dette tilfellet i kortslutningsberegningen.;Använd spänningsfaktorn för detta fall i kortslutningsberäkningen.
+Bruk strømføringsevnen etter korreksjon for den aktuelle lederens forlegning, omgivelsestemperatur og gruppering.;Använd belastningsförmågan korrigerad för ledarens förläggning, omgivningstemperatur och gruppering.
+Bruk tE eller forholdet IA/In oppgitt for denne motoren i sertifikatet eller på merkeskiltet.;Använd tE eller kvoten IA/In enligt motorns certifikat eller märkskylt.
+Bruk UPS-ens merkeverdi eller sammenhørende verdier fra overlastkurven for valgt driftsmodus.;Använd UPS-enhetens märkvärde eller sammanhörande värden från överlastkurvan för valt driftläge.
+Bruk UPS-leverandørens batteri- eller autonomidata ved angitt belastning og driftsforhold.;Använd UPS-leverantörens batteri- eller drifttidsdata för angiven last och driftförhållanden.
+Bruk utstyrsbetegnelsen fra taglisten eller enlinjeskjemaet. Feltet er valgfritt.;Använd utrustningens beteckning i märkningslistan eller enlinjeschemat. Valfritt.
+Bruk vernets merkedata eller faktiske utløserinnstilling. «Velg vern…» henter apparatdata fra produktbiblioteket.;Använd skyddets märkdata eller aktuella utlösningsinställning. Skyddsväljaren hämtar data från produktbiblioteket.
+Bruk ytelsen eller reaktansen på produsentens merkegrunnlag for det aktuelle utstyret.;Använd effekt eller reaktans enligt tillverkarens märkdata för utrustningen.
+Brukerveiledning;Användarhandbok
+Bryteevne;Brytförmåga
+Bryterdata;Brytardata
+Brytere og kontaktorer;Brytare och kontaktorer
+Brytertype;Brytartyp
+Bypass forsyner lasten;Lasten matas via bypass
+Bypass og feildata;Bypass och feldata
+Bypass · nominell frekvens (Hz);Bypass · nominell frekvens (Hz)
+Bypass · nominell spenning (V);Bypass · nominell spänning (V)
+c fra feilberegningen;c från felberäkningen
+cos φ fra lastdata;cos φ från lastdata
+Danmark;Danmark
+Data for belastningen;Lastdata
+Data for fordelingen;Data för fördelningen
+Datablad / kildereferanse;Datablad / källhänvisning
+Datablad eller beregning;Datablad eller beräkning
+Datablad og vilkår for tåleevne;Datablad och villkor för tålighet
+Data…;Data…
+DC · likestrøm;DC · likström
+DC-feilstrøm;Felström DC
+DC-kilde;Likströmskälla
+DC-kilde og første fordeling;DC-källa och första central
+DC-kildemodell;DC-källmodell
+DC-kurve · dokumentreferanse;DC-kurva · dokumentreferens
+DC-spenning for oppgitt brytetid (V);Likspänning för angiven bryttid (V)
+DC-utløsepunkt;Utlösningspunkt DC
+Dette objektet og nedstrøms kurser;Detta objekt och efterföljande kretsar
+Dimensjonerende strøm IB;Dimensionerande ström IB
+Dimensjonering;Dimensionering
+Dimensjoneringsgrunnlag;Dimensioneringsunderlag
+Dimensjoneringskriterier;Dimensioneringskriterier
+Dimensjonsgrunnlag;Dimensioneringsgrund
+Direkte;Direkt
+Direkte jordet nøytralpunkt;Direktjordad nollpunkt
+Disse punktene har allerede en felles intern forbindelse.;Punkterna har redan en gemensam intern anslutning.
+Disse valgene gjelder nye prosjekter på denne maskinen.;Dessa inställningar gäller nya projekt på den här datorn.
+Dobbel eller forsterket isolasjon;Dubbel eller förstärkt isolering
+Dobbeltklikk for å åpne kursen. Dra et symbol for å flytte det.;Dubbelklicka för att öppna kretsen. Dra en symbol för att flytta den.
+Dobbeltklikk på matingen for å kontrollere nettdata og registrere feilstrømmer.;Dubbelklicka på matningen för att kontrollera nätdata och ange felströmmar.
+Dokument og driftsbilde for bypass;Dokument och driftfall för bypass
+Dokument og revisjon;Dokument och revision
+Dokument, revisjon og side;Dokument, revision och sida
+Dokument, utgave og punkt;Dokument, utgåva och punkt
+Dokumentasjon;Dokumentation
+Dokumentasjon av forbindelse eller isolasjon;Dokumentation av förbindelse eller isolering
+Dokumentasjon av kapasitet;Kapacitetsdokumentation
+Dokumentasjon av kilde og gjennomføring;Dokumentation av källa och utförande
+Dokumentasjon av polkobling, polaritet og L/R;Dokumentation av polkoppling, polaritet och L/R
+Dokumentert autonomitid (min);Dokumenterad reservtid (min)
+Dokumentert brytetid for valgt feiltype;Dokumenterad bryttid för vald feltyp
+Dokumentert bypassstilling;Dokumenterat bypassläge
+Dokumentert jordfeilstudie for kursen;Dokumenterad jordfelsstudie för kretsen
+Dokumentert konvensjonell prøvetid (s);Dokumenterad konventionell provtid (s)
+Dokumentert spenning L–N (V);Dokumenterad spänning L–N (V)
+Dokumentert tilgjengelig kontinuerlig strøm etter reduksjon for temperatur, lastdeling og eventuell reserve.;Dokumenterad tillgänglig kontinuerlig ström efter reduktion för temperatur, lastdelning och eventuell reserv.
+Dokumentert total inngangseffekt (kW);Dokumenterad total ingångseffekt (kW)
+Dokumentgrunnlag for lading og hjelpekraft;Dokumentation för laddning och hjälpkraft
+Dra en ramme rundt rapportområdet. Esc avbryter.;Dra en ram runt rapportområdet. Esc avbryter.
+Dra for å rotere i trinn på 15°. Hold Shift for fri vinkel. Esc avbryter.;Dra för att rotera i steg om 15°. Håll ned Skift för fri rotation. Esc avbryter.
+Dra ledningen for å forme den. Dobbeltklikk et knekkpunkt for å fjerne det.;Dra i ledningen för att forma den. Dubbelklicka på en brytpunkt för att ta bort den.
+Dra på tegneflaten for å panorere.;Dra på ritytan för att panorera.
+Dra utvalget for å flytte det med forbindelsene i behold.;Dra markeringen för att flytta den med anslutningarna kvar.
+Driftsbilde;Driftfall
+Driftsscenario;Driftfall
+Driftsscenario og koblingstilstand;Driftfall och kopplingslägen
+Dupliser;Duplicera
+Dupliser utvalg;Duplicera markering
+E · Flerleder i luft (inkl. stige);E · Flerledarkabel i luft (inkl. stege)
+Effektbryter;Effektbrytare
+Effektfaktor cos φ;Effektfaktor cos φ
+Effektfaktor cos φ (AC);Effektfaktor cos φ (AC)
+Effektfaktor for eget forbruk;Effektfaktor för egenförbrukning
+Effektfaktor på inngang;Effektfaktor på ingången
+Effektfaktor ved bypassmatingen;Effektfaktor vid bypassmatning
+Egen dokumentert forlegning;Egen dokumenterad förläggning
+Egen forbindelse;Separat förbindelse
+Egendefinert;Anpassad
+Egenskaper;Egenskaper
+Eget effektforbruk (kW);Egen effektförbrukning (kW)
+Egne standarder og utgaver;Egna standarder och utgåvor
+Egne stillinger;Egna lägen
+Eksisterende belastningsstrøm (A);Befintlig belastningsström (A)
+Eksisterende oppsett kan ikke oppdateres automatisk. Bruk Kopier JSON.;Konfigurationen kan inte uppdateras automatiskt. Använd Kopiera JSON.
+Eksplosjonsvern / Ex-type;Explosionsskydd / Ex-typ
+Eksport;Export
+Ekstra faktor som multipliseres med den samlede faktoren for tabell og forlegning. Tomt felt bruker 1.;Multipliceras med den samlade tabell- och förläggningsfaktorn. Tomt fält ger 1.
+Elektrisk adskillelse;Elektrisk separation
+Elektriske data og egne krav;Elektriska data och egna krav
+Elektronisk vern DC;Elektroniskt DC-skydd
+Emne;Ämne
+En transformator endrer ikke frekvensen. Beregningen bruker {value} Hz fra primærsiden.;En transformator ändrar inte frekvensen. Beräkningen använder {value} Hz från primärsidan.
+Endringslogg;Ändringslogg
+Enfase vekselstrøm;Enfas växelström
+Enlinjeskjema;Enlinjeschema
+Erstatt bare «voltverk» i {path}? Andre servere beholdes.;Ersätt bara ”voltverk” i {path}? Andra servrar behålls.
+Ex-motor;Ex-motor
+Excel;Excel
+Fabrikat;Fabrikat
+Fabrikat på merkeskilt;Fabrikat på märkskylt
+Faggrunnlag;Tekniskt underlag
+Fant ikke Python eller mcp_server.py. Pakk ut hele Voltverk-pakken og prøv igjen.;Python eller mcp_server.py saknas. Packa upp hela Voltverk-paketet och försök igen.
+Fasekobling;Fasanslutning
+Fasekobling i beregningen;Fasanslutning i beräkningen
+Faseledere;Fasledare
+Faselederens termiske holdfasthet;Fasledarens termiska hållfasthet
+Faseledernes impedans;Fasledarnas impedans
+Faser og nøytralleder;Faser och neutralledare
+Fasespenning U L–N;Fasspänning U L–N
+Fasetilkobling;Fasanslutning
+Favoritter;Favoriter
+FE · vurderingsreferanse;FE · bedömningsreferens
+FE-dokumentasjon;FE-dokumentation
+Feilsløyfe;Felslinga
+Feilstrøm fra vekselretter;Felström från växelriktare
+Feiltype;Feltyp
+Felles beskyttelsesjord;Gemensam skyddsjord
+Felles beskyttelsesjord og separate jordelektroder;Gemensam skyddsjord och separata jordelektroder
+Felles prosjektmappe…;Delad projektmapp…
+Felles tilkoblingspunkt opprettet. Grenene kan nå kobles videre hver for seg.;En gemensam anslutningspunkt har skapats. Grenarna kan nu anslutas vidare var för sig.
+Fest til rutenettet;Fäst mot rutnät
+Fil;Arkiv
+Finn;Sök
+Finn objekt eller kurs;Sök objekt eller krets
+Finn objekt eller kurs…;Sök objekt eller grupp…
+Finn…;Sök…
+Fjern fra Favoritter;Ta bort från Favoriter
+Fjern valgte;Ta bort markerade
+Fjerne «{name}»?;Ta bort ”{name}”?
+Flest kurser per bro eller stige;Flest kretsar per ränna eller stege
+Flytt filene til en mappe uten variabeluttrykk i navnet.;Flytta filerna till en mapp utan variabeluttryck i namnet.
+Flytt til høyre;Flytta åt höger
+Flytt til venstre;Flytta åt vänster
+Foranliggende nett;Överliggande nät
+Foranliggende nett og første fordeling;Matande nät och första central
+Forbindelse;Förbindelse
+Forbindelser;Anslutningar
+Forbindelsestype;Förbindelsetyp
+Fordeling;Fördelning
+Fordelingens funksjon;Fördelningens funktion
+Fordelingsdata;Fördelningsdata
+Fordelingssystem;Jordningssystem
+Fordelingssystem på utgangen;Jordningssystem på utgången
+Forlegning;Förläggning
+Forlegningsmåte;Förläggningssätt
+Forslag fra R90 i kabeltabellen;Förslag från R90 i kabeltabellen
+Forslag tatt inn i arbeidskopien. Velg Lagre for å skrive prosjektfilen.;Förslaget har tillämpats på arbetskopian. Välj Spara för att skriva projektfilen.
+Forslag · {value} {unit};Förslag · {value} {unit}
+Forsyner lasten;Matar lasten
+Forsyning;Matning
+Forsyning og fordeling;Matning och fördelning
+Forsyning og tegning;Matning och ritning
+Forsyningsdata;Matningsdata
+Fra;Från
+Fra apparatets merkeskilt;Från apparatens märkskylt
+Fra batteriets datablad;Från batteriets datablad
+Fra DC-feilstrømsstudien;Från DC-felströmsstudien
+Fra DC-kildens data;Från DC-källans data
+Fra dokumentert lastliste;Från dokumenterad lastlista
+Fra dokumenterte nettdata;Från dokumenterade nätdata
+Fra energi- eller prøvedokumentasjonen;Från energi- eller provdokumentation
+Fra Ex-merkingen;Från Ex-märkning
+Fra feilberegningen;Från felberäkningen
+Fra forlegningsgrunnlag;Från förläggningsdata
+Fra forventet belastning;Från förväntad belastning
+Fra kabelens impedansdata;Från kabelns impedansdata
+Fra kabelens lederdata;Från kabelns ledardata
+Fra kabeltabell;Från kabeltabell
+Fra koblingsskjema;Från kopplingsschema
+Fra korrigert kabelgrunnlag;Från korrigerade kabeldata
+Fra kortslutningsprøven;Från kortslutningsprovet
+Fra kortslutningsrapport;Från kortslutningsrapport
+Fra kortslutningsrapporten;Från kortslutningsrapporten
+Fra kravgrunnlaget for kortslutning;Från kortslutningskraven
+Fra kursfortegnelsen;Från gruppförteckningen
+Fra lastliste eller datablad;Från lastlista eller datablad
+Fra lastliste eller måling;Från lastlista eller mätning
+Fra lastliste · W eller kW;Från lastlista · W eller kW
+Fra leder- og isolasjonsdata;Från ledar- och isolationsdata
+Fra maskinens merkedata;Från maskinens märkdata
+Fra matevei / kabeltabell;Från matningsväg / kabeltabell
+Fra matevei eller kabeltabell;Från matningsväg eller kabeltabell
+Fra merkeskilt eller katalog;Från märkskylt eller katalog
+Fra motorens Ex-sertifikat;Från motorns Ex-certifikat
+Fra motorens startdata;Från motorns startdata
+Fra omformerens merkeskilt;Från omriktarens märkskylt
+Fra omløpsbryterens datablad;Från bypassbrytarens datablad
+Fra primærsiden · {value} Hz;Från primärsidan · {value} Hz
+Fra produsentens prøvedata;Från tillverkarens provdata
+Fra prosjektdokumentasjon;Från projektdokumentation
+Fra prosjektets kravgrunnlag;Från projektkraven
+Fra sertifikatet;Från certifikatet
+Fra stasjonær kildemodell;Från stationär källmodell
+Fra strømforsyningens data;Från nätaggregatets data
+Fra tagliste;Från beteckningslista
+Fra tavlens merkeskilt;Från centralens märkskylt
+Fra transformatorens merkeskilt;Från transformatorns märkskylt
+Fra transformatorens skilt;Från transformatorns märkskylt
+Fra UPS-leverandøren;Från UPS-leverantören
+Fra utløserens datablad;Från utlösarens datablad
+Fra valgt utgangskanal;Från vald utgångskanal
+Fra vekselretterens feilkurve;Från växelriktarens felkurva
+Fra verndata;Från skyddsdata
+Fra vernets datablad;Från skyddets datablad
+Fra vernets I²t-kurve;Från skyddets I²t-kurva
+Fra vernets tidsgrunnlag;Från skyddets tidsunderlag
+Fra vernets utløsekurve;Från skyddets utlösningskurva
+Fra vernvurderingen;Från skyddsbedömningen
+Frekvens (Hz);Frekvens (Hz)
+Frekvensomformer;Frekvensomriktare
+Fremført nøytral- eller PEN-leder;Framdragen neutral- eller PEN-ledare
+Frigi reservasjon;Släpp reservation
+Full Ex-merking;Fullständig Ex-märkning
+Funksjon og plassering;Funktion och placering
+Får ikke lest prosjektfilen. Åpne den i Voltverk og lagre en gyldig kopi.;Kan inte läsa projektfilen. Öppna den i Voltverk och spara en giltig kopia.
+Følg grunnstilling;Följ grundläge
+Følg profilens I₂-krav;Följ profilens I₂-krav
+Følger Un;Följer Un
+Følger Un · {value} V;Följer Un · {value} V
+Føring i ett lag (≥ 20 mm til vegg);Ett lager (≥ 20 mm till vägg)
+Første fordeling;Första central
+Garantert AC-brytetid;Garanterad bryttid AC
+Garantert største totale brytetid (s);Garanterad längsta totala bryttid (s)
+Garantert utløsestrøm (A);Garanterad utlösningsström (A)
+Generator;Generator
+Generator og første fordeling;Generator och första central
+Generell fast installasjon · B.4;Allmän fast installation · B.4
+Generell overbelastningskontroll etter IEC 60364-4-43:2023. Eventuelle særkrav for anleggsdelen vurderes særskilt.;Allmän överlastkontroll enligt IEC 60364-4-43:2023. Bedöm eventuella särskilda krav för anläggningsdelen separat.
+Gjeldende inngangsnett;Aktuellt ingångsnät
+Gjeldende nett;Aktuellt nät
+Gjeldende normgrunnlag;Aktuella standarder
+Gjelder bare dette objektet.;Gäller bara detta objekt.
+Gjelder dette objektet og nedstrøms kurser.;Gäller detta objekt och efterföljande kretsar.
+Gjelder GitHub Copilot. Windows-appen Microsoft Copilot støttes ikke her. Bruk en privat mappe og hold filene utenfor Git. Prosjektdata og revisjoner kan sendes til KI-tjenesten.;Gäller GitHub Copilot. Windows-appen Microsoft Copilot stöds inte här. Använd en privat mapp och håll filerna utanför Git. Projektdata och revisioner kan skickas till AI-tjänsten.
+Gjelder nye kurser og objekter som arver fra prosjektet.;Gäller nya kretsar och objekt som ärver från projektet.
+Gjennomgå agentforslag;Granska agentförslag
+Gjennomgå forslag;Granska förslag
+Gjenoppta arv;Återuppta arv
+Gjør om;Gör om
+Godkjenn bare kjente servere. Be Copilot om «{prompt}»;Godkänn bara kända servrar. Fråga Copilot ”{prompt}”
+Gren {name};Gren {name}
+Grense;Gräns
+Grense for spenningsfall (%);Gräns för spänningsfall (%)
+Grensefaktor uavklart;Gränsfaktor oklar
+Grensen gjelder bare denne forbindelsen;Gränsen gäller endast denna förbindelse
+Grensen i ampere er faktoren multiplisert med kabelens korrigerte Iz. Velg IEC-knappen for det generelle kravet, eller angi prosjektets verdi og kravreferanse.;Gränsen i ampere är faktorn gånger kabelns korrigerade Iz. Välj IEC för grundkravet eller ange projektets faktor och kravreferens.
+Grunnlag;Underlag
+Grunnlag for dimensjonering;Dimensioneringsunderlag
+Grunnlag for eksisterende belastning;Underlag för befintlig last
+Grunnstilling;Grundläge
+Gruppering;Gruppering
+Hendelsesenergi;Infallande energi
+Hent lederens impedanskomponent fra kabeldata ved angitt temperatur og frekvens. Skriv i Ω/km.;Hämta ledarens impedanskomponent från kabeldata vid angiven temperatur och frekvens. Ange i Ω/km.
+Hent materialet for den aktuelle delen fra tavlebyggerens dokumentasjon.;Hämta materialet för delen ur tillverkarens dokumentation för centralen.
+Hent strøm og tilhørende varighet for samme feiltype og driftsmodus fra UPS-leverandørens kurve.;Läs av ström och tillhörande varaktighet ur UPS-leverantörens kurva för samma feltyp och driftläge.
+Hent uk, ur og ux fra samme kortslutningsprøve, i prosent på samme spennings- og effektbasis.;Hämta uk, ur och ux från samma kortslutningsprov i procent på samma spännings- och effektbas.
+Hent verdi og tilhørende varighet eller betingelser fra databladet for den statiske bryteren.;Hämta värdet och tillhörande tid eller villkor från den statiska brytarens datablad.
+Hent verdien fra dokumentert stasjonær modell ved tomgang. Spenning og fasevinkel må ha felles referanse for samkjørte kilder.;Hämta värdet från den dokumenterade stationära tomgångsmodellen. Parallella källor kräver gemensam referens för spänning och fasvinkel.
+Hent «{label}» fra utstyrets datablad eller dokumentert beregning. Bruk enheten i feltetiketten.;Hämta ”{label}” från databladet eller en dokumenterad beräkning. Använd den visade enheten.
+Henvis til prosjektets dimensjoneringsgrunnlag med dokumentnummer, revisjon og relevant avsnitt.;Hänvisa till projektets dimensioneringsunderlag med dokumentnummer, revision och relevant avsnitt.
+Historikk;Historik
+Hjelp;Hjälp
+Høyeste spenningsfaktor cmax;Högsta spänningsfaktor cmax
+ID for installert vern;Installerat skydds ID
+Identifikasjon;Identifiering
+Identitet;Identitet
+IE · vurderingsreferanse;IE · bedömningsreferens
+IE-dokumentasjon;IE-dokumentation
+Ik3p maks;Ik3p max
+Ikke angitt;Ej angivet
+Ikke installert;Ej installerad
+Ikke oppfylt;Ej uppfyllt
+Ikke oppgitt;Ej angivet
+Ikke-sakkyndig person;Lekman
+Impedans for hel feilsløyfe;Impedans för hela felslingan
+Impedansjordet;Impedansjordat
+Importer Febdok som nytt anlegg…;Importera Febdok som ny anläggning…
+Importer Febdok til dette anlegget…;Importera Febdok till denna anläggning…
+Importer kursliste;Importera kretslista
+Importer kursliste fra Excel eller CSV…;Importera gruppförteckning från Excel eller CSV…
+Importmerknader;Importanteckningar
+Ingen;Ingen
+Ingen angitt;Ingen angiven
+Ingen arvet normprofil.;Ingen ärvd standardprofil.
+Ingen entydig aktiv matevei;Ingen entydig aktiv matningsväg
+Ingen forbindelse;Ingen förbindelse
+Ingen forslag funnet. Koble til Copilot og be om et forslag med stage_proposal. Velg Oppdater liste når filen er klar, eller åpne en .voltforslag-fil fra en annen mappe.;Inga förslag hittades. Anslut till Copilot och be om ett förslag med stage_proposal. Uppdatera listan när filen är klar eller öppna en .voltforslag-fil i en annan mapp.
+Ingen fremført midtleder;Ingen framdragen mittledare
+Ingen innkommende forbindelse;Ingen inkommande förbindelse
+Ingen innkommende forbindelse i tegningen;Ingen inkommande förbindelse i ritningen
+Ingen kabel valgt;Ingen kabel vald
+Ingen markering;Ingen markering
+Ingen N/PEN fremført;Ingen N/PEN framdragen
+Ingen objektkontroller i valgt driftsbilde.;Inga komponentkontroller för detta driftscenario.
+Innenfor;Godkänd
+Inngang;Ingång
+Inngangsdata · referanse;Ingångsdata · referens
+Inngangsspenning (V);Ingångsspänning (V)
+Innliming lager kopier av 1 symbol utenfor utvalget.;När du klistrar in kopieras även 1 symbol utanför markeringen.
+Innliming lager kopier av {count} symboler utenfor utvalget.;När du klistrar in kopieras även {count} symboler utanför markeringen.
+Innmating;Inmatning
+Innmating og feilstrøm;Inmatning och felström
+Innstillinger;Inställningar
+Innstillinger…;Inställningar…
+Innstilt spenning Uinn (V);Inställd spänning Uinn (V)
+Innstilt strøm Ir;Inställd ström Ir
+Innstilt strøm Ir (A);Inställd ström Ir (A)
+Inntil seks kabler · generell installasjon;Upp till sex kablar · allmän installation
+Intern forbindelse;Intern förbindelse
+Intern forbindelse opprettet.;Intern anslutning skapad.
+Internasjonalt;Internationellt
+IP-grad fra merkeskilt;IP-klass från märkskylt
+IS · vurderingsreferanse;IS · bedömningsreferens
+IS-dokumentasjon;IS-dokumentation
+Isolert;Isolerat
+Isolert fra jord;Isolerad från jord
+IT · Berøringsspenning, varsling eller utkobling ved første jordfeil;IT · Beröringsspänning, larm eller frånkoppling vid första jordfelet
+IT · Beskyttelse ved første jordfeil;IT · Skydd vid första jordfelet
+IT · Jordingsutførelse ved andre jordfeil;IT · Jordning vid andra jordfelet
+I²t-grunnlag;I²t-underlag
+I₂ · dokumentreferanse;I₂ · dokumentreferens
+Ja;Ja
+Jordet;Jordad
+Jordet gjennom impedans;Jordad via impedans
+Jordet pol · polaritet ukjent;Jordad pol · okänd polaritet
+Jordfeilautomat;Personskyddsautomat
+Jordfeilbryter;Jordfelsbrytare
+Jordfeilutkobling med;Jordfelsfrånkoppling med
+Jordfeilvern;Jordfelsskydd
+Jording og lederføring;Jordning och ledarutförande
+Jordingsfunksjoner;Jordningsfunktioner
+Jordingsfunksjoner (PE, IS, IE, FE);Jordningsfunktioner (PE, IS, IE, FE)
+JSON-prosjekt;JSON-projekt
+Justerbart langtidsvern;Inställbart långtidsskydd
+Kabel;Kabel
+Kabel opprettet. Dobbeltklikk for kabeldata.;Kabel skapad. Dubbelklicka för att visa kabeldata.
+Kabeldata;Kabeldata
+Kabeldata og tabellgrunnlag er lagret på forbindelsen.;Kabeldata och tabellunderlag har sparats för anslutningen.
+Kabelens strømføringsevne;Kabelns belastningsförmåga
+Kabelkontroll;Kabelkontroll
+Kabeltag;Kabelbeteckning
+Kabeltype / lederløsning;Kabeltyp / ledarutförande
+Kabler;Kablar
+Kan ikke starte Python. Kontroller pakken og tillatelser for å kjøre programmer.;Kan inte starta Python. Kontrollera paketet och behörigheten att köra program.
+Kan ikke åpne forslaget;Kan inte öppna förslaget
+Kanalens normalstilling;Kanalens normalläge
+Kapasitet innenfor;Inom kapaciteten
+Kapasitet overskredet;Kapaciteten överskriden
+Kapasitet uavklart;Kapacitet ej fastställd
+Kapasitet utelatt;Kapacitetskontroll överhoppad
+Kapslingsgrad (IP);Kapslingsklass (IP)
+Kapslingsmateriale;Kapslingsmaterial
+Kilde / omformerutgang;Källa / omriktarutgång
+Kilde for DC-polkobling;Källa för DC-polkoppling
+Kilde og driftsbilde · dokumentreferanse;Källa och driftfall · dokumentreferens
+Kilde, feiltype og driftsbilde;Källa, feltyp och driftfall
+Kilde, krets, kontakter og bruksvilkår;Källa, krets, kontakter och användningsvillkor
+Kildedata · dokumentreferanse;Källdata · dokumentreferens
+Kildens kortslutningsdata · {label};Källans kortslutningsdata · {label}
+Klemme / rekkeklemme;Klämma / plint
+Klemmetype / utførelse;Plinttyp / utförande
+Klikk for neste knekkpunkt eller avslutt på et symbol. Tilbake sletter siste punkt.;Klicka för att lägga till en brytpunkt eller avsluta på en symbol. Backsteg tar bort den senaste punkten.
+Klikk i tegningen for å plassere symbolet.;Klicka i ritningen för att placera symbolen.
+Klipp ut;Klipp ut
+Klipp ut deler av en kurs;Klipp ut delar av en krets
+Klippe ut likevel?;Klipp ut ändå?
+Knutepunkt;Knutpunkt
+Koble last til ledig avgang…;Anslut last till ledig utgång…
+Koble til Copilot;Anslut till Copilot
+Koble til GitHub Copilot;Anslut till GitHub Copilot
+Kobling og tidskrav;Koppling och tidskrav
+Koblingsboks;Kopplingsdosa
+Koblingsdata;Anslutningsdata
+Koblingsgruppe, f.eks. Dyn11;Kopplingsgrupp, t.ex. Dyn11
+Koblingsstilling;Brytarläge
+Kom i gang;Kom igång
+Konfigurer…;Konfigurera…
+Kontaktor;Kontaktor
+Kontroll;Kontroll
+Kontroll av overbelastning;Överlastkontroll
+Kontroller;Kontroller
+Kontroller tallverdien i feltet {field};Kontrollera talet i fältet {field}.
+Kontrollresultater;Kontrollresultat
+Kontrollvalg;Kontrollalternativ
+Kontrollvalg for prosjektet;Projektkontroller
+Kontrollvalg og referanser;Kontroller och referenser
+Konvensjonell prøvetid for oppgitt I₂ i sekunder. Se prøvetiden i verndokumentasjonen.;Ange konventionell provtid för I₂ i sekunder enligt skyddets dokumentation.
+Konvensjonell utløsestrøm;Konventionell utlösningsström
+Konvensjonell utløsestrøm I₂;Konventionell utlösningsström I₂
+Koordinering av leder og vern;Samordning av ledare och skydd
+Kopier;Kopiera
+Kopier JSON;Kopiera JSON
+Kopier testspørsmål;Kopiera testfråga
+Kopiert. Behold andre servere hvis du legger til voltverk manuelt.;Kopierat. Behåll andra servrar om du lägger till voltverk manuellt.
+Kopierte {nodes} symboler og {edges} forbindelser.;Kopierade {nodes} symboler och {edges} anslutningar.
+Kortslutning ved kursende;Kortslutning i kretsens slut
+Kortslutning ved kursende · tidskrav;Kortslutning i kretsens slut · tidskrav
+Kortslutning ved kursende · tillatt brytetid (s);Kortslutning vid ledningsslut · tillåten bryttid (s)
+Kortslutning ved kursenden;Kortslutning i kretsens slut
+Kortslutningsdata;Kortslutningsdata
+Kortslutningsdata på utgangen · AC;Kortslutningsdata på utgången · AC
+Kortslutningsdata på utgangen · DC;Kortslutningsdata på utgången · DC
+Kortslutningsspenning;Kortslutningsspänning
+Korttidsstrøm ved feil (A);Korttidsström vid fel (A)
+Krav fra {origin};Krav från {origin}
+Krav og avsnitt for jordfeilutkobling;Krav och avsnitt för frånkoppling vid jordfel
+Krav til spenningsfall;Krav på spänningsfall
+Kravgrunnlag;Kravunderlag
+Kravgrunnlag · utgave og punkt;Kravunderlag · utgåva och punkt
+Kravreferanse for I₂/Iz;Kravreferens för I₂/Iz
+Kravreferanse for kortslutning ved kursende;Kravreferens för kortslutning vid ledningsslut
+Kravreferanse for registrert feiltype;Kravreferens för angiven feltyp
+Kravreferanse for spenningsfall;Kravreferens för spänningsfall
+Kravreferanse mangler;Kravreferens saknas
+Kunne ikke bekrefte verktøy og prosjekt med project_read. Åpne prosjektet på nytt og kontroller at serveren kommer fra samme Voltverk-versjon.;Kunde inte bekräfta verktygen och projektet med project_read. Öppna projektet igen och kontrollera att servern har samma Voltverk-version.
+Kurs og kontroll;Krets och kontroll
+Kurs og tilkobling;Krets och anslutning
+Kursdata oppdatert. Angre gjenoppretter hele endringen.;Kretsdata har uppdaterats. Ångra återställer hela ändringen.
+Kursdata · Lesetilgang;Kretsdata · Skrivskyddad
+Kursdata · Voltverk;Kretsdata · Voltverk
+Kursdata · {route};Kretsdata · {route}
+Kursender;Kretsändar
+Kursender…;Gruppändar…
+Kursens beskyttelsesleder;Kretsens skyddsledare
+Kurser;Kretsar
+Kursnummer;Kretsnummer
+L+ til jord · DC ground (telekom);L+ till jord · DC ground (telekom)
+L1 = L2 = L3 (balansert modell);L1 = L2 = L3 (balanserad modell)
+L1–L2–L3 · trefase;L1–L2–L3 · trefas
+La feltet stå tomt for tabellens samlede faktor. En egen dokumentert faktor erstatter tabellens faktor.;Lämna tomt för tabellens sammanlagda faktor. En egen dokumenterad faktor ersätter den.
+Lagre;Spara
+Lagre endringene i «{name}»?;Spara ändringarna i ”{name}”?
+Lagre endringer?;Spara ändringar?
+Lagre innstillinger;Spara inställningar
+Lagre oppsett;Spara inställningar
+Lagre prosjekt;Spara projekt
+Lagre prosjektet først. Voltverk fyller inn filstier og startkommando automatisk.;Spara projektet först. Voltverk fyller i sökvägar och startkommando automatiskt.
+Lagre prosjekt…;Spara projekt…
+Lagre som…;Spara som…
+Lagret i {path};Sparat i {path}
+Lagret som revisjon {revision};Sparat som revision {revision}
+Land eller område;Land eller region
+Langs denne kabelen;Längs denna kabel
+Langtidsstrøm ved feil (A);Långtidsström vid fel (A)
+Last;Last
+Last og driftsbilde ved oppgitt autonomi;Last och driftfall för reservtid
+Lastbryter;Lastbrytare
+Lastskillebryter;Lastfrånskiljare
+Laststrøm, Ib;Lastström, Ib
+Lasttype;Lasttyp
+Laveste kildespenning (V);Lägsta källspänning (V)
+Laveste spenningsfaktor cmin;Lägsta spänningsfaktor cmin
+Lederpar;Ledarpar
+Ledig avgang;Ledig utgång
+Legg til;Lägg till
+Legg til en mating eller en rottavle for å angi foranliggende nett.;Lägg till en matning eller en huvudcentral för att ange överliggande nät.
+Legg til en mating, bryter eller UPS i tegningen.;Lägg till en matning, brytare eller UPS i schemat.
+Legg til favoritter…;Lägg till favoriter…
+Legg til i Favoritter;Lägg till i Favoriter
+Lengde;Längd
+Lengde langs traseen;Längd längs sträckan
+Lengde én vei i meter;Längd enkel väg i meter
+Lesetilgang;Skrivskyddad
+Lesetilgang · Viser de lagrede kursdataene som gjaldt ved åpning.;Skrivskyddad · Visar sparade kretsdata vid öppning.
+Lesetilgang. Reserver prosjektet for å ta i bruk forslag.;Skrivskyddat. Reservera projektet för att tillämpa förslag.
+Lesetilgang. Velg Fil → Reserver for redigering for å endre prosjektet.;Läsbehörighet. Välj Arkiv → Reservera för redigering för att ändra projektet.
+Likeretter i bypass · effektfaktor;Likriktare i bypassdrift · effektfaktor
+Likeretter i bypass · inntatt effekt (kW);Likriktare i bypassdrift · ingångseffekt (kW)
+Likeretterens mating i tegningen;Likriktarens matning i ritningen
+Likestrøm;Likström
+Likestrømskilde (DC);Likströmskälla (DC)
+Lim inn;Klistra in
+Lim inn her;Klistra in här
+Lim inn spørsmålet i en ny chat. Sjekk at Copilot bruker verktøyet project_read.;Klistra in frågan i en ny chatt. Kontrollera att Copilot använder verktyget project_read.
+Linjespenning U L–L;Huvudspänning U L–L
+Lokal integrasjon;Lokal integrering
+Lokal MCP-server  ·  stdio;Lokal MCP-server  ·  stdio
+Lokale nettverdier;Lokala nätvärden
+Lokale verdier som kun gjelder dette objektet;Lokala värden endast för detta objekt
+Lukk;Stäng
+Lukk / koble inn;Slut / koppla till
+Lukket;Sluten
+Lukket / inne;Sluten / till
+Lukket · standard;Sluten · standard
+Lysbuestudie;Ljusbågsstudie
+L–L · fasepar uavklart;L–L · faspar oklart
+L–N · fase uavklart;L–N · fas oklar
+L− til jord;L− till jord
+M er en separat midtleder. PEM kombinerer beskyttelsesleder (PE) og midtleder (M). Registrer om lederen er fremført.;M är en separat mittledare. PEM kombinerar skyddsledare (PE) och mittledare (M). Ange om ledaren är framdragen.
+M · separat midtleder;M · separat mittledare
+Maks. ledertemperatur i drift;Max. ledartemperatur i drift
+Maks. lengde ved spenningsfall;Max. längd vid spänningsfall
+Maks. total brytetid (s);Max. total bryttid (s)
+Mangler grunnlag;Underlag saknas
+Mangler grunnlag for dette kabelstrekket.;Underlag saknas för denna kabelsträcka.
+Mangler stilling;Läge saknas
+Manuelle kabeldata;Manuella kabeldata
+Manuelt angitte kabeldata;Manuellt angivna kabeldata
+Materiale fra datablad;Material från datablad
+Mates fra;Matas från
+Mateveiene gir et uavklart krav til I₂/Iz. Avklar anleggsdelens normgrunnlag og krav.;Matningsvägarna ger motstridiga krav på I₂/Iz. Kontrollera aktuella standarder och krav för denna del av anläggningen.
+Mating;Matning
+Mating ved tilkoblingspunktet;Matning vid anslutningspunkten
+Matinger og statisk bryter;Matningar och statisk brytare
+MCP-serveren bruker siste lagrede versjon av prosjektet.;MCP-servern använder senast sparade projektversion.
+MCP-serveren stoppet. Kontroller at hele pakken er pakket ut og åpne prosjektet på nytt.;MCP-servern stoppades. Packa upp hela paketet och öppna projektet igen.
+Med avstand (mål uavklart);Med avstånd (mått okänt)
+Merk alle;Markera alla
+Merkedata;Märkdata
+Merkegrunnlag, betingelser og dokument;Märkdata, villkor och dokument
+Merkestrøm fra stikkontakten;Uttagets märkström
+Merkestrøm In;Märkström In
+Merkestrøm In (A);Märkström In (A)
+Merkeytelse fra merkeskilt;Märkeffekt från märkskylt
+Merkeytelse Sn (kVA);Märkeffekt Sn (kVA)
+Metrisk · m, mm², °C;Metriskt · m, mm², °C
+Midtleder;Mittledare
+Midtpunkt til jord;Mittpunkt till jord
+Mine valg;Mina verktyg
+Minst én kabeldiameter;Minst en kabeldiameter
+Minste feilstrøm i dokumentert område (A RMS);Minsta dokumenterade felström (A RMS)
+Minste kildereaktans per fase (Ω);Minsta källreaktans per fas (Ω)
+Minste kilderesistans per fase (Ω);Minsta källresistans per fas (Ω)
+Minste verdi er {limit}.;Minsta värde är {limit}.
+Modell;Modell
+Modell for trefaset kortslutning;Modell för trefasig kortslutning
+Modell, dokument, utgave og side;Modell, dokument, utgåva och sida
+Motor;Motor
+Motorens tE-tid;Motorns tE-tid
+Motorstart;Motorstart
+Motorstarter / feeder;Motorstartare / utgående fack
+Motorvern;Motorskydd
+Musehjul;Mushjul
+N fremført;N framdragen
+Navigasjon;Navigering
+Navn;Namn
+Navn i tegningen;Namn i ritningen
+Navn på driftsscenario;Namn på driftfall
+Nei;Nej
+NEK 400 og IEC 60364;NEK 400 och IEC 60364
+Nett med oppgitte verdier (AC);Nät med angivna värden (AC)
+Nett, transformator og første fordeling;Nät, transformator och första central
+Nett- og beregningsgrunnlag;Nät- och beräkningsunderlag
+Nettdata;Nätdata
+Nettgrunnlag;Nätunderlag
+Nettsystem;Nätsystem
+Nettsystem · forhåndsvalg;Förvalt nätsystem
+Nipler og innføringer;Förskruvningar och genomföringar
+Nominell aktiv utgangseffekt (kW);Nominell aktiv utgångseffekt (kW)
+Nominell spenning fase–jord ved kilden;Nominell spänning fas–jord vid källan
+Nominell spenning Un (V);Nominell spänning Un (V)
+Nominell spenning ved last;Nominell lastspänning
+Nominell utgangsstrøm (A);Nominell utgångsström (A)
+Norge;Norge
+Normaldrift;Normaldrift
+Normaldrift (likeretter);Normaldrift (likriktare)
+Normalstilling;Normalläge
+Normgrunnlag;Gällande standarder
+Normprofil;Standardprofil
+Ny installasjon;Ny anläggning
+Ny revisjon;Ny revision
+Nye anlegg;Nya anläggningar
+Nye forbindelser;Nya anslutningar
+Nytt driftsscenario;Nytt driftfall
+Nytt fra Febdok;Nytt från Febdok
+Nytt prosjekt;Nytt projekt
+Nytt prosjekt…;Nytt projekt…
+Nytt…;Nytt…
+Nøytralleder;Neutralledare
+Nøytralleder på utgang;Neutralledare på utgången
+Nøytralstrøm i tegnet last;Neutralström för ritad last
+Objekt;Objekt
+Objekt i kretsen;Komponent i kretsen
+Objekter;Objekt
+Offshoreinstallasjon;Offshoreanläggning
+Om Voltverk;Om Voltverk
+Om Voltverk…;Om Voltverk…
+Omfang, poler, temperatur og innstilling;Omfattning, poler, temperatur och inställning
+Omforming og UPS;Omvandling och UPS
+Omgivelsestemperatur;Omgivningstemperatur
+Omgivelsestemperatur for kabler (°C);Omgivningstemperatur för kablar (°C)
+Omløpsmating i tegningen;Bypassmatning i ritningen
+Oppdater forslaget før du bruker det.;Uppdatera förslaget innan det används.
+Oppdater liste;Uppdatera lista
+Oppdater Voltverk-tilkobling?;Uppdatera Voltverk-anslutningen?
+Oppgi 0 A for eksisterende last når alle lastene er tegnet.;Ange 0 A för befintlig last när alla laster är inritade.
+Oppgi aktuelle standarder, deler og utgaver fra prosjektets normgrunnlag. Et valg i listen kan utvides med delnummer og utgave.;Ange projektets standarder, delar och utgåvor. Ett val i listan kan kompletteras med del och utgåva.
+Oppgi avvikende tidsgrense i sekunder sammen med en dokumentert begrunnelse.;Ange avvikande tidsgräns i sekunder med dokumenterad motivering.
+Oppgi DC-kretsspenningen produsenten eller en dokumentert prøve bruker for punktet med garantert total brytetid.;Ange den likspänning som tillverkaren eller ett dokumenterat prov anger för punkten med garanterad total bryttid.
+Oppgi det største antallet belastede kurser på én bro eller stige.;Ange högsta antalet belastade kretsar på en ränna eller stege.
+Oppgi dimensjonerende strøm gjennom skjøteledningen for lasten som skal tilkobles.;Ange dimensionerande ström genom förlängningskabeln för lasten som ska anslutas.
+Oppgi dokument og side for tilgjengelig strøm ved innstilt spenning. Dokumenter lastdelingen ved parallellkobling.;Ange dokument och sida för tillgänglig ström vid inställd spänning. Dokumentera lastdelningen vid parallellkoppling.
+Oppgi dokument og side som bekrefter serieforbundne poler, bryteretning, polaritet og tillatt L/R for denne koblingen.;Ange dokument och sida som bekräftar seriekopplade poler, brytriktning, polaritet och tillåtet L/R för kopplingen.
+Oppgi dokument, revisjon og avsnitt som hjemler egen samlet korreksjonsfaktor.;Ange dokument, revision och avsnitt som stöder den egna sammanlagda korrektionsfaktorn.
+Oppgi dokument, revisjon og tabell eller figur som gir øvre total I²t for dette vernet. Bekreft gyldighetsområdet i Kursdata.;Ange dokument, revision och tabell eller figur för skyddets högsta totala I²t. Bekräfta giltighetsområdet i gruppdata.
+Oppgi dokumentert spenning mellom faseleder og nøytralleder på denne siden av utstyret.;Ange dokumenterad spänning mellan fas och neutralledare på denna sida.
+Oppgi dokumentert øvre total gjennomsluppet energi for installert vern, innstilling og hele feilstrømområdet ved aktuell spenning.;Ange dokumenterad maximal total genomsläppt energi för installerat skydd, inställning och hela felströmsområdet vid aktuell spänning.
+Oppgi dokumenterte jordingsfunksjoner. Flere kan skilles med komma i samsvar med anleggets jordingsfilosofi.;Ange dokumenterade jordningsfunktioner. Separera flera med kommatecken enligt anläggningens jordningsprinciper.
+Oppgi effekt, for eksempel 18 W eller 0,018 kW.;Ange effekt, t.ex. 18 W eller 0,018 kW.
+Oppgi eksisterende belastningsstrøm utenom tegnede laster. Skriv 0 når alle belastningene allerede er modellert.;Ange befintlig belastningsström utöver ritade laster. Ange 0 om alla laster ingår i modellen.
+Oppgi en positiv frekvens i Hz.;Ange en positiv frekvens i Hz.
+Oppgi et helt antall.;Ange ett heltal.
+Oppgi grensen som gjelder denne kursen, fra angitt standardpunkt eller prosjektkrav. Registrer tilhørende kravreferanse.;Ange gruppens gränsvärde enligt aktuellt standardavsnitt eller projektkrav. Ange även referensen.
+Oppgi IA/In som ble brukt til å bestemme brytetiden til motorvernet.;Ange IA/In som användes för att bestämma motorskyddets bryttid.
+Oppgi innstilt spenning mellom L+ og L−. Tomt felt følger Un. Laststrøm og prosentvis spenningsfall beregnes ved Un.;Ange inställd spänning mellan L+ och L−. Tomt fält följer Un. Lastström och procentuellt spänningsfall beräknas vid Un.
+Oppgi kapslingsgraden som er dokumentert for den monterte utførelsen.;Ange dokumenterad kapslingsklass för det monterade utförandet.
+Oppgi prosjektkrav eller standardpunkt som fastsetter tidsgrensen ved kortslutning. En jordfeilgrense er et eget krav.;Ange projektkrav eller standardavsnitt för tidsgränsen vid kortslutning. Jordfel har ett separat tidskrav.
+Oppgi rapportnummer, side og driftssituasjon for disse kortslutningsverdiene.;Ange rapportnummer, sida och driftfall för kortslutningsvärdena.
+Oppgi resistivitet for angitt materiale og temperatur i Ω·mm²/m. Kabelvelgeren kan hente dokumenterte lederdata.;Ange resistivitet i Ω·mm²/m för materialet och temperaturen. Kabelväljaren kan hämta dokumenterade ledardata.
+Oppgi største tillatte brytetid for feil mellom strømførende ledere ved kabelenden, i sekunder. Kontroller at kravet gjelder aktuelt spenningssystem og driftsbilde.;Ange högsta bryttid i sekunder för fel mellan spänningsförande ledare vid kabeländen. Kontrollera att kravet gäller aktuellt spänningssystem och driftfall.
+Oppgi tag eller type på den statiske omløpsbryteren i produsentens UPS-skjema.;Ange beteckning eller typ för den statiska bypassbrytaren i tillverkarens UPS-schema.
+Oppgi virkningsgraden ved aktuell last som andel. For eksempel registreres 96 % som 0,96.;Ange verkningsgraden vid aktuell last som andel. Ange exempelvis 0,96 för 96 %.
+Oppgi årsak, kravstiller og dokumentreferanse for den lokale grensen.;Ange skäl, kravställare och dokumentreferens för den lokala gränsen.
+Oppgitt omkoblingstid (ms);Angiven omkopplingstid (ms)
+Oppgitt samtidighetsfaktor (0–1);Angiven sammanlagringsfaktor (0–1)
+Opprett prosjekt;Skapa projekt
+Oppsettet ble endret underveis. Prøv igjen.;Konfigurationen ändrades under uppdateringen. Försök igen.
+Oppsettet ble ikke endret.;Inställningarna ändrades inte.
+Oppsettet har kommentarer, ugyldig JSON eller et annet format. Ingen endringer. Bruk Kopier JSON og legg inn voltverk manuelt.;Kommentarer, ogiltig JSON eller annat format. Inget har ändrats. Använd Kopiera JSON och lägg till voltverk manuellt.
+Oppsettet inneholder duplikater.;Konfigurationen innehåller dubbletter.
+Over seks flerlederkabler · faktor 0,85;Över sex flerledarkablar · faktor 0,85
+Overbelastning · grensefaktor for I₂/Iz;Överlast · gränsvärde för I₂/Iz
+Overbelastningsbeskyttelse;Överlastskydd
+Overlast;Överlast
+Overlast i prosent av merkeverdi (%);Överlast i procent av märkvärdet (%)
+Overskredet;Överskridet
+Overstrømsvern;Överströmsskydd
+Overstyrt korreksjonsfaktor;Åsidosatt korrektionsfaktor
+Panorer;Panorera
+Panorer ved å holde musehjulet inne og dra.;Håll ned mushjulet och dra för att panorera.
+PE · vurderingsreferanse;PE · bedömningsreferens
+PE-dokumentasjon;PE-dokumentation
+PE-lederens termiske holdfasthet;PE-ledarens termiska hållfasthet
+PEM · kombinert PE og M;PEM · kombinerad PE och M
+PEN fremført;PEN framdragen
+Perforert kabelbro;Perforerad kabelränna
+Primærside;Primärsida
+Primærspenning U1 (V);Primärspänning U1 (V)
+Produkt- eller installasjonsgrunnlag;Produkt- eller installationsunderlag
+Produkter;Produkter
+project_read bekreftet riktig prosjekt og {count} verktøy lokalt. Test pålogging og tilgang i Copilot.;project_read bekräftade rätt projekt och {count} verktyg lokalt. Kontrollera inloggning och åtkomst i Copilot.
+Prosjekt;Projekt
+Prosjektendringer;Projektändringar
+Prosjekteringsdokument;Projekteringsdokument
+Prosjekteringsgrunnlag;Projekteringsunderlag
+Prosjekteringsgrunnlag og arv;Projekteringsunderlag och arv
+Prosjektet er endret;Projektet har ändrats
+Prosjektet er åpnet. Plasser eller koble symbolene på tegningen.;Projektet har öppnats. Placera eller anslut symboler i ritningen.
+Prosjektet har ingen registrerte importmerknader.;Projektet saknar importanteckningar.
+Prosjektet inneholder ingen symboler.;Projektet innehåller inga symboler.
+Prosjektets beregningsgrunnlag;Projektets beräkningsunderlag
+Prosjektets lokale grense;Projektets lokala gräns
+Prosjektfilen er endret. Åpne den på nytt før du kobler til Copilot.;Projektfilen har ändrats. Öppna den igen innan du ansluter till Copilot.
+Prosjektformat 2;Projektformat 2
+Prosjektgrense;Projektgräns
+Prosjektmappen velges ved lagring;Projektmappen väljs när du sparar
+Prosjektnavn;Projektnamn
+Prosjektnavn…;Projektnamn…
+Prosjekttre;Projektträd
+Prøverapport / merkeskilt;Provrapport / märkskylt
+På;På
+På · standard;På · standard
+Pågående tegneoperasjon avbrutt.;Ritåtgärden avbröts.
+Rapport;Rapport
+Rapport og driftstilstand;Rapport och drifttillstånd
+Rapport og utskrift;Rapport och utskrift
+Rapport og utskrift…;Rapport och utskrift…
+Rapportområdet ble ikke valgt.;Inget rapportområde har valts.
+Reaktiv komponent ux (%);Reaktiv komponent ux (%)
+Rediger;Redigera
+Redigerer utkast. F5 oppdaterer beregnede verdier.;Redigerar utkast. F5 uppdaterar beräknade värden.
+Referanseinstallasjonsmetode;Referensförläggningssätt
+Registrer «{label}» fra tegning, utstyrsdokumentasjon eller prosjektets kravgrunnlag.;Ange ”{label}” enligt ritning, utrustningsdokumentation eller projektkrav.
+Registrert feiltype · tillatt brytetid (s);Angiven feltyp · tillåten bryttid (s)
+Rekkeklemmer og tilkoblinger;Plintar och anslutningar
+Relativ kortslutningsspenning uk (%);Relativ kortslutningsspänning uk (%)
+Reserver anlegget fra Fil-menyen for å tegne.;Reservera anläggningen i Arkiv-menyn för att rita.
+Reserver for redigering;Reservera för redigering
+Reserver prosjektet for redigering før du importerer til dette anlegget.;Reservera projektet för redigering innan du importerar till anläggningen.
+Resistiv komponent ur (%);Resistiv komponent ur (%)
+Resultat;Resultat
+Resultater (CSV);Resultat (CSV)
+Rett linje;Rak linje
+Rettvinklet;Rätvinklig
+Revisjoner;Revisioner
+Rippelfri ved likespenning;Rippelfri likspänning
+Roter;Rotera
+Roter 90°;Rotera 90°
+Rull med hjulet, zoom med Ctrl;Rulla med hjulet, zooma med Ctrl
+Røde felt mangler en gyldig verdi. Velg et felt og trykk F1 for hjelp.;Röda fält saknar giltigt värde. Välj ett fält och tryck F1 för hjälp.
+Sakkyndig eller instruert person;Fackkunnig eller instruerad person
+Samkjøring ved tomgang;Parallelldrift vid tomgång
+Samleskinnemateriale;Samlingsskenans material
+Sammenlagret strøm;Sammanlagrad ström
+Seksjonsbryter;Sektionsbrytare
+Sekundærside;Sekundärsida
+Sekundærspenning U2 (V);Sekundärspänning U2 (V)
+Sekundærviklingens kobling;Sekundärlindningens koppling
+Selektivitet;Selektivitet
+Senere;Senare
+Separate jordelektroder;Separata jordelektroder
+Sertifikat og Ex-merking;Certifikat och Ex-märkning
+Sertifikatnummer;Certifikatnummer
+Serveren svarte ikke innen 15 sekunder. Prøv en lokal kopi av prosjektet.;Servern svarade inte inom 15 sekunder. Prova en lokal kopia av projektet.
+Sett inn fra Febdok;Infoga från Febdok
+Sett inn nett;Infoga nät
+Sett inn nett fra fil…;Infoga nät från fil…
+Sett inn nett fra prosjekt;Infoga nät från projekt
+Sikker strømkilde og beskyttende adskillelse;Säker strömkälla och skyddsseparation
+Sikksakk (Z);Sicksack (Z)
+Skillekilde og adskillelse fra andre kretser;Skiljekälla och separation från andra kretsar
+Skjul bånd;Dölj menyflikarna
+Skjøteledning;Skarvsladd
+Skjøteledning: uavklart;Skarvsladd: ej fastställd
+Skjøteledningslengde;Skarvsladdens längd
+Skriv et gjenkjennelig navn, for eksempel «Nødlys i verksted».;Ange ett tydligt namn, till exempel ”Nödbelysning i verkstaden”.
+Skriv inn et endelig tall.;Ange ett ändligt tal.
+Skriv inn et tall.;Ange ett tal.
+Skriv lengden av skjøteledningen som skal kontrolleres, målt én vei.;Ange längden enkel väg för förlängningskabeln som ska kontrolleras.
+Skriv produsentens eksakte type- eller bestillingsbetegnelse for installert utstyr.;Ange tillverkarens exakta typ- eller beställningsnummer för installerad utrustning.
+"Skriv punkter som «0,05; 150 | 0,4; 90» med tid i sekunder og strøm i ampere. Tallene viser formatet.";"Ange punkter som ”0,05; 150 | 0,4; 90” med tid i sekunder och ström i ampere. Talen visar formatet."
+Skriv sertifikatnummeret med revisjon og eventuelt suffiks X eller U slik det står i sertifikatet.;Kopiera certifikatnummer, revision och eventuellt suffix X eller U från certifikatet.
+Slett;Ta bort
+Slett scenario;Ta bort driftfall
+Slett utvalg;Ta bort markering
+Slett utvalg…;Ta bort markering…
+Slette {nodes} symboler og {edges} forbindelser?;Ta bort {nodes} symboler och {edges} anslutningar?
+Slettet referanse;Borttagen referens
+Smeltesikring;Smältsäkring
+Spenning fase–nøytral (V);Fasspänning (V)
+Spenning og strømforsyning;Spänning och matning
+Spenning {pair};Spänning {pair}
+Spenninger ved kabelenden;Spänningar vid kabeländen
+Spenninger ved tilkoblingspunktet;Spänningar vid anslutningspunkten
+Spenningsfall;Spänningsfall
+Spenningsførende deler mot jord;Spänningsförande delar mot jord
+Spenningsgrunnlag for DC-vernet;Referensspänning för DC-skyddet
+Sperret;Spärrad
+Språk;Språk
+Språket endres neste gang du starter Voltverk.;Språket ändras nästa gång du startar Voltverk.
+Standard for denne kontrollen;Standard för denna kontroll
+Standard for kontrollen;Standard för kontrollen
+Start copilot i arbeidsmappen. Godkjenn bare en mappe du stoler på. Sjekk at voltverk vises med /mcp list.;Starta copilot i arbetsmappen. Godkänn bara en mapp du litar på. Kontrollera att voltverk visas med /mcp list.
+Start tegningen med;Starta ritningen med
+Statisk bryter · merkestrøm (A);Statisk brytare · märkström (A)
+Statisk bryter · tålestrøm (A RMS);Statisk brytare · tålig ström (A RMS)
+Statisk bryter · tålt I²t (A²s);Statisk brytare · tåligt I²t (A²s)
+Statisk omløpsbryter · type / TAG;Statisk bypassbrytare · typ / beteckning
+Status;Status
+Stiger, knekter mm.;Stegar, konsoler m.m.
+Stikkontakt;Vägguttag
+Stjerne (Y);Stjärna (Y)
+Strøm i nøytralleder;Ström i neutralledaren
+Strømart for vernet;Skyddets strömart
+Strømart og faseantall;Strömart och fasantal
+Strømforsyning · DC;Strömförsörjning · DC
+Strømføringsevne Iz;Belastningsförmåga Iz
+Strømføringsevne, Iz;Belastningsförmåga, Iz
+Strømreserve;Strömreserv
+Strøm–tid / selektivitet…;Tid–ström / selektivitet…
+Strøm–tid-diagram for kursen…;Tid–ström-diagram för kretsen…
+Studie;Studie
+Studiegrunnlag;Studieunderlag
+Studien knyttes til gjeldende matevei og verninnstillinger når du bruker utkastet eller beregner med F5.;Studien kopplas till aktuell matningsväg och skyddsinställningar när du använder utkastet eller beräknar med F5.
+Studier;Studier
+Største feilstrøm i dokumentert område (A RMS);Största dokumenterade felström (A RMS)
+Største kildereaktans per fase (Ω);Största källreaktans per fas (Ω)
+Største kilderesistans (Ω);Största källresistans (Ω)
+Største kilderesistans per fase (Ω);Största källresistans per fas (Ω)
+Største tillatte utkoblingstid ved jordfeil (s);Längsta tillåtna frånkopplingstid vid jordfel (s)
+Største verdi er {limit}.;Största värde är {limit}.
+Sverige;Sverige
+Symbol plassert. Trekk en forbindelse, eller legg inn egenskaper når du er klar.;Symbolen är placerad. Dra en anslutning eller ange egenskaper.
+Symbolbibliotek;Symbolbibliotek
+Symbolene er rotert. R roterer videre.;Symbolerna har roterats. Tryck på R för att rotera igen.
+Symboler;Symboler
+Symbolgruppe;Symbolgrupp
+Symmetrisk bryteevne (kA RMS);Symmetrisk brytförmåga (kA RMS)
+System på utgang;Utgångssystem
+Systemjording ved kilden;Systemjordning vid källan
+Søk etter apparat eller kurs;Sök efter apparat eller grupp
+Søk etter type, tag, kursnummer, navn eller fordeling;Sök efter typ, tagg, kretsnummer, namn eller central
+Tag;Beteckning
+Tag / ID;Tagg / ID
+Tap i kabel;Kabelförluster
+Tavlekapasitet;Centralens kapacitet
+Tavlens merkestrøm (A);Fördelningens märkström (A)
+Tegnemodus. Kjør beregning med F5 når du ønsker det.;Ritläge. Tryck på F5 för att köra beräkningen.
+Tegnet innmating;Ritad inmatning
+Tegnet last alene;Endast ritad last
+Tegning;Ritning
+Tegning (SVG);Ritning (SVG)
+Tegning og navigasjon;Ritning och navigering
+Tegningen har ingen mating. Reserver prosjektet for å legge til en.;Ritningen saknar matning. Reservera projektet för att lägga till en.
+Temperatur i fordelingen (°C);Temperatur i fördelningen (°C)
+Temperatur inne i tavlen;Temperatur i centralen
+Temperatur ved kabelen;Temperatur vid kabeln
+Termisk beskyttelse;Termiskt skydd
+Test lokalt;Testa lokalt
+Testet og lagret i {file}. {guide} Prøv «{prompt}»;Testat och sparat i {file}. {guide} Prova ”{prompt}”
+Tid og strøm fra startforløp;Tid och ström vid start
+Tidlig utgave;Tidig version
+Tidligere gruppering «{grouping}» må kontrolleres. {hint};Kontrollera tidigare gruppering ”{grouping}”. {hint}
+Tidligere gruppering · {grouping};Tidigare gruppering · {grouping}
+Tidsgrunnlag;Tidsunderlag
+Tidsgrunnlag (CSV);Frånkopplingstider (CSV)
+Til;Till
+Til belastning;Till last
+Til kabelstart;Till kabelns början
+Tilbake til kabelens kursende;Tillbaka till kabeländen
+Tilbakestill felt;Återställ fält
+Tilbakestill {tab};Återställ {tab}
+Tilførselskabel;Matningskabel
+Tilgjengelig;Tillgänglig
+Tilgjengelig strøm totalt (A);Total tillgänglig ström (A)
+Tilkobling;Anslutning
+Tilkobling og gjeldende nett;Anslutning och aktuellt nät
+Tilkoblingspunktene er allerede forbundet.;Anslutningspunkterna är redan anslutna.
+Tillat separate .voltforslag-filer for manuell gjennomgang;Tillåt separata .voltforslag-filer för manuell granskning
+Tillatt varighet ved overlast (s);Tillåten tid vid överlast (s)
+Tilpass;Anpassa vy
+Tilpass tegning;Anpassa ritningen till vyn
+Tilpass ▾;Anpassa ▾
+Tilsynelatende effekt S;Skenbar effekt S
+Tom tegning;Tom ritning
+Tomme nettverdier følger prosjektet og kursens matevei.;Tomma nätvärden följer projektet och kretsens matningsväg.
+Total brytetid fra vernkurve;Total bryttid från skyddskurva
+Transformator;Transformator
+Transformatorens dokumentasjon;Transformatordokumentation
+Transformatorens koblingsgruppe;Transformatorns kopplingsgrupp
+Trefase;Trefas
+Trefase vekselstrøm;Trefas växelström
+Trefaset kortslutning;Trefasig kortslutning
+Trekant (D);Triangel (D)
+Trekant (Δ);Triangel (Δ)
+TT med jordfeilvern · Rₐ (Ω);TT med jordfelsbrytare · Rₐ (Ω)
+TT med jordfeilvern · Uₗ (V);TT med jordfelsbrytare · Uₗ (V)
+Type;Typ
+Type foranliggende nett;Typ av matande nät
+Tyskland;Tyskland
+Tåleevne;Tålighet
+Uavklart;Oklart
+Ukjent profil ({profile});Okänd profil ({profile})
+Ukjent stilling;Okänt läge
+Uperforert kabelbro;Operforerad kabelränna
+UPS;UPS
+Uspesifisert;Ospecificerat
+Utelatt;Utelämnad
+Uten avstand;Utan avstånd
+Uten standardgrunnlag;Ingen standard vald
+Utenfor valgbare matinger;Utanför valbara matningar
+Utfør kontroll;Utför kontroll
+Utførelse;Utförande
+Utførelse med dobbel eller forsterket isolasjon;Utförande med dubbel eller förstärkt isolering
+Utgang;Utgång
+Utgangens lederføring;Utgående ledare
+Utgangsfrekvens (Hz);Utgångsfrekvens (Hz)
+Utgangsmodell · referanse;Utgångsmodell · referens
+Utgangsspenning (V);Utgångsspänning (V)
+Utjevnings- / beskyttelsesforbindelse;Utjämnings- / skyddsförbindelse
+Utkastet kan redigeres. Beregningen stoppet: {err};Utkastet kan redigeras. Beräkningen stoppades: {err}
+Utklippstavle;Urklipp
+Utklippstavlen er utilgjengelig.;Urklipp är inte tillgängligt.
+Utklippstavlen inneholder ikke et gyldig Voltverk-utvalg.;Urklipp innehåller ingen giltig Voltverk-markering.
+Utkoblingstid;Frånkopplingstid
+Utløsedata;Utlösningsdata
+Utsatte ledende deler;Utsatta delar
+Utskrift;Utskrift
+Utstyr;Utrustning
+Utstyr og kildedata;Utrustning och källdata
+Utstyr og sertifikater;Utrustning och certifikat
+Utstyrsbibliotek…;Utrustningsbibliotek…
+Utstyrsvalg;Val av utrustning
+Utvalget er limt inn. Dra et valgt symbol for å flytte gruppen.;Markeringen har klistrats in. Dra en markerad symbol för att flytta gruppen.
+Valg av kabel…;Välj kabel…
+Valgene gjelder hele prosjektet. Åpne en kurs for å se krav og referanser for objektet.;Valen gäller hela projektet. Öppna en grupp för att se krav och referenser.
+Valgfritt prosjektkrav;Valfritt projektkrav
+Valgt kabelgrunnlag;Valda kabeldata
+Valgt metode;Vald metod
+Valgt scenario;Valt driftfall
+Valgte standarder;Valda standarder
+Valgte standarder · {standards};Valda standarder · {standards}
+Varighet for korttidsstrøm (s);Korttidsströmmens varaktighet (s)
+Varighet for langtidsstrøm (s);Långtidsströmmens varaktighet (s)
+Varighet ved tålestrøm (s);Varaktighet vid tålig ström (s)
+Ved egen faktor;Vid egen faktor
+Vekselretter;Växelriktare
+Velg;Välj
+Velg alternativet for «{label}» som gjelder i denne kursen.;Välj alternativet för ”{label}” som gäller för kretsen.
+Velg antall kretser og gruppering som svarer til den faktiske forlegningen.;Välj antal kretsar och gruppering för den faktiska förläggningen.
+Velg arbeidsmappe for Copilot;Välj arbetsmapp för Copilot
+Velg betjening;Välj användare
+Velg brytere og UPS hver for seg.;Välj brytare och UPS var för sig.
+Velg bypassstilling;Välj bypassläge
+Velg dokument eller skriv referanse;Välj dokument eller ange referens
+Velg dokumentert retur;Välj dokumenterad returväg
+Velg driftsform;Välj driftläge
+Velg eller skriv dokumentert koblingsgruppe og klokketall.;Välj eller ange dokumenterad kopplingsgrupp och klocktal.
+Velg eller skriv fordelingssystemet som er dokumentert for installasjonen.;Välj eller ange anläggningens dokumenterade jordningssystem.
+Velg eller skriv funksjoner;Välj eller ange funktioner
+Velg eller skriv hele koblingsgruppen fra merkeskiltet, inkludert klokketall.;Välj eller ange hela kopplingsgruppen från märkskylten inklusive klocktal.
+Velg eller skriv Hz;Välj eller ange Hz
+Velg eller skriv mm²;Välj eller ange mm²
+Velg eller skriv standard;Välj eller ange standard
+Velg eller skriv tavletype;Välj eller ange centraltyp
+Velg eller skriv volt;Välj eller ange volt
+Velg en dokumentert kombinasjon av nominell spenning, fordelingssystem og lederføring. Egendefinert gir tilgang til enkeltverdiene.;Välj dokumenterad kombination av nominell spänning, jordningssystem och ledarutförande. Välj anpassat för att ange enskilda värden.
+Velg en egen prosjektmappe. Hjemmemappen kan gi global tilgang til prosjektet.;Välj en egen projektmapp. Hemmappen kan ge global åtkomst till projektet.
+Velg en forbindelse i tegningen først.;Välj först en anslutning i ritningen.
+Velg en kabelforbindelse på arket først.;Välj först en kabelanslutning i ritningen.
+Velg en støttet Copilot-klient.;Välj en Copilot-klient som stöds.
+Velg en tavle eller et vern i enlinjeskjemaet.;Välj en central eller ett skydd i enlinjeschemat.
+Velg en vanlig arbeidsmappe uten omdirigert oppsettsfil.;Välj en vanlig arbetsmapp utan omdirigerad konfigurationsfil.
+Velg en verdi fra listen.;Välj ett värde i listan.
+Velg en verdi i listen.;Välj ett värde i listan.
+Velg endepunkt eller klikk i tegningen for å sette knekkpunkt. Esc avbryter.;Välj en slutpunkt eller klicka i ritningen för att lägga till en brytpunkt. Esc avbryter.
+Velg et arbeidssted i studien først.;Välj först en arbetsplats i studien.
+Velg et symbol eller en forbindelse på tegningen.;Välj en symbol eller en förbindelse i ritningen.
+Velg et symbol som startpunkt for forbindelsen.;Välj en symbol där anslutningen ska börja.
+Velg et symbol, eller dra en forbindelse mellom to tilkoblingspunkter.;Välj en symbol eller dra en förbindelse mellan två anslutningspunkter.
+Velg et unikt navn.;Välj ett unikt namn.
+Velg ett eller flere apparater for å endre stilling.;Välj en eller flera apparater för att ändra läge.
+Velg ett eller flere symboler for å rotere dem.;Välj en eller flera symboler att rotera.
+Velg ett symbol eller én forbindelse for å åpne kursen.;Välj en symbol eller en anslutning för att öppna kretsen.
+Velg ett vern eller én tilkoblet kurs for å åpne strøm–tid-diagrammet.;Välj ett skydd eller en ansluten krets för att öppna ström–tid-diagrammet.
+Velg faselederne som er tilkoblet ifølge koblingsskjemaet. L1–N, L2–N og L3–N forutsetter fremført nøytralleder.;Välj anslutna faser enligt kopplingsschemat. L1–N, L2–N och L3–N kräver framdragen neutralledare.
+Velg Febdok-eksport;Välj Febdok-export
+Velg fil…;Välj fil…
+Velg foranliggende nett;Välj överliggande nät
+Velg fordelingens funksjon i anlegget eller skriv en egen betegnelse.;Välj centralens funktion eller skriv en egen benämning.
+Velg fordelingssystem;Välj jordningssystem
+Velg forlegningsmåten som gjelder denne kabelen. Kursdata bruker kabeltabellen for den valgte forlegningen.;Välj kabelns förläggningssätt. Gruppdata använder motsvarande kabeltabell.
+Velg forslag for å se endringene før du eventuelt tar dem inn i tegningen.;Välj ett förslag för att granska ändringarna innan du använder dem i ritningen.
+Velg fra kabeltabell…;Välj från kabeltabell…
+Velg fra listen eller skriv standarddel og utgave.;Välj i listan eller ange standarddel och utgåva.
+Velg i listen;Välj i listan
+Velg kabel;Välj kabel
+Velg krav eller angi faktor;Välj krav eller ange faktor
+Velg mappen med Visual Studio-løsningen. Åpne løsningen og aktiver voltverk i verktøylisten i Copilot Chat.;Välj mappen med Visual Studio-lösningen. Öppna lösningen och aktivera voltverk i verktygslistan i Copilot Chat.
+Velg mappe…;Välj mapp…
+Velg midtleder;Välj mittledare
+Velg minst én standard eller velg en annen normprofil.;Välj minst en standard eller välj en annan profil.
+Velg nett med oppgitte verdier, en generator eller en likestrømskilde. Symbolet og de tilgjengelige kildefeltene følger valget.;Välj nät med angivna värden, generator eller likströmskälla. Symbol och källfält anpassas efter valet.
+Velg nettsystem;Välj nätsystem
+Velg separat mating for hver UPS-inngang.;Välj en separat matning för varje UPS-ingång.
+Velg spenningsfaktoren som ble brukt i rapporten for dette feiltilfellet. Samme strøm gir ulik utledet impedans ved ulik spenningsfaktor.;Använd rapportens spänningsfaktor för felfallet. Olika faktorer ger olika impedanser vid samma ström.
+Velg standardverdier for nye anlegg. Du kan endre dem i Innstillinger.;Välj standardvärden för nya anläggningar. Du kan ändra dem i Inställningar.
+Velg stilling;Välj läge
+Velg strømsystem;Välj strömart
+Velg tilkoblede ledere;Välj anslutna ledare
+Velg to forskjellige symboler.;Välj två olika symboler.
+Velg to tilkoblingspunkter. Klikk underveis for knekkpunkt. Alt bytter linjeføring. Esc avbryter.;Välj två anslutningspunkter. Klicka längs vägen för att lägga till brytpunkter. Alt ändrar linjedragningen. Esc avbryter.
+Velg type mating;Välj matningstyp
+Velg utstyr…;Välj utrustning…
+Velg vekselstrøm med angitt faseantall eller likestrøm for dette tilkoblingspunktet.;Välj växelström med rätt fasantal eller likström vid anslutningspunkten.
+Velg vern;Välj skydd
+Velg vern for å hente kanalinnstillinger og utkoblingstider.;Välj skydd för att läsa in kanalinställningar och frånkopplingstider.
+Velg vern…;Välj skydd…
+Velkommen til Voltverk;Välkommen till Voltverk
+Verdi;Värde
+Verdi fra datablad;Värde från datablad
+Verdien må være større enn null.;Värdet måste vara större än noll.
+Vern;Skydd
+Vern for tilførselskabel;Skydd för matningskabel
+Vern og driftsbetingelser · referanse;Skydd och driftvillkor · referens
+Vern som kobler ut;Frånkopplande skydd
+Verndata;Skyddsdata
+Vernets konvensjonelle utløsestrøm I₂ (A);Skyddets konventionella utlösningsström I₂ (A)
+Vernets merkestrøm;Skyddets märkström
+Vernetype;Skyddstyp
+Verninnstilling;Skyddsinställning
+Verninnstilling (A);Skyddsinställning (A)
+Via bypass;Via bypass
+Via kursens PE;Via kretsens PE
+Viklingskobling på utgang;Lindningskoppling på utgången
+Virkeområde;Omfattning
+Virkningsgrad gjennom bypass η;Verkningsgrad för bypass η
+Virkningsgrad η (0–1);Verkningsgrad η (0–1)
+Vis;Visa
+Vis bånd;Visa menyflikarna
+Vis egenskapspanelet;Visa egenskapspanelen
+Vis endringer;Visa ändringar
+Vis hjelpetekst ved musepekeren;Visa verktygstips
+Vis i Favoritter;Visa i Favoriter
+Vis i tegning;Visa i ritning
+Vis rutenett;Visa rutnät
+Viser {shown} av {total};Visar {shown} av {total}
+Visning;Visa
+Visningen er endret for denne økten. Innstillingen kunne ikke lagres.;Vyn har ändrats för den här sessionen. Inställningen kunde inte sparas.
+Voltverk-prosjekt;Voltverk-projekt
+VS Code · eldre Local-oppsett;VS Code · äldre Local-konfiguration
+Vurder nasjonale krav for hvert anlegg.;Kontrollera nationella krav för varje anläggning.
+Vurder tiltak;Granska åtgärder
+Vurder tiltak…;Bedöm åtgärder…
+Zoom inn;Zooma in
+Zoom med hjulet, rull med Ctrl;Zooma med hjulet, rulla med Ctrl
+Zoom ut;Zooma ut
+{count} egne stillinger;{count} egna lägen
+{count} forbindelser med tilhørende kabeldata slettes og blir borte ved innliming.;{count} anslutningar och tillhörande kabeldata tas bort och återställs inte när du klistrar in.
+{count} mangler stilling;Läge saknas · {count}
+{count} objekter valgt.;{count} objekt valda.
+{count} treff;Antal träffar: {count}
+{count} valgt;Valda · {count}
+{criterion}: maks. {limit} m · {size};{criterion}: max. {limit} m · {size}
+{current} A last  ·  {margin} A ledig;{current} A last  ·  {margin} A ledigt
+{current} A last  ·  {margin} A over grensen;{current} A last  ·  {margin} A över gränsen
+{kind} · komponentveiviser;{kind} · komponentguide
+{nodes} symboler   ·   {edges} forbindelser;{nodes} symboler   ·   {edges} förbindelser
+{temp} · tabell;{temp} · tabell
+{total} kontroller · {fail} avvik · {pending} mangler grunnlag. Velg en rad for detaljer.;{total} kontroller · {fail} avvikelser · {pending} saknar underlag. Välj en rad för detaljer.
+«Lagre oppsett» tester serveren lokalt. {guide};”Spara inställningar” testar servern lokalt. {guide}
+Åpen;Öppen
+Åpen / ute;Öppen / från
+Åpen · standard;Öppen · standard
+Åpne;Öppna
+Åpne / koble ut;Öppna / koppla från
+Åpne arbeidsmappen i VS Code. Bruk «MCP: List Servers» i kommandopaletten og start voltverk.;Öppna mappen i VS Code. Kör ”MCP: List Servers” i kommandopaletten och starta voltverk.
+Åpne arbeidsmappen i VS Code. Kontroller kommandoen før du godkjenner serveren i Copilot.;Öppna arbetsmappen i VS Code. Kontrollera kommandot innan du godkänner servern i Copilot.
+Åpne beregningseksempel…;Öppna beräkningsexempel…
+Åpne i VS Code;Öppna i VS Code
+Åpne kurs;Öppna krets
+Åpne kurs…;Öppna krets…
+Åpne matingens kursdata…;Öppna matningens kretsdata…
+Åpne normgrunnlag…;Öppna standarder…
+Åpne prosjekt…;Öppna projekt…
+Åpne tegneeksempel;Öppna ritningsexempel
+Åpne {folder} i VS Code med Fil → Åpne mappe…;Öppna {folder} i VS Code med Arkiv → Öppna mapp…
+Én ekvivalent kilde;En ekvivalent källa
+Én kabel / én strømkrets;En kabel / en krets
+Én PSU;Ett nätaggregat
+Én strømkrets;En krets
+Øvre grense i DC-verndokumentet;Övre gräns i DC-skyddets dokument
+Øvre strøm for dokumentert brytetid (A);Övre ström för dokumenterad bryttid (A)
+Øvre total utkoblingstid ved jordfeil (s);Övre total frånkopplingstid vid jordfel (s)
+η fra virkningsgradskurven;η från verkningsgradskurvan
+≥ 20 mm til vegg, ≥ 300 mm mellom broer;≥ 20 mm till vägg, ≥ 300 mm mellan rännor

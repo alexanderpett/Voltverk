@@ -8,6 +8,7 @@ from collections import defaultdict
 from tkinter import font as tkfont
 
 from engineering import SWITCHES, state_of
+from localization import tr
 from report import edge_path, export_symbol, implicit_joint, terminal_position
 from diagram_symbols import draw_symbol_tk, rotate_point
 from equipment_types import component_caption, DRAW_TOOLS as KINDS, ups_input_offsets
@@ -172,7 +173,7 @@ class Drawing(tk.Canvas):
         self._region_callback = callback
         self.configure(cursor="crosshair")
         self.focus_set()
-        self.on_message("Dra en ramme rundt rapportområdet. Esc avbryter.")
+        self.on_message(tr("Dra en ramme rundt rapportområdet. Esc avbryter."))
 
     def _select_many(self, items):
         if self.on_multi_select:
@@ -256,7 +257,7 @@ class Drawing(tk.Canvas):
         self._clear_gesture()
         self._schedule()
         self._set_cursor()
-        self.on_message("Pågående tegneoperasjon avbrutt.")
+        self.on_message(tr("Pågående tegneoperasjon avbrutt."))
         return "break"
 
     def _schedule(self):
@@ -436,7 +437,7 @@ class Drawing(tk.Canvas):
             return
         if hit and hit[0] == "rotate":
             self._gesture = ("rotate", hit[1], self._cursor_angle(hit[1], event))
-            self.on_message("Dra for å rotere i trinn på 15°. Hold Shift for fri vinkel. Esc avbryter.")
+            self.on_message(tr("Dra for å rotere i trinn på 15°. Hold Shift for fri vinkel. Esc avbryter."))
             return
         modify = bool(event.state & 5)
         if self.tool == "select" and modify and hit:
@@ -451,7 +452,7 @@ class Drawing(tk.Canvas):
             self._begin_wire(hit, event)
             return
         if self.tool == "connect":
-            self.on_message("Velg et symbol som startpunkt for forbindelsen.")
+            self.on_message(tr("Velg et symbol som startpunkt for forbindelsen."))
             return
         if hit is None:
             self._gesture = ("marquee", event.x, event.y, modify)
@@ -480,7 +481,7 @@ class Drawing(tk.Canvas):
         point = self._waypoint(event)
         if not self._bends or self._bends[-1] != point:
             self._bends.append(point)
-        self.on_message("Klikk for neste knekkpunkt eller avslutt på et symbol. Tilbake sletter siste punkt.")
+        self.on_message(tr("Klikk for neste knekkpunkt eller avslutt på et symbol. Tilbake sletter siste punkt."))
 
     def _backtrack(self, event):
         if self._wire_start:
@@ -522,13 +523,13 @@ class Drawing(tk.Canvas):
                 return
             points.insert(index, list(click))
         self._gesture = ("bend", hit[1], index, points, event.x, event.y)
-        self.on_message("Dra ledningen for å forme den. Dobbeltklikk et knekkpunkt for å fjerne det.")
+        self.on_message(tr("Dra ledningen for å forme den. Dobbeltklikk et knekkpunkt for å fjerne det."))
 
     def _change_routing(self, routing):
         if self.selection and self.selection[0] == "edge" and self.on_route:
             self.on_route(self.selection[1], [], routing)
         else:
-            self.on_message("Velg en forbindelse i tegningen først.")
+            self.on_message(tr("Velg en forbindelse i tegningen først."))
 
     def reset_route(self):
         self._change_routing("orthogonal")
@@ -547,7 +548,7 @@ class Drawing(tk.Canvas):
         self._direct = (self.preferences.get("routing") == "direct") != bool(event.state & 0x20008)
         self._start_is_port = hit[0] == "port" and not self._nodes[nid].get("terminal_group")
         self._gesture = ("wire", event.x, event.y)
-        self.on_message("Velg endepunkt eller klikk i tegningen for å sette knekkpunkt. Esc avbryter.")
+        self.on_message(tr("Velg endepunkt eller klikk i tegningen for å sette knekkpunkt. Esc avbryter."))
         self._set_cursor()
         self._schedule()
 
@@ -573,7 +574,7 @@ class Drawing(tk.Canvas):
         points, direct = self._bends.copy(), self._direct
         self._clear_gesture()
         if start_id == end_id:
-            self.on_message("Velg to forskjellige symboler.")
+            self.on_message(tr("Velg to forskjellige symboler."))
         else:
             kwargs = {}
             if side == end_side:
@@ -652,7 +653,7 @@ class Drawing(tk.Canvas):
                 if callback:
                     callback(bounds if is_box else None, items)
                 if not is_box:
-                    self.on_message("Rapportområdet ble ikke valgt.")
+                    self.on_message(tr("Rapportområdet ble ikke valgt."))
                 return
             if gesture[3]:
                 picked = set(items)
@@ -833,11 +834,10 @@ class Drawing(tk.Canvas):
             # Round a maximum downward. Never advertise extra length through formatting.
             limit = math.floor(length * 10) / 10 if abs(length) < 1e14 else length
             size = (str(row["ext_cores"]) + " × " if row.get("ext_cores") else "") + f"{area:g} mm²"
-            label = f"{row.get('criterion_label', 'ΔU')}: maks. {limit:g} m · {size}".replace(
-                ".", ","
-            ).replace("maks,", "maks.")
+            label = tr("{criterion}: maks. {limit} m · {size}", criterion=row.get("criterion_label", "ΔU"),
+                       limit=f"{limit:g}".replace(".", ","), size=size.replace(".", ","))
         else:
-            label = "Skjøteledning: uavklart"
+            label = tr("Skjøteledning: uavklart")
         color = "#903a29" if row.get("status") == "fail" else "#3a5869"
         self._objects[self._text(x, y, label, 10.4, color, True, anchor="w")] = ("node", node_id)
 
@@ -853,17 +853,19 @@ class Drawing(tk.Canvas):
             "skipped": ("#52616a", "#eaf0f1"),
         }
         ink, fill = colors[status]
-        summary = {
+        summary = tr({
             "pending": "Kapasitet uavklart",
             "skipped": "Kapasitet utelatt",
             "pass": "Kapasitet innenfor",
             "fail": "Kapasitet overskredet",
-        }[status]
+        }[status])
         if status in ("pass", "fail") and "current_a" in result and "margin_a" in result:
             current = f"{result['current_a']:.2f}".rstrip("0").rstrip(".").replace(".", ",")
             margin = f"{abs(result['margin_a']):.2f}".rstrip("0").rstrip(".").replace(".", ",")
-            label = "ledig" if status == "pass" else "over grensen"
-            summary = f"{current} A last  ·  {margin} A {label}"
+            if status == "pass":
+                summary = tr("{current} A last  ·  {margin} A ledig", current=current, margin=margin)
+            else:
+                summary = tr("{current} A last  ·  {margin} A over grensen", current=current, margin=margin)
         text = self._text(x + 4, y, summary, 10.4, ink, True, anchor="w")
         left, top, right, bottom = self.bbox(text)
         pad = max(2, self.zoom * 3)
@@ -881,10 +883,10 @@ class Drawing(tk.Canvas):
         selected = obj in self.selected
         data = n.get("data", {})
         description = component_caption(kind, data)
-        label = description
+        label = tr(description)
         switch_state = state_of(self.project, n) if kind in SWITCHES else None
         if switch_state and (kind != "source" or switch_state != "closed"):
-            label += " · " + {"open": "Åpen", "closed": "Lukket"}.get(switch_state, "Ukjent stilling")
+            label += " · " + tr({"open": "Åpen", "closed": "Lukket"}.get(switch_state, "Ukjent stilling"))
         suffix_key, unit = {
             "source": ("voltage", "V"),
             "board": ("capacity", "A"),

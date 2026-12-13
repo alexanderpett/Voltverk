@@ -10,7 +10,7 @@ from tkinter import ttk
 import unittest
 from unittest.mock import patch
 
-from copilot_setup import CopilotSetup, ProposalPicker, check_server, configuration, install_config
+from copilot_setup import CLIENTS, TEST_PROMPT, CopilotSetup, ProposalPicker, check_server, configuration, install_config
 from main import App
 from mcp_server import proposal, read_proposal
 from project import example_project, new_project, save_project
@@ -54,6 +54,65 @@ class ConfigTests(unittest.TestCase):
                 self.assertEqual(json.loads(reply["content"][0]["text"])["file"], name)
                 self.assertEqual(read_proposal(self.folder / name, self.model)["project"], draft)
         self.assertEqual(self.file.read_bytes(), original)
+
+    def test_installed_client_commands_read_the_right_project_from_another_folder(self):
+        workspace = self.folder / "Øving med Copilot"
+        workspace.mkdir()
+        # Only run files just generated in this private, empty test directory.
+        for client, relative, schema in (("code", ".mcp.json", "mcpServers"), ("cli", ".mcp.json", "mcpServers"),
+                                         ("legacy", ".vscode/mcp.json", "servers"), ("vs", ".vs/mcp.json", "servers")):
+            with self.subTest(client=client):
+                dest = install_config(self.file, workspace, proposals=False, client=client)
+                self.assertEqual(dest, workspace / relative)
+                data = json.loads(dest.read_bytes())
+                self.assertEqual(set(data), {schema})
+                entry = data[schema]["voltverk"]
+                self.assertEqual(entry["type"], "stdio")
+                self.assertEqual("tools" in entry, schema == "mcpServers")
+                self.assertNotIn("--proposal", entry["args"])
+                calls = (dict(id=1, method="initialize", params={"protocolVersion": "2025-11-25",
+                         "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}),
+                         dict(method="notifications/initialized"),
+                         dict(id=2, method="tools/call", params={"name": "project_read", "arguments": {}}))
+                payload = "".join(json.dumps({"jsonrpc": "2.0", **c}) + "\n" for c in calls)
+                result = subprocess.run([entry["command"], *entry["args"]], input=payload.encode(), cwd=workspace,
+                                        capture_output=True, timeout=15, check=True,
+                                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                _, response = [json.loads(line)["result"] for line in result.stdout.splitlines()]
+                self.assertEqual(json.loads(response["content"][0]["text"])["project"], self.model)
+
+    def test_local_check_rejects_stale_projects_and_misleading_server_responses(self):
+        with patch("copilot_setup.subprocess.run") as run:
+            with self.assertRaisesRegex(ValueError, "endret"):
+                check_server(self.file, expected_model=dict(self.model, name="Changed"))
+            run.assert_not_called()
+            run.return_value.returncode = 0
+            for reply in ({"isError": True}, {"content": []},
+                          {"content": [{"text": json.dumps({"project": new_project()})}]}):
+                replies = [{"serverInfo": {"name": "voltverk-local"}, "capabilities": {"tools": {}}},
+                           {"tools": [{"name": name} for name in ("project_read", "evaluate_model", "stage_proposal")]},
+                           reply]
+                run.return_value.stdout = b"\n".join(json.dumps(dict(jsonrpc="2.0", id=i, result=r)).encode()
+                                                       for i, r in enumerate(replies, 1))
+                with self.assertRaisesRegex(ValueError, "project_read"):
+                    check_server(self.file)
+            run.side_effect = subprocess.TimeoutExpired(["private-command"], 15)
+            with self.assertRaisesRegex(ValueError, "15"):
+                check_server(self.file)
+
+    def test_home_and_incomplete_windows_package_do_not_fall_back_to_global_settings(self):
+        with patch("copilot_setup.Path.home", return_value=self.folder):
+            with self.assertRaisesRegex(ValueError, "global"):
+                install_config(self.file, self.folder)
+        self.assertFalse((self.folder / ".mcp.json").exists())
+        (self.folder / "runtime").mkdir()
+        program = self.folder / "program"
+        program.mkdir()
+        (program / "mcp_server.py").touch()
+        with patch("copilot_setup.BASE", program), patch("copilot_setup.subprocess.run") as run:
+            with self.assertRaisesRegex(ValueError, "Python"):
+                check_server(self.file)
+            run.assert_not_called()
 
     def test_portable_command_and_both_config_schemas(self):
         program = self.folder / "program"
@@ -161,6 +220,26 @@ class CopilotDesktop(unittest.TestCase):
         self.assertTrue(launch.instate(["disabled"]))
         self.assertIn("servers", json.loads(setup.json_text))
         setup.destroy()
+
+    def test_cli_and_visual_studio_offer_the_test_prompt_without_starting_vs_code(self):
+        base = new_project()
+        save_project(base, self.file)
+        self.app.switch(deepcopy(base), self.file)
+        with patch.object(self.app, "is_reader", return_value=True):
+            setup = self.click("agent_config", CopilotSetup)
+            for client, relative in (("cli", ".mcp.json"), ("vs", ".vs/mcp.json")):
+                setup.client.current(tuple(CLIENTS).index(client))
+                setup.client.event_generate("<<ComboboxSelected>>")
+                self.root.update()
+                self.assertFalse(setup.proposals.get())
+                self.assertTrue(setup.actions[-1].instate(["disabled"]))
+                setup.actions[2].invoke()
+                data = json.loads((self.folder / relative).read_bytes())
+                self.assertEqual(data, configuration(self.file, client=client, proposals=False))
+                with patch.object(setup, "clipboard_clear"), patch.object(setup, "clipboard_append") as copy:
+                    setup.actions[-1].invoke()
+                    copy.assert_called_once_with(TEST_PROMPT)
+            setup.destroy()
 
     def test_proposal_picker_rejects_stale_and_allows_undo_before_saving(self):
         base = new_project()

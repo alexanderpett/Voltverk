@@ -2,6 +2,8 @@
 
 from tkinter import ttk
 
+from localization import tr
+
 
 class ComponentNotebook(ttk.Notebook):
     """Keep the drawing object's main page beside a single advanced topic selector."""
@@ -9,16 +11,17 @@ class ComponentNotebook(ttk.Notebook):
     def __init__(self, master, open_inspector):
         super().__init__(master)
         self.primary = None
+        self.primary_title = ""
         self.topics = {}
         self.active_topic = ""
         self.advanced = ttk.Frame(self)
         header = ttk.Frame(self.advanced, padding=(8, 5))
         header.pack(fill="x")
-        ttk.Label(header, text="Emne").pack(side="left", padx=(0, 6))
+        ttk.Label(header, text=tr("Emne")).pack(side="left", padx=(0, 6))
         self.chooser = ttk.Combobox(header, state="readonly", width=32)
         self.chooser.pack(side="left", fill="x", expand=True)
-        self.chooser.bind("<<ComboboxSelected>>", lambda _: self.open_title(self.chooser.get()))
-        self.inspector_button = ttk.Button(header, text="Arv og kontrollvalg…", command=open_inspector)
+        self.chooser.bind("<<ComboboxSelected>>", self._choose_topic)
+        self.inspector_button = ttk.Button(header, text=tr("Arv og kontrollvalg…"), command=open_inspector)
         self.inspector_button.pack(side="right", padx=(8, 0))
         self.content = ttk.Frame(self.advanced)
         self.content.pack(fill="both", expand=True)
@@ -30,27 +33,34 @@ class ComponentNotebook(ttk.Notebook):
         title = options["text"]
         if self.primary is None:
             self.primary = child
+            self.primary_title = title
+            options["text"] = tr(title)
             super().add(child, **options)
             return
         if not self.topics:
-            super().add(self.advanced, text="Avansert")
+            super().add(self.advanced, text=tr("Avansert"))
         self.topics[title] = child
-        self.chooser.configure(values=tuple(self.topics))
+        self.chooser.configure(values=tuple(tr(name) for name in self.topics))
         if not self.active_topic:
             self._display(title)
+
+    def _choose_topic(self, _event):
+        index = self.chooser.current()
+        if index >= 0:
+            self.open_title(tuple(self.topics)[index])
 
     def _display(self, title):
         if self.active_topic:
             self.topics[self.active_topic].pack_forget()
         self.active_topic = title
-        self.chooser.set(title)
+        self.chooser.current(tuple(self.topics).index(title))
         self.topics[title].pack(fill="both", expand=True)
 
     def current_title(self):
         selected = super().select()
         if selected == str(self.advanced):
             return self.active_topic
-        return self.tab(selected, "text") if selected else ""
+        return self.primary_title if selected else ""
 
     def open_title(self, title):
         if title not in self.topics:

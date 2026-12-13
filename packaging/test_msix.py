@@ -50,6 +50,8 @@ class StorePackage(unittest.TestCase):
         manifest = ET.parse(root / "AppxManifest.xml")
         ns = "{" + msix.NS + "}"
         self.assertEqual(manifest.find(ns + "Identity").get("Publisher"), owner[1])
+        self.assertEqual([entry.get("Language") for entry in manifest.findall(".//" + ns + "Resource")],
+                         ["nb-NO", "en-US", "sv-SE", "da-DK", "de-DE"])
         self.assertEqual(manifest.find(".//" + ns + "PublisherDisplayName").text, owner[2])
         app = manifest.find(".//" + ns + "Application")
         self.assertEqual(app.get("Executable"), r"Voltverk\Voltverk.exe")

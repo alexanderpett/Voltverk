@@ -58,3 +58,15 @@ IEC 61892-2 gjelder systemdesign for faste og flyttbare offshore petroleumsinnre
 IEC 60079-14 dekker design, utstyrsvalg, installasjon og førstegangsinspeksjon for relevante Ex-installasjoner. IEC 61892-7 dekker farlige områder offshore. Motortestene i matrisen dekker sammenligning av brytetid og dokumentert tE ved ett spesifisert driftspunkt. Resten av Ex-verifikasjonen står åpent. [IEC 60079-14](https://webstore.iec.ch/en/publication/66049) · [IEC 61892-7](https://webstore.iec.ch/en/publication/27009) · [Havtil § 10a](https://www.havtil.no/regelverk/alle-forskrifter/innretningsforskriften/III/10a/?expandGuideline=true&hideParagraph=false)
 
 Ved ny dekning, legg inn en stabil kontroll-ID, rollen, den forventede adferden, evidensgrensen og nøyaktig test-ID. Oppdater kildene og angi utgaven og punktet når det er faglig verifisert. Offentlige produktsider dokumenterer utgave og overordnet virkeområde. Ved verifikasjon av normkrav, bruk lovlig tilgjengelig normtekst og referer til punktnummeret. Hold sertifikater, private prosjekter og lisensiert normtekst utenfor testdata og CI-artefakter. Se også [faggrunnlaget](../Faggrunnlag.html).
+
+## GitHub Copilot i Windows-pakken
+
+Under bygging kjører en egen Windows-jobb GitHub Copilot CLI med den utpakkede pakken i en mappe med mellomrom. En lokal testserver på 127.0.0.1 ber klienten kalle Voltverk med et syntetisk anlegg. Testen verifiserer lesing, to separate forslag, retur til lesetilgang og uendret prosjektfil. Den bruker ingen innlogging eller ekstern språkmodell. Tilgang hos den enkelte bruker og andre Copilot-klienter testes separat.
+
+For å gjenta testen fra kildekoden med en utpakket Windows-pakke, kjør følgende i PowerShell på en isolert Windows-testmaskin.
+
+~~~powershell
+.\packaging\check_copilot.ps1 -Voltverk .\Voltverk
+~~~
+
+Skriptet laster ned en bestemt CLI-versjon fra npm og kontrollerer SHA-512 før utpakking. Bruk parameteren `-Copilot` med den lokale banen til en offisiell `copilot.exe` for å hoppe over nedlastingen.

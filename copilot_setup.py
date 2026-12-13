@@ -9,18 +9,39 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import webbrowser
 
+from localization import tr
 from native_layout import place_dialog, wrap_at_width
+from project import load_project
 from ribbon import FONT, NAVY, TEAL
 
 BASE = Path(__file__).resolve().parent
-CLIENTS = ("GitHub Copilot · VS Code og CLI", "VS Code · eldre Local-oppsett")
+CLIENTS = {
+    "code": "GitHub Copilot · VS Code",
+    "legacy": "VS Code · eldre Local-oppsett",
+    "cli": "GitHub Copilot · CLI",
+    "vs": "GitHub Copilot · Visual Studio",
+}
+INSTRUCTIONS = {
+    "code": "Åpne arbeidsmappen i VS Code. Kontroller kommandoen før du godkjenner serveren i Copilot.",
+    "legacy": "Åpne arbeidsmappen i VS Code. Bruk «MCP: List Servers» i kommandopaletten og start voltverk.",
+    "cli": "Start copilot i arbeidsmappen. Godkjenn bare en mappe du stoler på. Sjekk at voltverk vises med /mcp list.",
+    "vs": "Velg mappen med Visual Studio-løsningen. Åpne løsningen og aktiver voltverk i verktøylisten i Copilot Chat.",
+}
+TEST_PROMPT = "Bruk project_read fra voltverk og vis bare prosjektnavnet."
 
 
-def configuration(project, *, proposals=True, legacy=False):
+def _client(client, legacy):
+    if client not in CLIENTS:
+        raise ValueError("Velg en støttet Copilot-klient.")
+    return "legacy" if legacy else client
+
+
+def configuration(project, *, proposals=True, legacy=False, client="code"):
     """Use the installed interpreter and absolute paths, including in the portable Windows build."""
+    client = _client(client, legacy)
     project = Path(project).resolve()
     runtime = BASE.parent / "runtime" / "python.exe"
-    if BASE.name != "program" or not runtime.is_file():
+    if BASE.name != "program" or not runtime.parent.is_dir():
         runtime = Path(sys.executable)
         if runtime.name.lower() == "pythonw.exe":
             runtime = runtime.with_name("python.exe")
@@ -30,14 +51,18 @@ def configuration(project, *, proposals=True, legacy=False):
     if any("${" in value for value in [str(runtime), *args]):
         raise ValueError("Flytt filene til en mappe uten variabeluttrykk i navnet.")
     entry = {"type": "stdio", "command": str(runtime), "args": args}
-    if not legacy:
+    if client in ("code", "cli"):
         entry["tools"] = ["*"]
-    return {"servers" if legacy else "mcpServers": {"voltverk": entry}}
+        return {"mcpServers": {"voltverk": entry}}
+    return {"servers": {"voltverk": entry}}
 
 
-def config_path(folder, legacy):
+def config_path(folder, legacy=False, *, client="code"):
     folder = Path(folder).resolve()
-    return folder / ".vscode" / "mcp.json" if legacy else folder / ".mcp.json"
+    client = _client(client, legacy)
+    if client in ("code", "cli"):
+        return folder / ".mcp.json"
+    return folder / (".vs" if client == "vs" else ".vscode") / "mcp.json"
 
 
 def _unique(pairs):
@@ -46,16 +71,20 @@ def _unique(pairs):
     return dict(pairs)
 
 
-def install_config(project, folder, *, proposals=True, legacy=False, confirm=None):
+def install_config(project, folder, *, proposals=True, legacy=False, client="code", confirm=None):
     """Merge into a plain JSON config only. Keep unrelated entries and refuse ambiguous rewrites."""
     folder = Path(folder).resolve(strict=True)
-    dest = config_path(folder, legacy)
+    client = _client(client, legacy)
+    dest = config_path(folder, client=client)
+    if folder == Path.home().resolve():
+        # Visual Studio treats %USERPROFILE%/.mcp.json as a global configuration.
+        raise ValueError("Velg en egen prosjektmappe. Hjemmemappen kan gi global tilgang til prosjektet.")
     if (not folder.is_dir() or dest.is_symlink() or dest.parent.is_symlink()
             or dest.resolve() != dest or dest == Path(project).resolve()):
         raise ValueError("Velg en vanlig arbeidsmappe uten omdirigert oppsettsfil.")
     if dest.exists() and (not dest.is_file() or dest.stat().st_size > 2_000_000):
         raise ValueError("Eksisterende oppsett kan ikke oppdateres automatisk. Bruk Kopier JSON.")
-    config = configuration(project, proposals=proposals, legacy=legacy)
+    config = configuration(project, proposals=proposals, client=client)
     key = next(iter(config))
     new = config[key]["voltverk"]
     original = dest.read_bytes() if dest.exists() else None
@@ -92,33 +121,54 @@ def install_config(project, folder, *, proposals=True, legacy=False, confirm=Non
     return dest
 
 
-def check_server(project, *, proposals=True):
-    """Perform a local, read-only MCP handshake with exactly the command we generated."""
-    entry = configuration(project, proposals=proposals)["mcpServers"]["voltverk"]
+def check_server(project, *, proposals=True, client="code", expected_model=None):
+    """Exercise a generated command, never the contents of a workspace configuration."""
+    config = configuration(project, proposals=proposals, client=client)
+    entry = next(iter(config.values()))["voltverk"]
+    if not Path(entry["command"]).is_file() or not (BASE / "mcp_server.py").is_file():
+        raise ValueError("Fant ikke Python eller mcp_server.py. Pakk ut hele Voltverk-pakken og prøv igjen.")
+    try:
+        model = load_project(project)
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ValueError("Får ikke lest prosjektfilen. Åpne den i Voltverk og lagre en gyldig kopi.") from exc
+    if expected_model is not None and model != expected_model:
+        raise ValueError("Prosjektfilen er endret. Åpne den på nytt før du kobler til Copilot.")
     requests = (
         {"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25",
          "capabilities": {}, "clientInfo": {"name": "voltverk-check", "version": "1"}}},
         {"method": "notifications/initialized"},
         {"id": 2, "method": "tools/list"},
+        {"id": 3, "method": "tools/call", "params": {"name": "project_read", "arguments": {}}},
     )
     payload = "".join(json.dumps({"jsonrpc": "2.0", **r}) + "\n" for r in requests)
-    proc = subprocess.run([entry["command"], *entry["args"]], input=payload.encode(), capture_output=True,
-                          timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     try:
-        start, tools = [json.loads(line) for line in proc.stdout.splitlines()]
+        proc = subprocess.run([entry["command"], *entry["args"]], input=payload.encode(), capture_output=True,
+                              timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Serveren svarte ikke innen 15 sekunder. Prøv en lokal kopi av prosjektet.") from exc
+    except OSError as exc:
+        raise ValueError("Kan ikke starte Python. Kontroller pakken og tillatelser for å kjøre programmer.") from exc
+    if proc.returncode:
+        raise ValueError("MCP-serveren stoppet. Kontroller at hele pakken er pakket ut og åpne prosjektet på nytt.")
+    try:
+        start, tools, read = [json.loads(line) for line in proc.stdout.splitlines()]
         names = {t["name"] for t in tools["result"]["tools"]}
-        if (proc.returncode or start["id"] != 1 or tools["id"] != 2
+        if (start["id"] != 1 or tools["id"] != 2 or read["id"] != 3
                 or start["result"]["serverInfo"]["name"] != "voltverk-local"
+                or "tools" not in start["result"]["capabilities"]
                 or not {"project_read", "evaluate_model"}.issubset(names)
-                or ("stage_proposal" in names) != proposals):
+                or ("stage_proposal" in names) != proposals
+                or read["result"].get("isError")
+                or json.loads(read["result"]["content"][0]["text"])["project"] != model):
             raise ValueError
         return len(names)
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError("Lokal MCP-test mislyktes. Kontroller at prosjektfilen kan åpnes "
-                         "og at hele Voltverk-mappen er pakket ut.") from exc
+    except (KeyError, IndexError, AttributeError, TypeError, ValueError, RecursionError) as exc:
+        raise ValueError("Kunne ikke bekrefte verktøy og prosjekt med project_read. Åpne prosjektet på nytt "
+                         "og kontroller at serveren kommer fra samme Voltverk-versjon.") from exc
 
 
 def _dialog(window, title, detail, size):
+    title, detail = tr(title), tr(detail)
     window.title(title + " · Voltverk")
     window.transient(window.master)
     place_dialog(window, window.master, size, minimum=(635, min(size[1], 495)))
@@ -143,27 +193,28 @@ class CopilotSetup(tk.Toplevel):
         self.project_text = tk.StringVar(self)
         self.destination = tk.StringVar(self)
         self.proposals = tk.BooleanVar(self, not app.is_reader())
-        self.client = ttk.Combobox(body, state="readonly", values=CLIENTS, width=28)
+        self.client = ttk.Combobox(body, state="readonly", values=[tr(v) for v in CLIENTS.values()], width=28)
         self.client.current(0)
         self.client.bind("<<ComboboxSelected>>", self.refresh)
         self.client.grid(row=1, column=1, sticky="ew", pady=4)
         for i, text in enumerate(("1   Prosjekt", "2   Klient", "3   Oppsettsfil")):
-            ttk.Label(body, text=text, font=(FONT, 10, "bold")).grid(row=i, column=0, sticky="w", padx=(0, 14))
+            ttk.Label(body, text=tr(text), font=(FONT, 10, "bold")).grid(row=i, column=0, sticky="w", padx=(0, 14))
         for i, var in ((0, self.project_text), (2, self.destination)):
             view = ttk.Entry(body, textvariable=var, state="readonly", width=18)
             view.grid(row=i, column=1, sticky="ew", pady=4)
             view.bind("<Configure>", lambda e: e.widget.xview_moveto(1))
-        self.save_btn = ttk.Button(body, text="Lagre prosjekt…", command=self.save_project)
+        self.save_btn = ttk.Button(body, text=tr("Lagre prosjekt…"), command=self.save_project)
         self.save_btn.grid(row=0, column=2, sticky="ew", padx=(8, 0))
-        ttk.Button(body, text="Velg mappe…", command=self.choose_folder).grid(
+        ttk.Button(body, text=tr("Velg mappe…"), command=self.choose_folder).grid(
             row=2, column=2, sticky="ew", padx=(8, 0))
-        proposal = ttk.Checkbutton(body, text="Tillat separate .voltforslag-filer for manuell gjennomgang",
+        proposal = ttk.Checkbutton(body, text=tr("Tillat separate .voltforslag-filer for manuell gjennomgang"),
                                    variable=self.proposals, command=self.refresh)
         if app.is_reader():
             proposal.state(["disabled"])
         proposal.grid(row=3, column=0, columnspan=3, sticky="w", pady=5)
-        info = ttk.Label(body, text="Velg en privat arbeidsmappe. Copilot kan lese lagret prosjekt og revisjoner. "
-                         "Svar fra verktøy kan sendes til KI-tjenesten. Ikke del oppsettsfilen i Git.",
+        info = ttk.Label(body, text=tr("Gjelder GitHub Copilot. Windows-appen Microsoft Copilot støttes ikke her. "
+                                      "Bruk en privat mappe og hold filene utenfor Git. Prosjektdata og revisjoner "
+                                      "kan sendes til KI-tjenesten."),
                          justify="left", foreground="#445f70", wraplength=590)
         info.grid(row=4, column=0, columnspan=3, sticky="ew", pady=(0, 8))
         wrap_at_width(info, body, allowance=35)
@@ -184,43 +235,47 @@ class CopilotSetup(tk.Toplevel):
         self.actions = []
         for label, callback in (("Test lokalt", self.verify), ("Kopier JSON", self.copy_config),
                                 ("Lagre oppsett", self.install), ("Åpne i VS Code", self.open_folder)):
-            btn = ttk.Button(bar, text=label, command=callback)
+            btn = ttk.Button(bar, text=tr(label), command=callback)
             btn.pack(side="left", padx=(0, 6))
             self.actions.append(btn)
-        ttk.Button(bar, text="Lukk", command=self.destroy).pack(side="right")
+        ttk.Button(bar, text=tr("Lukk"), command=self.destroy).pack(side="right")
         self.refresh()
 
     @property
-    def legacy(self):
-        return self.client.current() == 1
+    def client_id(self):
+        return tuple(CLIENTS)[self.client.current()]
 
     def message(self, text, *, error=False):
-        self.status.configure(text=text, foreground="#a43c1e" if error else TEAL)
+        self.status.configure(text=tr(text), foreground="#a43c1e" if error else TEAL)
 
     def refresh(self, _event=None):
         path = self.app.path
         if path and not self.folder:
             self.folder = Path(path).resolve().parent
-        dest = config_path(self.folder, self.legacy) if self.folder else None
-        self.destination.set(str(dest) if dest else "Prosjektmappen velges ved lagring")
+        dest = config_path(self.folder, client=self.client_id) if self.folder else None
+        self.destination.set(str(dest) if dest else tr("Prosjektmappen velges ved lagring"))
+        action = self.actions[-1]
+        if self.client_id in ("code", "legacy"):
+            action.configure(text=tr("Åpne i VS Code"), command=self.open_folder)
+        else:
+            action.configure(text=tr("Kopier testspørsmål"), command=self.copy_prompt)
         ready = bool(path and Path(path).is_file() and self.app.project == self.app.clean)
         self.project_text.set(str(path or self.app.project["name"]))
-        self.save_btn.configure(text="Lagre prosjekt…" if not path else "Lagre prosjekt",
+        self.save_btn.configure(text=tr("Lagre prosjekt…" if not path else "Lagre prosjekt"),
                                 state="disabled" if ready or self.app.is_reader() else "normal")
         self.json_text = ""
         self.preview.configure(state="normal")
         self.preview.delete("1.0", "end")
         if ready:
             try:
-                config = configuration(path, proposals=self.proposals.get(), legacy=self.legacy)
+                config = configuration(path, proposals=self.proposals.get(), client=self.client_id)
                 self.json_text = json.dumps(config, indent=2, ensure_ascii=False)
                 self.preview.insert("1.0", self.json_text)
-                self.message("Lagre oppsettet og åpne arbeidsmappen i VS Code. Kontroller kommandoen før du "
-                             "godkjenner serveren. Start MCP-serveren på nytt når prosjektet lagres på nytt.")
+                self.message(tr("«Lagre oppsett» tester serveren lokalt. {guide}", guide=tr(INSTRUCTIONS[self.client_id])))
             except (OSError, ValueError) as exc:
                 self.message(str(exc), error=True)
         else:
-            self.preview.insert("1.0", "Lagre prosjektet først. Voltverk fyller inn filstier og startkommando automatisk.")
+            self.preview.insert("1.0", tr("Lagre prosjektet først. Voltverk fyller inn filstier og startkommando automatisk."))
             self.message("MCP-serveren bruker siste lagrede versjon av prosjektet.")
         self.preview.configure(state="disabled")
         for btn in self.actions:
@@ -232,7 +287,7 @@ class CopilotSetup(tk.Toplevel):
             self.refresh()
 
     def choose_folder(self):
-        value = filedialog.askdirectory(parent=self, title="Velg arbeidsmappe for Copilot",
+        value = filedialog.askdirectory(parent=self, title=tr("Velg arbeidsmappe for Copilot"),
                                         initialdir=self.folder or Path.home(), mustexist=True)
         if value:
             self.folder = Path(value).resolve()
@@ -240,29 +295,33 @@ class CopilotSetup(tk.Toplevel):
 
     def verify(self):
         try:
-            count = check_server(self.app.path, proposals=self.proposals.get())
-        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            count = check_server(self.app.path, proposals=self.proposals.get(), client=self.client_id,
+                                 expected_model=self.app.project)
+        except (OSError, ValueError) as exc:
+            self.actions[-1].state(["disabled"])
             self.message(str(exc), error=True)
             return False
-        self.message(f"Lokal server svarte med {count} verktøy. Testen bruker ikke Copilot eller nettverk.")
+        self.message(tr("project_read bekreftet riktig prosjekt og {count} verktøy lokalt. "
+                        "Test pålogging og tilgang i Copilot.", count=count))
         return True
 
     def install(self):
+        self.actions[-1].state(["disabled"])
         if not self.verify():
             return
         try:
-            dest = install_config(self.app.path, self.folder, proposals=self.proposals.get(), legacy=self.legacy,
+            dest = install_config(self.app.path, self.folder, proposals=self.proposals.get(), client=self.client_id,
                                   confirm=lambda path: messagebox.askyesno(
-                                      "Oppdater Voltverk-tilkobling?",
-                                      f"Erstatt bare «voltverk» i {path}? Andre servere beholdes.",
+                                      tr("Oppdater Voltverk-tilkobling?"),
+                                      tr("Erstatt bare «voltverk» i {path}? Andre servere beholdes.", path=path),
                                       parent=self, default="no"))
         except (OSError, ValueError) as exc:
             self.message(str(exc), error=True)
             return
         if dest:
             self.actions[-1].state(["!disabled"])
-            self.message(f"Lokalt testet og lagret i {dest.name}. Åpne mappen i VS Code og start en ny "
-                         "Copilot-chat. Be om «Bruk project_read fra voltverk for å vise prosjektnavnet».")
+            self.message(tr("Testet og lagret i {file}. {guide} Prøv «{prompt}»", file=dest.name,
+                            guide=tr(INSTRUCTIONS[self.client_id]), prompt=tr(TEST_PROMPT)))
         else:
             self.message("Oppsettet ble ikke endret.")
 
@@ -271,6 +330,11 @@ class CopilotSetup(tk.Toplevel):
         self.clipboard_append(self.json_text)
         self.message("Kopiert. Behold andre servere hvis du legger til voltverk manuelt.")
 
+    def copy_prompt(self):
+        self.clipboard_clear()
+        self.clipboard_append(tr(TEST_PROMPT))
+        self.message("Lim inn spørsmålet i en ny chat. Sjekk at Copilot bruker verktøyet project_read.")
+
     def open_folder(self):
         uri = "vscode://file" + self.folder.as_uri().removeprefix("file://")
         try:
@@ -278,9 +342,9 @@ class CopilotSetup(tk.Toplevel):
                 os.startfile(uri)
             elif not webbrowser.open(uri):
                 raise OSError
-            self.message("Åpne en ny Copilot-chat i arbeidsmappen. Godkjenn bare servere du kjenner.")
+            self.message(tr("Godkjenn bare kjente servere. Be Copilot om «{prompt}»", prompt=tr(TEST_PROMPT)))
         except OSError:
-            self.message(f"Åpne mappen manuelt fra VS Code med Fil → Åpne mappe…  {self.folder}", error=True)
+            self.message(tr("Åpne {folder} i VS Code med Fil → Åpne mappe…", folder=self.folder), error=True)
 
 
 class ProposalPicker(tk.Toplevel):
@@ -303,12 +367,12 @@ class ProposalPicker(tk.Toplevel):
         self.list.bind("<Return>", self.open_selected)
         bar = ttk.Frame(body)
         bar.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(10, 0))
-        self.show_button = ttk.Button(bar, text="Vis endringer", command=self.open_selected)
+        self.show_button = ttk.Button(bar, text=tr("Vis endringer"), command=self.open_selected)
         self.show_button.pack(side="left")
-        ttk.Button(bar, text="Velg fil…", command=self.browse).pack(side="left", padx=6)
-        ttk.Button(bar, text="Oppdater liste", command=self.refresh).pack(side="left")
-        ttk.Button(bar, text="Koble til Copilot", command=self.setup).pack(side="left", padx=6)
-        ttk.Button(bar, text="Lukk", command=self.destroy).pack(side="right")
+        ttk.Button(bar, text=tr("Velg fil…"), command=self.browse).pack(side="left", padx=6)
+        ttk.Button(bar, text=tr("Oppdater liste"), command=self.refresh).pack(side="left")
+        ttk.Button(bar, text=tr("Koble til Copilot"), command=self.setup).pack(side="left", padx=6)
+        ttk.Button(bar, text=tr("Lukk"), command=self.destroy).pack(side="right")
         self.refresh()
 
     def refresh(self):
@@ -333,7 +397,7 @@ class ProposalPicker(tk.Toplevel):
             self.list.selection_set(0)
             self.list.focus_set()
         self.show_button.state(["!disabled"] if self.files else ["disabled"])
-        self.hint.configure(text=problem or (
+        self.hint.configure(text=problem or tr(
             "Velg forslag for å se endringene før du eventuelt tar dem inn i tegningen."
             if self.files else "Ingen forslag funnet. Koble til Copilot og be om et forslag med stage_proposal. "
             "Velg Oppdater liste når filen er klar, eller åpne en .voltforslag-fil fra en annen mappe."))
@@ -348,7 +412,7 @@ class ProposalPicker(tk.Toplevel):
 
     def browse(self):
         value = filedialog.askopenfilename(parent=self, initialdir=Path(self.app.path).parent if self.app.path else None,
-                                           filetypes=[("Agentforslag", "*.voltforslag")])
+                                           filetypes=[(tr("Agentforslag"), "*.voltforslag")])
         if value:
             self.open_proposal(Path(value))
 
@@ -358,7 +422,7 @@ class ProposalPicker(tk.Toplevel):
         try:
             obj = read_proposal(path, self.app.project)
         except (ValueError, OSError, KeyError, TypeError, RecursionError) as exc:
-            messagebox.showerror("Kan ikke åpne forslaget", str(exc), parent=self)
+            messagebox.showerror(tr("Kan ikke åpne forslaget"), str(exc), parent=self)
             return
         self.destroy()
         self.preview_changes(self.app, obj)

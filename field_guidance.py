@@ -5,6 +5,7 @@ from math import hypot, isfinite, sqrt
 import tkinter as tk
 from tkinter import ttk
 
+from localization import tr
 from overload import IEC_OVERLOAD_RULE
 
 
@@ -13,6 +14,7 @@ class Advice:
     prompt: str
     help: str
     suggestions: tuple[str, ...] = ()
+    inherited: bool = False
 
 
 def fill_iec_overload(variables):
@@ -198,11 +200,11 @@ def advice_for(key, *, label="", choices=None, numeric=False, kind="", data=None
         elif key.endswith("_ref") or key == "ref":
             item = Advice("Dokument, revisjon og side", "Oppgi dokumentnummer eller tittel, revisjon og siden eller punktet hvor verdien eller kravet står.")
         elif choices:
-            item = Advice("Velg i listen", f"Velg alternativet for «{label}» som gjelder i denne kursen.")
+            item = Advice("Velg i listen", tr("Velg alternativet for «{label}» som gjelder i denne kursen.", label=label))
         elif numeric:
-            item = Advice("Verdi fra datablad", f"Hent «{label}» fra utstyrets datablad eller dokumentert beregning. Bruk enheten i feltetiketten.")
+            item = Advice("Verdi fra datablad", tr("Hent «{label}» fra utstyrets datablad eller dokumentert beregning. Bruk enheten i feltetiketten.", label=label))
         else:
-            item = Advice("Fra prosjektdokumentasjon", f"Registrer «{label}» fra tegning, utstyrsdokumentasjon eller prosjektets kravgrunnlag.")
+            item = Advice("Fra prosjektdokumentasjon", tr("Registrer «{label}» fra tegning, utstyrsdokumentasjon eller prosjektets kravgrunnlag.", label=label))
     if key == "existing_a":
         item = Advice(item.prompt, item.help + " Velg 0 A dersom all eksisterende last er tegnet.", ("0",))
     elif key == "rated_kva" and not data.get("generator_kw") and not data.get("generator_pf"):
@@ -221,27 +223,30 @@ def advice_for(key, *, label="", choices=None, numeric=False, kind="", data=None
                       ("6", "10", "16", "20", "32", "63", "125"))
     elif key == "rating" and kind and kind not in ("breaker", "motor_protection"):
         item = Advice("Fra apparatets merkeskilt", "Oppgi apparatets merkestrøm fra merkeskilt eller datablad for installert modell.")
-    short, detail = prompt or item.prompt, hint or item.help
+    short, detail = prompt or tr(item.prompt), hint or tr(item.help)
     options = tuple(map(str, suggestions or item.suggestions))
     eff = effective or {}
     origin = eff.get("_sources", {}).get(key)
-    if origin and eff.get(key) not in (None, ""):
+    inherited = bool(origin) and eff.get(key) not in (None, "")
+    if inherited:
         raw = eff[key]
         value = format_value(raw)
         shown = {"AC3": "AC · trefase", "AC1": "AC · enfase", "DC": "DC · likestrøm"}.get(value, value) if key == "system" else value
         unit = {"voltage": " V", "frequency": " Hz", "ambient_temp": " °C", "drop_limit": " %", "time_limit": " s", "endpoint_time_limit": " s"}.get(key, "")
-        short = f"Arvet · {shown}{unit}"
-        detail = f"Arvet fra {origin} · {shown}{unit}. {detail}"
+        if key == "system":
+            shown = tr(shown)
+        short = tr("Arvet · {value}", value=shown + unit)
+        detail = tr("Arvet fra {origin} · {value}. {detail}", origin=origin, value=shown + unit, detail=detail)
         if not choices:
             options = (value, *options)
     elif key == "output_frequency" and kind == "transformer" and (in_hz := number_from_data(data, eff, "frequency")):
         value = format_value(in_hz)
-        short = f"Fra primærsiden · {value} Hz"
-        detail = f"En transformator endrer ikke frekvensen. Beregningen bruker {value} Hz fra primærsiden."
+        short = tr("Fra primærsiden · {value} Hz", value=value)
+        detail = tr("En transformator endrer ikke frekvensen. Beregningen bruker {value} Hz fra primærsiden.", value=value)
         options = (value, *options)
     elif key == "dc_set_voltage" and (nominal := number_from_data(data, eff, "voltage")):
         value = format_value(nominal)
-        short = f"Følger Un · {value} V"
+        short = tr("Følger Un · {value} V", value=value)
         options = (value,)
     elif key in ("earthing", "output_earthing") and not choices and (
             data.get("output_system") if key == "output_earthing" else data.get("system") or eff.get("system")) == "DC":
@@ -253,7 +258,7 @@ def advice_for(key, *, label="", choices=None, numeric=False, kind="", data=None
         r90 = number_from_data(product, {}, "r90")
         if r90 and area and product.get("reference") and isfinite(r90 * area):
             value = format_value(r90 * area / 1000)
-            short = "Forslag fra R90 i kabeltabellen"
+            short = tr("Forslag fra R90 i kabeltabellen")
             detail = (f"Ved 90 °C gir R90 × A / 1000 = {value} Ω·mm²/m. "
                       f"Velg bare hvis 90 °C er dokumentert øvre ledertemperatur for det modellerte feiltilfellet. {product['reference']}")
             options = (value, *options)
@@ -261,8 +266,8 @@ def advice_for(key, *, label="", choices=None, numeric=False, kind="", data=None
         number, formula, unit = computed
         if isfinite(number):
             value = format_value(number)
-            short = f"Forslag · {value} {unit}".rstrip()
-            detail = f"Beregnet forslag · {formula} = {value} {unit}. Velg verdien i listen for å bruke den. {detail}"
+            short = tr("Forslag · {value} {unit}", value=value, unit=unit).rstrip()
+            detail = tr("Beregnet forslag · {formula} = {value} {unit}. Velg verdien i listen for å bruke den. {detail}", formula=formula, value=value, unit=unit, detail=detail)
             options = (value, *options)
     documents = ("equipment_ref", "input_ref", "output_ref", "ups_bypass_ref", "ups_charger_ref",
                  "transformer_ref", "generator_ref")
@@ -271,9 +276,9 @@ def advice_for(key, *, label="", choices=None, numeric=False, kind="", data=None
                    and isinstance(data.get(name), str) and data[name].strip()]
         if entered:
             options = (*entered, *options)
-            short = "Velg dokument eller skriv referanse"
+            short = tr("Velg dokument eller skriv referanse")
             detail += " Listen inneholder dokumenter registrert på apparatet. Velg bare en referanse som dekker denne verdien."
-    return Advice(short, detail, tuple(dict.fromkeys(options)))
+    return Advice(short, detail, tuple(dict.fromkeys(options)), inherited=inherited)
 
 
 def inherited_context(effective, project, own_id):
@@ -357,7 +362,7 @@ def guided_input(parent, variable, key, *, label="", choices=None, suggestions=(
     tip = None
     timer = None
     neutral = choices[0] if choices and choices[0] in (
-        "", "Uspesifisert", "Ikke angitt", "Arv fra matevei", "Arv fra forsyning",
+        "", tr("Uspesifisert"), tr("Ikke angitt"), tr("Arv fra matevei"), tr("Arv fra forsyning"),
     ) else None
 
     full_prompt = ""
@@ -398,7 +403,7 @@ def guided_input(parent, variable, key, *, label="", choices=None, suggestions=(
             ghost.place_forget()
             return
         note = advice()
-        if value and not note.prompt.startswith("Arvet · "):
+        if value and not note.inherited:
             ghost.place_forget()
             return
         full_prompt = note.prompt
