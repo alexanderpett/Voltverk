@@ -52,6 +52,7 @@ Annen føring / flere lag;Andere Verlegung / mehrlagig
 Annen korreksjonsfaktor;Zusätzlicher Korrekturfaktor
 Antall broer / stiger;Anzahl Rinnen / Leitern
 Antall ledere;Leiteranzahl
+Antall ledere (valgfritt);Leiteranzahl (optional)
 Antall PSU-er i parallell;Parallele Netzteile
 Antall strømforsyninger koblet til samme DC-skinne. Registrer samlet kapasitet og kortslutningsdata.;Anzahl der Netzteile an derselben DC-Schiene. Gesamtkapazität und Kurzschlussdaten angeben.
 Apparat;Gerät
@@ -84,6 +85,8 @@ Bare dette objektet;Nur dieses Objekt
 Batteri og autonomitid;Batterie und Überbrückungszeit
 Batteriets nominelle DC-spenning (V);Batterienennspannung DC (V)
 Begrens disse lokale verdiene til denne forbindelsen;Lokale Werte auf diese Verbindung beschränken
+Begrunnelse for avvikende grense;Begründung der abweichenden Grenze
+Begrunnelse for overstyring;Begründung der Abweichung
 Begrunnelse og dokument;Begründung und Dokument
 Begrunnelse og referanse;Begründung und Verweis
 Bekreft I²t-grunnlag;I²t-Grundlage bestätigen
@@ -166,6 +169,8 @@ Bryteevne;Ausschaltvermögen
 Bryterdata;Schalterdaten
 Brytere og kontaktorer;Schalter und Schütze
 Brytertype;Schaltertyp
+Brytetid · dokumentreferanse;Ausschaltzeit · Dokumentverweis
+Brytetidens feilgrunnlag;Fehlergrundlage der Ausschaltzeit
 Bypass forsyner lasten;Versorgung über Bypass
 Bypass og feildata;Bypass- und Fehlerdaten
 Bypass · nominell frekvens (Hz);Bypass · Nennfrequenz (Hz)
@@ -177,6 +182,7 @@ Data for belastningen;Lastdaten
 Data for fordelingen;Verteilungsdaten
 Datablad / kildereferanse;Datenblatt / Quellenverweis
 Datablad eller beregning;Datenblatt oder Berechnung
+Datablad og installasjonsgrunnlag for Iz;Datenblatt und Verlegedaten für Iz
 Datablad og vilkår for tåleevne;Datenblatt und Belastungsbedingungen
 Data…;Daten…
 DC · likestrøm;DC · Gleichstrom
@@ -188,7 +194,9 @@ DC-kurve · dokumentreferanse;DC-Kennlinie · Dokumentverweis
 DC-spenning for oppgitt brytetid (V);DC-Spannung für angegebene Ausschaltzeit (V)
 DC-utløsepunkt;DC-Auslösepunkt
 Dette objektet og nedstrøms kurser;Dieses Objekt und nachgelagerte Stromkreise
+Dimensjonerende kriterier;Bemessungskriterien
 Dimensjonerende strøm IB;Betriebsstrom IB
+Dimensjonerende strøm IB (A);Betriebsstrom IB (A)
 Dimensjonering;Bemessung
 Dimensjoneringsgrunnlag;Bemessungsgrundlage
 Dimensjoneringskriterier;Auslegungskriterien
@@ -208,14 +216,19 @@ Dokumentasjon;Dokumentation
 Dokumentasjon av forbindelse eller isolasjon;Nachweis der Verbindung oder Isolierung
 Dokumentasjon av kapasitet;Kapazitätsnachweis
 Dokumentasjon av kilde og gjennomføring;Nachweis der Quelle und Ausführung
+Dokumentasjon av PE-forbindelse;Nachweis der PE-Verbindung
 Dokumentasjon av polkobling, polaritet og L/R;Nachweis von Polschaltung, Polarität und L/R
 Dokumentert autonomitid (min);Dokumentierte Überbrückungszeit (min)
 Dokumentert brytetid for valgt feiltype;Dokumentierte Ausschaltzeit für gewählte Fehlerart
 Dokumentert bypassstilling;Dokumentierte Bypassstellung
+Dokumentert driftsbilde;Dokumentiertes Betriebsszenario
 Dokumentert jordfeilstudie for kursen;Dokumentierte Erdfehlerstudie zum Stromkreis
 Dokumentert konvensjonell prøvetid (s);Dokumentierte konventionelle Prüfzeit (s)
 Dokumentert spenning L–N (V);Dokumentierte Spannung L–N (V)
+Dokumentert startstrøm (A RMS);Dokumentierter Anlaufstrom (A RMS)
+Dokumentert startvarighet (s);Dokumentierte Anlaufzeit (s)
 Dokumentert tilgjengelig kontinuerlig strøm etter reduksjon for temperatur, lastdeling og eventuell reserve.;Dokumentierter verfügbarer Dauerstrom nach Reduzierung für Temperatur, Lastaufteilung und ggf. Reserve.
+Dokumentert total brytetid (s);Dokumentierte Gesamtausschaltzeit (s)
 Dokumentert total inngangseffekt (kW);Dokumentierte Gesamteingangsleistung (kW)
 Dokumentgrunnlag for lading og hjelpekraft;Nachweis für Ladung und Hilfsenergie
 Dra en ramme rundt rapportområdet. Esc avbryter.;Ziehen Sie einen Rahmen um den Berichtsbereich. Esc bricht ab.
@@ -224,12 +237,14 @@ Dra ledningen for å forme den. Dobbeltklikk et knekkpunkt for å fjerne det.;Di
 Dra på tegneflaten for å panorere.;Zum Verschieben der Ansicht auf der Zeichenfläche ziehen.
 Dra utvalget for å flytte det med forbindelsene i behold.;Ziehen Sie die Auswahl, um sie mit allen Verbindungen zu verschieben.
 Driftsbilde;Betriebsszenario
+Driftsbilde (* for alle);Betriebsszenario (* für alle)
 Driftsscenario;Betriebsfall
 Driftsscenario og koblingstilstand;Betriebsfall und Schaltzustände
 Dupliser;Duplizieren
 Dupliser utvalg;Auswahl duplizieren
 E · Flerleder i luft (inkl. stige);E · Mehradrig in Luft (inkl. Leiter)
 Effektbryter;Leistungsschalter
+Effektfaktor;Leistungsfaktor
 Effektfaktor cos φ;Leistungsfaktor cos φ
 Effektfaktor cos φ (AC);Leistungsfaktor cos φ (AC)
 Effektfaktor for eget forbruk;Leistungsfaktor des Eigenverbrauchs
@@ -246,6 +261,8 @@ Eksisterende belastningsstrøm (A);Vorhandener Laststrom (A)
 Eksisterende oppsett kan ikke oppdateres automatisk. Bruk Kopier JSON.;Die vorhandene Konfiguration kann nicht automatisch aktualisiert werden. Wählen Sie JSON kopieren.
 Eksplosjonsvern / Ex-type;Explosionsschutz / Ex-Typ
 Eksport;Export
+Ekstern brytetid;Externe Ausschaltzeit
+Ekstern feilberegning;Externe Fehlerberechnung
 Ekstra faktor som multipliseres med den samlede faktoren for tabell og forlegning. Tomt felt bruker 1.;Multipliziert den Gesamtfaktor für Tabelle und Verlegung. Ein leeres Feld entspricht 1.
 Elektrisk adskillelse;Schutztrennung
 Elektriske data og egne krav;Elektrische Daten und eigene Anforderungen
@@ -265,6 +282,7 @@ Fant ikke Python eller mcp_server.py. Pakk ut hele Voltverk-pakken og prøv igje
 Fasekobling;Phasenanschluss
 Fasekobling i beregningen;Phasenanschluss der Berechnung
 Faseledere;Außenleiter
+Faselederens materialfaktor k (A√s/mm²);Materialfaktor des Außenleiters k (A√s/mm²)
 Faselederens termiske holdfasthet;Thermische Belastbarkeit des Außenleiters
 Faseledernes impedans;Außenleiterimpedanz
 Faser og nøytralleder;Phasen und Neutralleiter
@@ -379,10 +397,12 @@ Følg grunnstilling;Grundstellung verwenden
 Følg profilens I₂-krav;I₂-Anforderung des Profils verwenden
 Følger Un;Folgt Un
 Følger Un · {value} V;Folgt Un · {value} V
+Føring;Verlegung
 Føring i ett lag (≥ 20 mm til vegg);Einlagig (≥ 20 mm Wandabstand)
 Første fordeling;Erste Verteilung
 Garantert AC-brytetid;Garantierte AC-Ausschaltzeit
 Garantert største totale brytetid (s);Garantierte maximale Gesamtausschaltzeit (s)
+Garantert tid over feilstrømområde;Garantierte Zeit im Fehlerstrombereich
 Garantert utløsestrøm (A);Garantierter Auslösestrom (A)
 Generator;Generator
 Generator og første fordeling;Generator und erste Verteilung
@@ -397,17 +417,20 @@ Gjelder GitHub Copilot. Windows-appen Microsoft Copilot støttes ikke her. Bruk 
 Gjelder nye kurser og objekter som arver fra prosjektet.;Gilt für neue Stromkreise und Objekte, die Projekteinstellungen übernehmen.
 Gjennomgå agentforslag;Agentenvorschlag prüfen
 Gjennomgå forslag;Vorschlag prüfen
+Gjennomsluppet I²t (A²s);Durchlass-I²t (A²s)
 Gjenoppta arv;Vererbung fortsetzen
 Gjør om;Wiederholen
 Godkjenn bare kjente servere. Be Copilot om «{prompt}»;Lassen Sie nur bekannte Server zu. Fragen Sie Copilot „{prompt}“
 Gren {name};Abzweig {name}
 Grense;Grenzwert
 Grense for spenningsfall (%);Grenzwert für den Spannungsfall (%)
+Grensefaktor for I₂/Iz;Grenzfaktor für I₂/Iz
 Grensefaktor uavklart;Grenzfaktor ungeklärt
 Grensen gjelder bare denne forbindelsen;Grenzwert gilt nur für diese Verbindung
 Grensen i ampere er faktoren multiplisert med kabelens korrigerte Iz. Velg IEC-knappen for det generelle kravet, eller angi prosjektets verdi og kravreferanse.;Der Grenzwert in Ampere ist der Faktor mal korrigiertem Iz des Kabels. IEC für die allgemeine Regel wählen oder Projektfaktor und Quelle angeben.
 Grunnlag;Grundlagen
 Grunnlag for dimensjonering;Auslegungsgrundlage
+Grunnlag for egen faktor;Grundlage des eigenen Faktors
 Grunnlag for eksisterende belastning;Grundlage der vorhandenen Last
 Grunnstilling;Grundstellung
 Gruppering;Häufung
@@ -422,8 +445,12 @@ Hent «{label}» fra utstyrets datablad eller dokumentert beregning. Bruk enhete
 Henvis til prosjektets dimensjoneringsgrunnlag med dokumentnummer, revisjon og relevant avsnitt.;Auf die Auslegungsgrundlage des Projekts mit Dokumentnummer, Revision und relevantem Abschnitt verweisen.
 Historikk;Verlauf
 Hjelp;Hilfe
+Høyeste AC-resistans per fase (Ω/km);Max. AC-Widerstand je Phase (Ω/km)
 Høyeste spenningsfaktor cmax;Max. Spannungsfaktor cmax
+IA/In brukt ved brytetidskontroll;IA/In für Ausschaltzeitprüfung
 ID for installert vern;ID des installierten Schutzgeräts
+ID for motorens vern;ID des Motorschutzes
+ID for vernet i tidsgrunnlaget;Schutzgeräte-ID für Zeitnachweis
 Identifikasjon;Kennzeichnung
 Identitet;Identität
 IE · vurderingsreferanse;IE · Bewertungsnachweis
@@ -481,6 +508,7 @@ IT · Beskyttelse ved første jordfeil;IT · Schutz beim ersten Erdfehler
 IT · Jordingsutførelse ved andre jordfeil;IT · Erdung beim zweiten Erdfehler
 I²t-grunnlag;I²t-Grundlage
 I₂ · dokumentreferanse;I₂ · Dokumentverweis
+I₂-krav · utgave og punkt;I₂-Anforderung · Ausgabe und Abschnitt
 Ja;Ja
 Jordet;Geerdet
 Jordet gjennom impedans;Über Impedanz geerdet
@@ -489,6 +517,7 @@ Jordfeilautomat;FI/LS-Schalter
 Jordfeilbryter;FI-Schutzschalter
 Jordfeilutkobling med;Erdfehlerabschaltung durch
 Jordfeilvern;Fehlerstromschutz
+Jordfeilvernets type;RCD-Typ
 Jording og lederføring;Erdung und Leiterführung
 Jordingsfunksjoner;Erdungsfunktionen
 Jordingsfunksjoner (PE, IS, IE, FE);Erdungsfunktionen (PE, IS, IE, FE)
@@ -499,10 +528,12 @@ Kabel opprettet. Dobbeltklikk for kabeldata.;Kabel erstellt. Doppelklicken, um d
 Kabeldata;Kabeldaten
 Kabeldata og tabellgrunnlag er lagret på forbindelsen.;Kabeldaten und Tabellengrundlage wurden für die Verbindung gespeichert.
 Kabelens strømføringsevne;Strombelastbarkeit des Kabels
+Kabelimpedans · dokumentreferanse;Kabelimpedanz · Dokumentverweis
 Kabelkontroll;Kabelprüfung
 Kabeltag;Kabelkennzeichen
 Kabeltype / lederløsning;Kabeltyp / Leiteranordnung
 Kabler;Kabel
+Kald sløyferesistans (Ω/km);Kalter Schleifenwiderstand (Ω/km)
 Kan ikke starte Python. Kontroller pakken og tillatelser for å kjøre programmer.;Python kann nicht gestartet werden. Prüfen Sie das Paket und die Ausführungsrechte.
 Kan ikke åpne forslaget;Vorschlag kann nicht geöffnet werden
 Kanalens normalstilling;Normalzustand des Kanals
@@ -517,6 +548,7 @@ Kilde for DC-polkobling;Quelle der DC-Polschaltung
 Kilde og driftsbilde · dokumentreferanse;Quelle und Betriebsszenario · Dokumentverweis
 Kilde, feiltype og driftsbilde;Quelle, Fehlerart und Betriebsszenario
 Kilde, krets, kontakter og bruksvilkår;Quelle, Stromkreis, Kontakte und Einsatzbedingungen
+Kilde, startmetode og måleforhold;Quelle, Anlaufverfahren und Messbedingungen
 Kildedata · dokumentreferanse;Quelldaten · Dokumentverweis
 Kildens kortslutningsdata · {label};Kurzschlussdaten der Quelle · {label}
 Klemme / rekkeklemme;Klemme / Reihenklemme
@@ -555,6 +587,8 @@ Kopier JSON;JSON kopieren
 Kopier testspørsmål;Testfrage kopieren
 Kopiert. Behold andre servere hvis du legger til voltverk manuelt.;Kopiert. Behalten Sie andere Server bei, wenn Sie voltverk manuell hinzufügen.
 Kopierte {nodes} symboler og {edges} forbindelser.;{nodes} Symbole und {edges} Verbindungen kopiert.
+Korrigert strømføringsevne Iz (A);Korrigierte Strombelastbarkeit Iz (A)
+Korrigert strømføringsevne Iz,N (A);Korrigierte Strombelastbarkeit Iz,N (A)
 Kortslutning ved kursende;Kurzschluss am Stromkreisende
 Kortslutning ved kursende · tidskrav;Kurzschluss am Stromkreisende · Zeitgrenze
 Kortslutning ved kursende · tillatt brytetid (s);Kurzschluss am Leitungsende · zulässige Abschaltzeit (s)
@@ -568,6 +602,7 @@ Krav fra {origin};Anforderung aus {origin}
 Krav og avsnitt for jordfeilutkobling;Anforderung und Abschnitt zur Erdfehlerabschaltung
 Krav til spenningsfall;Anforderungen an den Spannungsfall
 Kravgrunnlag;Anforderung
+Kravgrunnlag · dokument, utgave og punkt;Anforderung · Dokument, Ausgabe und Abschnitt
 Kravgrunnlag · utgave og punkt;Anforderung · Ausgabe und Abschnitt
 Kravreferanse for I₂/Iz;Anforderungsquelle für I₂/Iz
 Kravreferanse for kortslutning ved kursende;Anforderungsquelle für Kurzschluss am Leitungsende
@@ -610,9 +645,11 @@ Lastbryter;Lastschalter
 Lastskillebryter;Lasttrennschalter
 Laststrøm, Ib;Laststrom, Ib
 Lasttype;Lasttyp
+Laveste AC-resistans per fase (Ω/km);Min. AC-Widerstand je Phase (Ω/km)
 Laveste kildespenning (V);Min. Quellenspannung (V)
 Laveste spenningsfaktor cmin;Min. Spannungsfaktor cmin
 Lederpar;Leiterpaar
+Ledertverrsnitt (mm²);Leiterquerschnitt (mm²)
 Ledig avgang;Reserveabgang
 Legg til;Hinzufügen
 Legg til en mating eller en rottavle for å angi foranliggende nett.;Fügen Sie eine Einspeisung oder einen Hauptverteiler hinzu, um das vorgelagerte Netz anzugeben.
@@ -652,6 +689,7 @@ M er en separat midtleder. PEM kombinerer beskyttelsesleder (PE) og midtleder (M
 M · separat midtleder;M · separater Mittelleiter
 Maks. ledertemperatur i drift;Max. Leiterbetriebstemperatur
 Maks. lengde ved spenningsfall;Max. Länge nach Spannungsfall
+Maks. spenningsfall (%);Max. Spannungsfall (%)
 Maks. total brytetid (s);Max. Gesamtausschaltzeit (s)
 Mangler grunnlag;Fehlende Daten
 Mangler grunnlag for dette kabelstrekket.;Fehlende Daten für diesen Kabelabschnitt.
@@ -659,6 +697,7 @@ Mangler stilling;Stellung fehlt
 Manuelle kabeldata;Manuelle Kabeldaten
 Manuelt angitte kabeldata;Manuell eingegebene Kabeldaten
 Materiale fra datablad;Material laut Datenblatt
+Materiale og temperaturgrenser · kilde;Material und Temperaturgrenzen · Quelle
 Mates fra;Einspeisung von
 Mateveiene gir et uavklart krav til I₂/Iz. Avklar anleggsdelens normgrunnlag og krav.;Die Einspeisepfade ergeben widersprüchliche Anforderungen an I₂/Iz. Prüfen Sie Normen und Anforderungen für diesen Anlagenteil.
 Mating;Einspeisung
@@ -673,6 +712,7 @@ Merkegrunnlag, betingelser og dokument;Bemessungsdaten, Bedingungen und Dokument
 Merkestrøm fra stikkontakten;Steckdosenbemessungsstrom
 Merkestrøm In;Bemessungsstrom In
 Merkestrøm In (A);Bemessungsstrom In (A)
+Merkeutløsestrøm IΔn (mA);Bemessungsdifferenzstrom IΔn (mA)
 Merkeytelse fra merkeskilt;Bemessungsleistung laut Typenschild
 Merkeytelse Sn (kVA);Bemessungsscheinleistung Sn (kVA)
 Metrisk · m, mm², °C;Metrisch · m, mm², °C
@@ -680,6 +720,7 @@ Midtleder;Mittelleiter
 Midtpunkt til jord;Mittelpunkt geerdet
 Mine valg;Meine Werkzeuge
 Minst én kabeldiameter;Mindestens ein Kabeldurchmesser
+Minste feilstrøm;Minimaler Fehlerstrom
 Minste feilstrøm i dokumentert område (A RMS);Min. dokumentierter Fehlerstrom (A RMS)
 Minste kildereaktans per fase (Ω);Min. Quellenreaktanz je Phase (Ω)
 Minste kilderesistans per fase (Ω);Min. Quellenwiderstand je Phase (Ω)
@@ -688,11 +729,15 @@ Modell;Modell
 Modell for trefaset kortslutning;Modell für dreipoligen Kurzschluss
 Modell, dokument, utgave og side;Modell, Dokument, Ausgabe und Seite
 Motor;Motor
+Motorbidrag i samkjøring · vurderingsreferanse;Motorbeitrag bei Parallelbetrieb · Bewertungsnachweis
 Motorens tE-tid;tE-Zeit des Motors
+Motorens tE-tid (s);tE-Zeit des Motors (s)
+Motorskilt / sertifikatreferanse;Motortypenschild / Zertifikatsverweis
 Motorstart;Motoranlauf
 Motorstarter / feeder;Motorstarter / Abgang
 Motorvern;Motorschutz
 Musehjul;Mausrad
+"Målt startforløp (s; A | s; A)";"Gemessener Anlauf (s; A | s; A)"
 N fremført;N mitgeführt
 Navigasjon;Navigation
 Navn;Name
@@ -729,6 +774,7 @@ Nytt prosjekt;Neues Projekt
 Nytt prosjekt…;Neues Projekt…
 Nytt…;Neu…
 Nøytralleder;Neutralleiter
+Nøytralleder med samme impedans som faselederen;Neutralleiter mit gleicher Impedanz wie Außenleiter
 Nøytralleder på utgang;Neutralleiter am Ausgang
 Nøytralstrøm i tegnet last;Neutralleiterstrom der eingezeichneten Last
 Objekt;Objekt
@@ -740,6 +786,7 @@ Om Voltverk…;Über Voltverk…
 Omfang, poler, temperatur og innstilling;Geltungsbereich, Pole, Temperatur und Einstellung
 Omforming og UPS;Umwandlung und USV
 Omgivelsestemperatur;Umgebungstemperatur
+Omgivelsestemperatur (°C);Umgebungstemperatur (°C)
 Omgivelsestemperatur for kabler (°C);Umgebungstemperatur der Kabel (°C)
 Omløpsmating i tegningen;Eingezeichnete Bypasseinspeisung
 Oppdater forslaget før du bruker det.;Vorschlag vor der Übernahme aktualisieren.
@@ -787,12 +834,18 @@ Overlast;Überlast
 Overlast i prosent av merkeverdi (%);Überlast in Prozent des Bemessungswerts (%)
 Overskredet;Überschritten
 Overstrømsvern;Überstromschutz
+Overstyrt grense (%);Abweichender Grenzwert (%)
 Overstyrt korreksjonsfaktor;Abweichender Korrekturfaktor
+Overstyrt tidsgrense (s);Abweichende Zeitgrenze (s)
 Panorer;Verschieben
 Panorer ved å holde musehjulet inne og dra.;Halten Sie das Mausrad gedrückt und ziehen Sie, um die Ansicht zu verschieben.
 PE · vurderingsreferanse;PE · Bewertungsnachweis
 PE-dokumentasjon;PE-Dokumentation
+PE-kontinuitet;PE-Durchgängigkeit
 PE-lederens termiske holdfasthet;Thermische Belastbarkeit des PE-Leiters
+PE-lederens tverrsnitt (mm²);PE-Leiterquerschnitt (mm²)
+PE-materiale og temperaturgrenser · kilde;PE-Material und Temperaturgrenzen · Quelle
+PE-materialfaktor k;PE-Materialfaktor k
 PEM · kombinert PE og M;PEM · kombinierter PE und M
 PEN fremført;PEN mitgeführt
 Perforert kabelbro;Gelochte Kabelrinne
@@ -810,6 +863,7 @@ Prosjektet er endret;Das Projekt wurde geändert
 Prosjektet er åpnet. Plasser eller koble symbolene på tegningen.;Projekt geöffnet. Platzieren oder verbinden Sie Symbole in der Zeichnung.
 Prosjektet har ingen registrerte importmerknader.;Keine Importhinweise für dieses Projekt.
 Prosjektet inneholder ingen symboler.;Das Projekt enthält keine Symbole.
+Prosjektets avvikende tidsgrense (s);Abweichende Projektzeitgrenze (s)
 Prosjektets beregningsgrunnlag;Berechnungsgrundlagen des Projekts
 Prosjektets lokale grense;Lokaler Projektgrenzwert
 Prosjektfilen er endret. Åpne den på nytt før du kobler til Copilot.;Die Projektdatei wurde geändert. Öffnen Sie sie erneut, bevor Sie die Verbindung zu Copilot herstellen.
@@ -828,6 +882,9 @@ Rapport og driftstilstand;Bericht und Betriebszustand
 Rapport og utskrift;Bericht und Druck
 Rapport og utskrift…;Bericht und Druck…
 Rapportområdet ble ikke valgt.;Kein Berichtsbereich ausgewählt.
+Reaktans for hel sløyfe (Ω/km);Gesamte Schleifenreaktanz (Ω/km)
+Reaktans N (Ω/km);Reaktanz N (Ω/km)
+Reaktans per leder (Ω/km);Reaktanz je Leiter (Ω/km)
 Reaktiv komponent ux (%);Reaktiver Anteil ux (%)
 Rediger;Bearbeiten
 Redigerer utkast. F5 oppdaterer beregnede verdier.;Entwurf in Bearbeitung. F5 aktualisiert die berechneten Werte.
@@ -840,6 +897,9 @@ Reserver anlegget fra Fil-menyen for å tegne.;Zum Zeichnen die Anlage im Menü 
 Reserver for redigering;Zum Bearbeiten reservieren
 Reserver prosjektet for redigering før du importerer til dette anlegget.;Reservieren Sie das Projekt zur Bearbeitung, bevor Sie in diese Anlage importieren.
 Resistiv komponent ur (%);Ohmscher Anteil ur (%)
+Resistivitet (Ω·mm²/m);Spezifischer Widerstand (Ω·mm²/m)
+Resistivitet N ved drift (Ω·mm²/m);Spezifischer Widerstand N im Betrieb (Ω·mm²/m)
+Resistivitet ved drift (Ω·mm²/m);Spezifischer Widerstand im Betrieb (Ω·mm²/m)
 Resultat;Ergebnis
 Resultater (CSV);Ergebnisse (CSV)
 Rett linje;Gerade Linie
@@ -853,6 +913,7 @@ Røde felt mangler en gyldig verdi. Velg et felt og trykk F1 for hjelp.;Rote Fel
 Sakkyndig eller instruert person;Elektrofachkraft oder unterwiesene Person
 Samkjøring ved tomgang;Parallelbetrieb im Leerlauf
 Samleskinnemateriale;Sammelschienenmaterial
+Samlet korreksjonsfaktor (egen);Gesamtkorrekturfaktor (eigener)
 Sammenlagret strøm;Gleichzeitiger Strom
 Seksjonsbryter;Kuppelschalter
 Sekundærside;Sekundärseite
@@ -888,6 +949,7 @@ Slett utvalg;Auswahl löschen
 Slett utvalg…;Auswahl löschen…
 Slette {nodes} symboler og {edges} forbindelser?;{nodes} Symbole und {edges} Verbindungen löschen?
 Slettet referanse;Gelöschter Verweis
+Sløyfeimpedans · referanse;Schleifenimpedanz · Verweis
 Smeltesikring;Schmelzsicherung
 Spenning fase–nøytral (V);Spannung Phase–Neutralleiter (V)
 Spenning og strømforsyning;Spannung und Stromversorgung
@@ -895,15 +957,20 @@ Spenning {pair};Spannung {pair}
 Spenninger ved kabelenden;Spannungen am Kabelende
 Spenninger ved tilkoblingspunktet;Spannungen am Anschlusspunkt
 Spenningsfall;Spannungsfall
+Spenningsfall og minste feilstrøm;Spannungsfall und minimaler Fehlerstrom
 Spenningsførende deler mot jord;Aktive Teile gegen Erde
 Spenningsgrunnlag for DC-vernet;Bezugsspannung des DC-Schutzes
 Sperret;Gesperrt
 Språk;Sprache
 Språket endres neste gang du starter Voltverk.;Die Sprache ändert sich beim nächsten Start von Voltverk.
+Standard (dokumentert tid);Standard (dokumentierte Zeit)
 Standard for denne kontrollen;Norm für diese Prüfung
 Standard for kontrollen;Prüfnorm
+Standard · spenningsfall;Standard · Spannungsfall
 Start copilot i arbeidsmappen. Godkjenn bare en mappe du stoler på. Sjekk at voltverk vises med /mcp list.;Starten Sie copilot im Arbeitsordner. Lassen Sie nur vertrauenswürdige Ordner zu. Prüfen Sie mit /mcp list, ob voltverk erscheint.
 Start tegningen med;Zeichnung beginnen mit
+Startstrømforhold IA/In;Anlaufstromverhältnis IA/In
+Stasjonær lederresistans ved tomgang (Ω/km);Stationärer Leiterwiderstand im Leerlauf (Ω/km)
 Statisk bryter · merkestrøm (A);Statischer Schalter · Bemessungsstrom (A)
 Statisk bryter · tålestrøm (A RMS);Statischer Schalter · Stehstrom (A RMS)
 Statisk bryter · tålt I²t (A²s);Statischer Schalter · zulässiges I²t (A²s)
@@ -911,6 +978,7 @@ Statisk omløpsbryter · type / TAG;Statischer Bypassschalter · Typ / Kennzeich
 Status;Status
 Stiger, knekter mm.;Leitern, Konsolen usw.
 Stikkontakt;Steckdose
+Stikkontaktens merkestrøm (A);Bemessungsstrom der Steckdose (A)
 Stjerne (Y);Stern (Y)
 Strøm i nøytralleder;Neutralleiterstrom
 Strømart for vernet;Stromart des Schutzgeräts
@@ -926,10 +994,13 @@ Studiegrunnlag;Studiendaten
 Studien knyttes til gjeldende matevei og verninnstillinger når du bruker utkastet eller beregner med F5.;Beim Übernehmen des Entwurfs oder Berechnen mit F5 wird die Studie mit dem aktuellen Einspeisepfad und den Schutzeinstellungen verknüpft.
 Studier;Studien
 Største feilstrøm i dokumentert område (A RMS);Max. dokumentierter Fehlerstrom (A RMS)
+Største gjennomslupne I²t (A²s);Maximales Durchlass-I²t (A²s)
 Største kildereaktans per fase (Ω);Max. Quellenreaktanz je Phase (Ω)
 Største kilderesistans (Ω);Max. Quellenwiderstand (Ω)
 Største kilderesistans per fase (Ω);Max. Quellenwiderstand je Phase (Ω)
+Største tillatte utkoblingstid (s);Max. zulässige Abschaltzeit (s)
 Største tillatte utkoblingstid ved jordfeil (s);Maximale zulässige Abschaltzeit bei Erdfehler (s)
+Største totale brytetid (s);Maximale Gesamtausschaltzeit (s)
 Største verdi er {limit}.;Der Höchstwert ist {limit}.
 Sverige;Schweden
 Symbol plassert. Trekk en forbindelse, eller legg inn egenskaper når du er klar.;Symbol platziert. Zeichnen Sie eine Verbindung oder geben Sie die Eigenschaften ein.
@@ -966,6 +1037,7 @@ Tidligere gruppering «{grouping}» må kontrolleres. {hint};Bisherige Häufung 
 Tidligere gruppering · {grouping};Bisherige Häufung · {grouping}
 Tidsgrunnlag;Zeitgrundlage
 Tidsgrunnlag (CSV);Abschaltzeiten (CSV)
+Tidsmetode;Zeitmethode
 Til;Nach
 Til belastning;Bis zur Last
 Til kabelstart;Bis zum Kabelanfang
@@ -979,6 +1051,8 @@ Tilkobling;Anschluss
 Tilkobling og gjeldende nett;Anschluss und aktuelles Netz
 Tilkoblingspunktene er allerede forbundet.;Die Anschlusspunkte sind bereits verbunden.
 Tillat separate .voltforslag-filer for manuell gjennomgang;Separate .voltforslag-Dateien zur manuellen Prüfung zulassen
+Tillatt brytetid ved kortslutning (s);Zulässige Ausschaltzeit bei Kurzschluss (s)
+Tillatt samlet spenningsfall (%);Zulässiger Gesamtspannungsfall (%)
 Tillatt varighet ved overlast (s);Zulässige Überlastdauer (s)
 Tilpass;Einpassen
 Tilpass tegning;Zeichnung einpassen
@@ -997,6 +1071,8 @@ Trekant (D);Dreieck (D)
 Trekant (Δ);Dreieck (Δ)
 TT med jordfeilvern · Rₐ (Ω);TT mit RCD · Rₐ (Ω)
 TT med jordfeilvern · Uₗ (V);TT mit RCD · Uₗ (V)
+Tverrsnitt (mm²);Querschnitt (mm²)
+Tverrsnitt N (mm²);N-Querschnitt (mm²)
 Type;Typ
 Type foranliggende nett;Art des vorgelagerten Netzes
 Tyskland;Deutschland
@@ -1045,7 +1121,9 @@ Valgte standarder · {standards};Gewählte Normen · {standards}
 Varighet for korttidsstrøm (s);Dauer des Kurzzeitstroms (s)
 Varighet for langtidsstrøm (s);Dauer des Langzeitstroms (s)
 Varighet ved tålestrøm (s);Dauer bei Stehstrom (s)
+Varm sløyferesistans (Ω/km);Warmer Schleifenwiderstand (Ω/km)
 Ved egen faktor;Bei eigenem Faktor
+Vedvarende feilstrøm i driftsbildet · referanse;Dauerfehlerstrom im Betriebsszenario · Verweis
 Vekselretter;Wechselrichter
 Velg;Auswählen
 Velg alternativet for «{label}» som gjelder i denne kursen.;Wählen Sie die passende Option für „{label}“ in diesem Stromkreis.
@@ -1122,6 +1200,7 @@ Velkommen til Voltverk;Willkommen bei Voltverk
 Verdi;Wert
 Verdi fra datablad;Wert aus Datenblatt
 Verdien må være større enn null.;Der Wert muss größer als null sein.
+Verifisert feilstrømpunkt (A);Verifizierter Fehlerstrompunkt (A)
 Vern;Schutzgeräte
 Vern for tilførselskabel;Schutz der Zuleitung
 Vern og driftsbetingelser · referanse;Schutzgerät und Betriebsbedingungen · Verweis
@@ -1132,6 +1211,7 @@ Vernets merkestrøm;Bemessungsstrom des Schutzgeräts
 Vernetype;Schutzgerätetyp
 Verninnstilling;Schutzeinstellung
 Verninnstilling (A);Schutzeinstellung (A)
+Verninnstilling og kurvereferanse;Schutzeinstellung und Kennlinienverweis
 Via bypass;Über Bypass
 Via kursens PE;Über PE des Stromkreises
 Viklingskobling på utgang;Wicklungsschaltung am Ausgang
@@ -1191,6 +1271,10 @@ Zoom ut;Verkleinern
 Én kabel / én strømkrets;Ein Kabel / ein Stromkreis
 Én PSU;Ein Netzteil
 Én strømkrets;Ein Stromkreis
+Énveis kabellengde (m);Einfache Kabellänge (m)
+Ønsket skjøteledningslengde (m);Gewünschte Länge der Verlängerungsleitung (m)
+Øvre gjennomsluppet I²t ved jordfeil · kilde;Oberes Durchlass-I²t bei Erdfehler · Quelle
+Øvre gjennomsluppet I²t · kilde;Oberes Durchlass-I²t · Quelle
 Øvre grense i DC-verndokumentet;Obergrenze im DC-Schutznachweis
 Øvre strøm for dokumentert brytetid (A);Oberer Strom für dokumentierte Ausschaltzeit (A)
 Øvre total utkoblingstid ved jordfeil (s);Obere Gesamtabschaltzeit bei Erdfehler (s)
