@@ -10,6 +10,10 @@ on:
         description: Original Windows release run ID
         required: true
         type: string
+      test_default_extraction:
+        description: Check the default Windows Shell extraction separately, without publishing
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -51,18 +55,21 @@ jobs:
           DIGEST: ${{ steps.pkg.outputs.hash }}
         run: python packaging/build_msix.py --zip $env:ZIP --version $env:VERSION --sha256 $env:DIGEST --smoke-test
       - name: WinGet validate, install, open and uninstall
+        timeout-minutes: 4
         if: ${{ !cancelled() && steps.pkg.outcome == 'success' }}
         env:
           VERSION: ${{ steps.pkg.outputs.version }}
         run: |
           $manifest = "staging/manifests/v/Voltverk/Voltverk/$env:VERSION"
-          ./packaging/check_winget.ps1 -Manifest $manifest -LauncherHash (Get-FileHash verified/Voltverk.exe).Hash
+          $default = '${{ inputs.test_default_extraction }}' -eq 'true'
+          ./packaging/check_winget.ps1 -DefaultExtraction:$default -Manifest $manifest -LauncherHash (Get-FileHash verified/Voltverk.exe).Hash
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           path: staging/
           name: WinGet-manifests
           if-no-files-found: error
   publish-manifests:
+    if: ${{ !inputs.test_default_extraction }}
     needs: windows
     runs-on: ubuntu-latest
     permissions:

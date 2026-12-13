@@ -1,5 +1,5 @@
 # Exercise WinGet only on a fresh, disposable GitHub-hosted Windows runner.
-param([Parameter(Mandatory)][string]$Manifest, [Parameter(Mandatory)][string]$LauncherHash)
+param([Parameter(Mandatory)][string]$Manifest, [Parameter(Mandatory)][string]$LauncherHash, [switch]$DefaultExtraction)
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
   throw 'This integration test is only for isolated GitHub-hosted Windows runners.'
@@ -33,12 +33,13 @@ Invoke-WinGet validate --manifest $Manifest
 $state = Join-Path $env:LOCALAPPDATA 'Packages/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe/LocalState'
 $settings = Join-Path $state 'settings.json'
 $prior = if (Test-Path $settings) { [IO.File]::ReadAllText($settings) }
-if (!$prior) {
+if (!$DefaultExtraction -and !$prior) {
   New-Item -ItemType Directory -Force -Path $state | Out-Null
   Set-Content -Encoding utf8NoBOM -Path $settings -Value '{"installBehavior":{"archiveExtractionMethod":"tar"}}'
 }
 Invoke-WinGet settings --enable LocalManifestFiles
 try {
+  Write-Host "Use unmodified default extraction settings: $DefaultExtraction"
   Invoke-WinGet install --manifest $Manifest --scope user --accept-package-agreements --accept-source-agreements --disable-interactivity
   try {
     $env:Path += ';' + [Environment]::GetEnvironmentVariable('Path','User')
@@ -48,7 +49,23 @@ try {
     foreach ($file in 'runtime/pythonw.exe','program/main.py','program/examples/Motortavle.voltverk') {
       if (!(Test-Path (Join-Path $folder $file))) { throw "Missing $file" }
     }
-    $p = Start-Process -FilePath $launcher -WorkingDirectory $env:RUNNER_TEMP -PassThru
+    Write-Host "Verified installation and executable hash. Requesting normal window launch."
+    if ($DefaultExtraction) {
+      # Bound the wait in case Windows requires interactive confirmation on this runner.
+      $launch = Start-ThreadJob -ArgumentList $launcher -ScriptBlock {
+        param($path)
+        Start-Process -FilePath $path -WorkingDirectory $env:RUNNER_TEMP -PassThru -ErrorAction Stop
+      }
+      if (!(Wait-Job $launch -Timeout 45)) {
+        Get-Process pwsh,Voltverk,pythonw -ErrorAction SilentlyContinue |
+          Select-Object ProcessName, MainWindowTitle, Responding | Format-Table | Out-Host
+        throw 'Windows did not return from Start-Process on this runner within 45 seconds'
+      }
+      $p = Receive-Job $launch -ErrorAction Stop
+    } else {
+      $p = Start-Process -FilePath $launcher -WorkingDirectory $env:RUNNER_TEMP -PassThru
+    }
+    Write-Host "Windows returned process $($p.Id). Waiting for the project window."
     try {
       for ($i=0; $i -lt 30; $i++) {
         if ($p.HasExited) { throw "Launcher exited before the window opened ($($p.ExitCode))" }
@@ -78,5 +95,5 @@ try {
   if (Test-Path $launcher) { throw 'Launcher remains installed' }
 } finally {
   Invoke-WinGet settings --disable LocalManifestFiles
-  if (!$prior) { Remove-Item -LiteralPath $settings -ErrorAction SilentlyContinue }
+  if (!$DefaultExtraction -and !$prior) { Remove-Item -LiteralPath $settings -ErrorAction SilentlyContinue }
 }
