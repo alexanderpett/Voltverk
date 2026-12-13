@@ -105,7 +105,7 @@ Documentations:
     directory = output / "manifests" / "v" / "Voltverk" / "Voltverk" / version
     directory.mkdir(parents=True, exist_ok=True)
     for suffix, kind, body in manifests:
-        schema = f"https://aka.ms/winget-manifest.{kind.lower()}.{SCHEMA}.schema.json"
+        schema = f"https://aka.ms/winget-manifest.{kind}.{SCHEMA}.schema.json"
         text = (
             f"# yaml-language-server: $schema={schema}\n\n"
             f"PackageIdentifier: {PACKAGE}\nPackageVersion: {version}\n"
