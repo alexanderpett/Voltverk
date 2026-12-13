@@ -1,0 +1,74 @@
+# Voltverk med WinGet
+
+WinGet er Microsofts pakkebehandler for Windows. Et IT-miljø kan bruke den til å installere,
+oppgradere og avinstallere samme utgave på mange PC-er. Voltverk bruker den samme
+[Windows-pakken som på GitHub](https://github.com/alexanderpett/Voltverk/releases/latest).
+Programmet har norsk grensesnitt og kjører lokalt.
+
+## Finn pakken
+
+Kjør følgende i PowerShell for å sjekke om Microsoft har publisert pakken i sin katalog.
+
+~~~powershell
+winget show --id Voltverk.Voltverk --exact --source winget
+~~~
+
+Hvis søket mangler treff, bruk ZIP-filen fra GitHub. Pakk ut hele mappen og start
+**Voltverk.exe**. Når pakken er tilgjengelig i katalogen, kontroller utgiver, versjon og
+nedlastingsadresse før installasjon.
+
+~~~powershell
+winget install --id Voltverk.Voltverk --exact --source winget --scope user
+~~~
+
+Åpne en ny terminal og skriv **Voltverk**. Senere oppgraderinger kan kjøres med
+**winget upgrade --id Voltverk.Voltverk --exact --source winget**. Lagre prosjektene
+utenfor programmappen og lukk programmet før oppgradering eller avinstallasjon.
+
+## Klargjør en utgave for katalogen
+
+Følgende er for vedlikeholdere. Bruk Python 3.11 eller nyere og den ferdige Windows-pakken.
+Fullfør eventuell kodesignering og pakking før du beregner kontrollsummen.
+WinGet kontrollerer SHA-256 for hele ZIP-filen. Windows kontrollerer en eventuell
+Authenticode-signatur på den kjørbare filen separat.
+
+Eksemplet bruker den publiserte utgaven 2026.12.5 og kontrollerer en lokal kopi av ZIP-filen
+mot den utgitte kontrollsummen. Bytt versjon og kontrollsum sammen for hver nye utgave.
+
+~~~powershell
+python packaging/test_winget.py
+$version = '2026.12.5'
+$sha256 = 'b82ace64e706ac1837fd3ac5cd54c9db2436ff00e5ba4b9693b544c8e4618026'
+$zip = "Voltverk-$version-Windows-x64.zip"
+python packaging/winget.py --version $version --sha256 $sha256 --archive $zip --output staging
+~~~
+
+Generatoren lager fire YAML-filer med versjon, installasjonsdata, bokmål og engelsk.
+Den krever en versjonsbundet GitHub-adresse og kan kontrollere den mot argumentet
+**--url**. Ingen filer lastes opp. Opprett en ny katalog hvis en tidligere generert
+pakke avviker. En publisert utgave med endret innhold må få et nytt versjonsnummer.
+
+WinGet pakker ut hele arkivet for gjeldende bruker. Startfilen trenger både **runtime**
+og **program** i samme mappe. Innstillingen **ArchiveBinariesDependOnPath** ber WinGet
+legge selve programmappen i søkestien, slik at startfilen finner den medfølgende Python-tolken.
+
+## Kontroller installasjon og avinstallasjon
+
+Prøv i et isolert Windows-miljø med en oppdatert WinGet-klient som støtter skjema 1.28.0.
+Ved sperre mot lokale manifester kan vedlikeholdere bruke Microsofts
+[Windows Sandbox-test](https://github.com/microsoft/winget-pkgs/blob/master/Tools/SandboxTest.ps1).
+
+~~~powershell
+$manifest = "staging/manifests/v/Voltverk/Voltverk/$version"
+winget validate --manifest $manifest
+winget install --manifest $manifest --scope user
+winget list --id Voltverk.Voltverk --exact
+~~~
+
+Start Voltverk fra en ny terminal og åpne **Fil → Åpne beregningseksempel… → Motortavle.voltverk**.
+Kontroller at tegningen vises. Lukk programmet, kjør
+**winget uninstall --id Voltverk.Voltverk --exact** og sjekk i en ny terminal at oppføringen er borte.
+
+Følg [Microsofts sjekkliste](https://github.com/microsoft/winget-pkgs/blob/master/doc/FirstContribution.md).
+Send kun de fire manifestene for én versjon til **microsoft/winget-pkgs** per pull request.
+Microsoft kan kreve bidragsavtale og egne kontroller før publisering.

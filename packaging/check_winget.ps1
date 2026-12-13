@@ -1,0 +1,63 @@
+# Exercise WinGet only on a fresh, disposable GitHub-hosted Windows runner.
+param([Parameter(Mandatory)][string]$Manifest, [Parameter(Mandatory)][string]$LauncherHash)
+$ErrorActionPreference = 'Stop'
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
+  throw 'This integration test is only for isolated GitHub-hosted Windows runners.'
+}
+function Get-VerifiedDependency([string]$Name, [string]$Expected) {
+  $path = Join-Path $env:RUNNER_TEMP $Name
+  Invoke-WebRequest "https://github.com/microsoft/winget-cli/releases/download/v1.30.320/$Name" -OutFile $path
+  if ((Get-FileHash $path).Hash -ne $Expected) { throw "WinGet package mismatch for $Name" }
+  return $path
+}
+$client = Get-AppxPackage Microsoft.DesktopAppInstaller
+if (!$client -or [version]$client.Version -lt [version]'1.28.0.0') {
+  $bundle = Get-VerifiedDependency 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle' 'b2e5161a4e767b18965712a709ddb1b9c01e277a315deb0e125637fa2e627a3c'
+  $deps = Get-VerifiedDependency 'DesktopAppInstaller_Dependencies.zip' '30201a7a84d2204ec2f22729794f86f726cde5c6f33437d1e54a2bc113b500a0'
+  $dir = Join-Path $env:RUNNER_TEMP 'winget-deps'
+  Expand-Archive -LiteralPath $deps -DestinationPath $dir
+  $packages = @(Get-ChildItem "$dir/x64" -File | Where-Object Extension -in '.appx','.msix')
+  Add-AppxPackage -Path $bundle -DependencyPath $packages.FullName
+}
+$exe = Join-Path (Get-AppxPackage Microsoft.DesktopAppInstaller).InstallLocation winget.exe
+function Invoke-WinGet {
+  & $exe @args
+  if ($LASTEXITCODE -ne 0) { throw "winget $args returned $LASTEXITCODE" }
+}
+Invoke-WinGet --version
+Invoke-WinGet validate --manifest $Manifest
+Invoke-WinGet settings --enable LocalManifestFiles
+try {
+  Invoke-WinGet install --manifest $Manifest --scope user --accept-package-agreements --accept-source-agreements --disable-interactivity
+  try {
+    $env:Path += ';' + [Environment]::GetEnvironmentVariable('Path','User')
+    $launcher = (Get-Command Voltverk.exe -CommandType Application).Source
+    $folder = Split-Path $launcher
+    if ((Get-FileHash $launcher).Hash -ne $LauncherHash) { throw 'Unexpected launcher hash' }
+    foreach ($file in 'runtime/pythonw.exe','program/main.py','program/examples/Motortavle.voltverk') {
+      if (!(Test-Path (Join-Path $folder $file))) { throw "Missing $file" }
+    }
+    $p = Start-Process -FilePath $launcher -WorkingDirectory $env:RUNNER_TEMP -PassThru
+    try {
+      for ($i=0; $i -lt 30; $i++) {
+        if ($p.HasExited) { throw "Launcher exited before the window opened ($($p.ExitCode))" }
+        $ui = Get-Process pythonw -ErrorAction SilentlyContinue | Where-Object {
+          $_.Path -eq (Join-Path $folder 'runtime\pythonw.exe') -and $_.MainWindowTitle -match 'Voltverk'
+        } | Select-Object -First 1
+        if ($ui) { break }
+        Start-Sleep -Seconds 1
+      }
+      if (!$ui) { throw 'No Voltverk main window' }
+      Write-Host "Voltverk opened via PATH. Window title $($ui.MainWindowTitle)"
+      [void]$ui.CloseMainWindow()
+      if (!$p.WaitForExit(10000)) { throw 'Application did not close' }
+    } finally {
+      if (!$p.HasExited) { $p.Kill($true); $p.WaitForExit() }
+    }
+  } finally {
+    Invoke-WinGet uninstall --id Voltverk.Voltverk --exact --disable-interactivity
+  }
+  if (Test-Path $launcher) { throw 'Launcher remains installed' }
+} finally {
+  Invoke-WinGet settings --disable LocalManifestFiles
+}
