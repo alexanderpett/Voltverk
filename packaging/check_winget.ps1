@@ -21,11 +21,22 @@ if (!$client -or [version]$client.Version -lt [version]'1.28.0.0') {
 }
 $exe = Join-Path (Get-AppxPackage Microsoft.DesktopAppInstaller).InstallLocation winget.exe
 function Invoke-WinGet {
+  Write-Host "::notice::Running WinGet $args at $(Get-Date -AsUTC -Format o)"
   & $exe @args
   if ($LASTEXITCODE -ne 0) { throw "winget $args returned $LASTEXITCODE" }
 }
 Invoke-WinGet --version
 Invoke-WinGet validate --manifest $Manifest
+# On ephemeral Windows runners, use WinGet's built-in tar extraction option
+# for this many small files. Keep normal archive validation and hash checks.
+# https://github.com/microsoft/winget-cli/issues/3505
+$state = Join-Path $env:LOCALAPPDATA 'Packages/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe/LocalState'
+$settings = Join-Path $state 'settings.json'
+$prior = if (Test-Path $settings) { [IO.File]::ReadAllText($settings) }
+if (!$prior) {
+  New-Item -ItemType Directory -Force -Path $state | Out-Null
+  Set-Content -Encoding utf8NoBOM -Path $settings -Value '{"installBehavior":{"archiveExtractionMethod":"tar"}}'
+}
 Invoke-WinGet settings --enable LocalManifestFiles
 try {
   Invoke-WinGet install --manifest $Manifest --scope user --accept-package-agreements --accept-source-agreements --disable-interactivity
@@ -42,7 +53,7 @@ try {
       for ($i=0; $i -lt 30; $i++) {
         if ($p.HasExited) { throw "Launcher exited before the window opened ($($p.ExitCode))" }
         $ui = Get-Process pythonw -ErrorAction SilentlyContinue | Where-Object {
-          $_.Path -eq (Join-Path $folder 'runtime\pythonw.exe') -and $_.MainWindowTitle -match 'Voltverk'
+          $_.Path -eq (Join-Path $folder 'runtime\pythonw.exe') -and $_.MainWindowTitle -like '* — Voltverk'
         } | Select-Object -First 1
         if ($ui) { break }
         Start-Sleep -Seconds 1
@@ -51,6 +62,7 @@ try {
       Write-Host "Voltverk opened via PATH. Window title $($ui.MainWindowTitle)"
       [void]$ui.CloseMainWindow()
       if (!$p.WaitForExit(10000)) { throw 'Application did not close' }
+      if ($p.ExitCode -ne 0) { throw "Unexpected launcher exit code $($p.ExitCode)" }
     } finally {
       if (!$p.HasExited) { $p.Kill($true); $p.WaitForExit() }
     }
@@ -60,4 +72,5 @@ try {
   if (Test-Path $launcher) { throw 'Launcher remains installed' }
 } finally {
   Invoke-WinGet settings --disable LocalManifestFiles
+  if (!$prior) { Remove-Item -LiteralPath $settings -ErrorAction SilentlyContinue }
 }
