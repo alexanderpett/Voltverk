@@ -43,6 +43,12 @@ def fields_for_curve(data):
         "curve_graphics",
         "curve_invalidated_by",
         "bound_invalidated_by",
+        "bound_device_id",
+        "bound_system",
+        "bound_fault_kind",
+        "bound_setting_a",
+        "bound_voltage",
+        "bound_hz",
         "curve_points",
         "instantaneous_a",
         "trip_a",
@@ -286,7 +292,8 @@ def sources_for_plot(data):
                 positive(data["bound_i_min"]),
                 positive(data["bound_i_max"]),
                 positive(data["bound_t_s"]),
-                "Dokumentert AC-grense",
+                "Produktreferanse · ikke verifisert for kretsen"
+                if data.get("_bound_reference_only") else "Dokumentert AC-grense",
             )
         )
     if all(positive(data.get(k)) for k in ("trip_a", "trip_s")) and cited("trip_ref"):

@@ -81,12 +81,15 @@ except Exception:
     ctypes.windll.user32.MessageBoxW(None, traceback.format_exc(), 'Voltverk', 16)
     raise SystemExit(1)
 """
-INSTRUCTIONS = """Voltverk 2026.12.4 for Windows x64
+INSTRUCTIONS = """Voltverk 2026.12.5 for Windows x64
+
+Tidlig utgave. Kontroller beregninger uavhengig før bruk til dimensjonering.
+Bruk en kopi av prosjektet.
 
 Velg «Pakk ut alle» på ZIP-filen, åpne mappen Voltverk og dobbeltklikk
 Voltverk.exe. Hele mappen kan flyttes samlet. Programmet kjører lokalt.
 
-Ved oppgradering lagrer du åpne tegninger, avslutter Voltverk og pakker ut 2026.12.4
+Ved oppgradering lagrer du åpne tegninger, avslutter Voltverk og pakker ut 2026.12.5
 i en ny mappe. Åpne en eksisterende .voltverk-fil fra Fil-menyen. Last ned og
 ta vare på sikkerhetskopier av eventuelle dokumenter som ligger i den gamle
 programmappen før du fjerner den. Utstyrsbiblioteket følger brukerprofilen.

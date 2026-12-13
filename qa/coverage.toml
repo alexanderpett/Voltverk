@@ -131,6 +131,7 @@ check = "Åpen kurs, feil vern, uegnet spenning eller en ideell kildereferanse g
 boundary = "Avgrenset til de modellerte vernene, kurssløyfene og kabelkandidatene i testene."
 tests = [
     "test_endpoint_protection.ACSeriesEndpointTests.test_ambiguous_and_open_cable_ends_remain_visible",
+    "test_endpoint_protection.ACSeriesEndpointTests.test_electronic_clearing_requires_terminal_max_even_when_pickup_is_known",
     "test_endpoint_protection.ACSeriesEndpointTests.test_magnetic_clearing_uses_maximum_at_installed_breaker_for_same_fault",
     "test_endpoint_protection.ACSeriesEndpointTests.test_magnetic_clearing_requires_terminal_max_and_permitted_board_temperature",
     "test_endpoint_protection.ACSeriesEndpointTests.test_external_total_time_requires_same_fault_and_device",
@@ -537,6 +538,7 @@ check = "Behold originalen ved første åpning, ugyldige inndata, tilbakeføring
 boundary = "Tk-navigasjon og syntetiske prosjektdata. Funksjonell kontroll av lagret eller forkastet utkast."
 tests = [
     "test_cable_editor_ui.CableEditorWorkflow.test_advanced_sections_remain_scrollable_after_expansion",
+    "test_cable_editor_ui.CableEditorWorkflow.test_legacy_e_grouping_requires_explicit_count_even_when_number_matches",
     "test_cable_editor_ui.CableEditorWorkflow.test_legacy_e_route_shows_same_factor_and_circuits_as_its_rating",
     "test_cable_editor_ui.CableEditorWorkflow.test_inherited_method_e_regrouping_invalidates_manual_ratings",
     "test_cable_editor_ui.CableEditorWorkflow.test_values_follow_draft_length_and_advanced_data",
@@ -958,6 +960,8 @@ check = "Vis dokumenterte tidsmarginer og separate grense-, punkt- og grafverdie
 boundary = "Tk-diagram og modellerte sammenligningspunkter. En grafisk overgang kan vises uten dokumentert tidsgrense for kontrollen."
 tests = [
     "test_coordination_ui.CoordinationLive.test_series_and_probe_track_two_draft_dials",
+    "test_coordination_ui.CoordinationLive.test_confirmed_pair_uses_local_voltage_only_at_its_own_breaker",
+    "test_coordination_ui.CoordinationLive.test_certified_time_tracks_engine_scope_and_preserves_product_curve",
     "test_coordination_ui.CoordinationLive.test_current_samples_and_manufacturer_scope",
     "test_coordination_ui.CoordinationLive.test_local_frequency_controls_drawn_evidence",
     "test_coordination_ui.CoordinationLive.test_single_view_tracks_focus_and_hatching_is_visual_only",
@@ -1279,6 +1283,8 @@ tests = [
     "test_febdok_equipment.EquipmentTests.test_adjustable_settings_are_not_project_confirmations",
     "test_febdok_equipment.EquipmentTests.test_rcd_with_manual_identity_retains_own_threshold",
     "test_febdok_network.FebdokDrawing.test_full_ordered_connectivity_and_real_cable_identity",
+    "test_febdok_network.FebdokDrawing.test_stale_saved_id_is_recovered_and_invalid_clip_is_atomic",
+    "test_febdok_network.FebdokDrawing.test_clipboard_limits_archives_to_whole_selected_imports",
     "test_febdok_network.FebdokDrawing.test_existing_board_is_untouched_and_collision_resolved",
     "test_febdok_network.FebdokDrawing.test_incompatible_attachment_and_late_invalid_choice_are_atomic",
     "test_febdok_network.FebdokDrawing.test_cable_joints_and_empty_circuits_preserve_each_branch",
@@ -1288,6 +1294,8 @@ tests = [
     "test_febdok_import_ui.TestFebdokImportWindow.test_manual_product_without_local_candidates_and_cancel",
     "test_febdok_import_ui.TestFebdokImportWindow.test_merge_target_validation_preserves_review",
     "test_febdok_workflow.FebdokFileMenuTests.test_new_is_unsaved_and_can_be_saved_separately",
+    "test_febdok_workflow.FebdokFileMenuTests.test_insert_saved_import_remaps_attachment_and_rejects_duplicate_atomically",
+    "test_febdok_workflow.FebdokFileMenuTests.test_cut_paste_rebinds_import_and_duplication_keeps_original",
     "test_febdok_workflow.FebdokFileMenuTests.test_merge_cancel_confirm_undo_redo_and_duplicate",
     "test_febdok_workflow.FebdokFileMenuTests.test_read_only_and_dirty_project_cancellation",
 ]

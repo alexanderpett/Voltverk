@@ -1,0 +1,33 @@
+name: Manufacturer data
+description: Share or correct low-voltage AC or DC protective device data for Voltverk
+title: "[Manufacturer data] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A public catalogue link is enough to get started. We welcome full product ranges, legacy devices and corrections. Existing exports need no reformatting.
+        This issue is public. Keep confidential information and customer data out of it.
+  - type: input
+    id: products
+    attributes:
+      label: Manufacturer and product range
+      description: Name the families or exact order codes covered, including any discontinued variants.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Public sources or available data
+      description: Link to a public catalogue or export, or describe what you can share. Include the revision and page or table if known.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Technical details or corrections
+      description: Mention applicable variants, settings, curves or test conditions. For time data, identify typical or guaranteed values and what each time measures.
+  - type: textarea
+    id: rights
+    attributes:
+      label: Reuse and attribution
+      description: Link to the licence or describe permission to convert and redistribute the data. If permission is unclear, share only public links and flag any open questions.

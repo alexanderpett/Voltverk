@@ -286,5 +286,12 @@ def assess_fault(data, context, current_a, fault_type, required_s=None):
         return replace(result, reason="Ik,maks ved vernet overstiger dokumentert bryteevne for denne feiltypen.")
     cold = context.get("thermal_state") == "cold"
     if model is not None:
-        return _electronic(model, current, duty, cold, result, required_kind)
+        response = _electronic(model, current, duty, cold, result, required_kind)
+        # Installed studies provide this key even for a skipped or missing
+        # terminal maximum. The stage can still pick up at the far end.
+        if "prospective_max_a" in context and prospective is None and response.time_kind == "total_clearing":
+            return replace(result, status=response.status, stage=response.stage,
+                           pickup_a=response.pickup_a, pickup_reference=response.pickup_reference,
+                           reason="Ik,maks ved vernet mangler. Total brytetid kan ikke bekreftes.")
+        return response
     return _miniature(local, points, current, duty, cold, result, required_kind)

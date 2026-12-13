@@ -1,5 +1,15 @@
 # Voltverk for Windows
 
+**Offisiell utgave under utprøving.** Bruk en kopi av eksisterende anlegg. Kontroller importerte verdier og verifiser resultater uavhengig før prosjektering. [Faglige avgrensninger](qa/funn.md)
+
+## Kontroller eldre prosjekter etter oppgradering
+
+- **Kabel.** Ved metode E må du bekrefte største antall belastede kurser på én bro eller stige. Eldre fritekst vises som hjelp. Etter endret gruppering eller avstand må manuell Iz og Iz for nøytrallederen vurderes på nytt.
+- **Vern.** Kontroller bryteevne for hver feiltype. Bekreft lederpar, innstillinger, frekvens, temperatur og største feilstrøm ved vernet. En vist innslagsterskel dokumenterer ikke total brytetid.
+- **Lysbue.** Velg riktig side av vernet. En kjent overskridelse beholdes selv om et annet beregningstilfelle mangler grunnlag. Bekreft alle tilfellene før valg av vernebekledning.
+- **Febdok.** Kontroller spesielt IΔn, vernklasse og viklingsretning mot originalen. Tidligere lagrede verdier rettes ikke automatisk. Hvis en gammel innsetting har mistet kildearkivet, importer originalen som nytt anlegg og sammenlign.
+- **Flytting.** Dra symboler for å bevare tilkoblinger. Les varselet før du klipper ut deler av et nett.
+
 ## Fra blankt ark til første beregning
 
 Pakk ut hele ZIP-filen, åpne mappen Voltverk og dobbeltklikk på Voltverk.exe. Programmet åpner et tomt enlinjeskjema. Behold program- og kjøremiljømappene sammen med programfilen hvis du flytter installasjonen.

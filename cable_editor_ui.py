@@ -202,6 +202,16 @@ class CablePage:
         if key == "cable_extra_factor":
             prompt = "1"
             hint = "Ekstra faktor som multipliseres med den samlede faktoren for tabell og forlegning. Tomt felt bruker 1."
+        if key == "cable_e_circuits":
+            prompt = "Angi antall per bro eller stige"
+            hint = "Oppgi det største antallet belastede kurser på én bro eller stige."
+            # Older grouping descriptions can refer to the whole route.
+            grouping = fields.data.get("cable_grouping") or basis.get("grouping")
+            method = (cable_field_initial("installation", fields.data)
+                      or fields.input_context.get("installation") or basis.get("installation"))
+            if current in (None, "") and method == "E" and grouping:
+                prompt = f"Tidligere gruppering · {grouping}"
+                hint = f"Tidligere gruppering «{grouping}» må kontrolleres. {hint}"
         if key == "ambient_temp" and current is None and basis.get("temperature") is not None:
             prompt = str(basis["temperature"]).replace(".", ",") + " · tabell"
         var = tk.StringVar(group, display)

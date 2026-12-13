@@ -65,6 +65,14 @@ Vernvelgeren viste opprinnelig 4 A etter at brukeren hadde justert CBM E8 til 0,
 - [Rapportprøvene](../tests/test_report_basis.py) sjekker blant annet at ugyldig DC-grunnlag gir utkast også ved avgrenset nettutskrift, og at utelatte kontroller og ufullstendig grunnlag er synlige ved eksport.
 - [AI-dialogene](../tests/test_copilot_setup.py) tester den lokale MCP-prosessen og gjennomgang av forslag. Copilot-konto, organisasjonstilgang og ekstern chat inngår ikke i testen.
 
+## Rettelser i 2026.12.5
+
+- [Vernvalg](../tests/test_protection_picker.py) vurderer hver tilgjengelige feiltype ved vernet. [Kursenden](../tests/test_endpoint_protection.py) skiller bekreftet innslag fra total brytetid ved manglende maksimalstrøm, høy temperatur og overskredet bryteevne.
+- [Strøm–tid](../tests/test_coordination_ui.py) tar hensyn til bekreftet lederpar. Endret frekvens eller verninnstilling kan gjøre en tidligere tidsgrense ugyldig.
+- [Lysbuestudien](../tests/test_arc_flash_example.py) beholder overskridelsen på 9,88 cal/cm² i øvingsanlegget hvis et ugyldig tilleggspunkt oppgis. Ugyldig klemmeside på vern gir uavklart resultat.
+- [Kabelkontrollen](../tests/test_cable_method_e.py) henter riktig tabell ved bytte fra E til B.4 og avviser motstridende produktdata. [Kabelvinduet](../tests/test_cable_editor_ui.py) krever eksplisitt antall kurser per bro og tømmer foreldede manuelle strømverdier.
+- [Importen](../tests/test_febdok_equipment.py) avviser automatisk katalogtreff ved motstridende vernklasse og IΔn. [Innsetting og utklipp](../tests/test_febdok_workflow.py) beholder kildedata ved overføring av hele importerte nett. [Delutvalg](../tests/test_editor_connections.py) gir varsel før tilstøtende kabeldata kan gå tapt.
+
 ## Forhold som fortsatt trenger underlag
 
 Total brytetid for ABB S200M og spenningsfall og feilstrøm gjennom 690/230 V-matingen står fortsatt åpne. De fire installasjonsverifikasjonene i matrisen trenger også ytterligere anleggsdokumentasjon. [Forutsetninger og sammenligninger](../docs/febdok-referanse.md)

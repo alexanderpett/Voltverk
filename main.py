@@ -192,7 +192,7 @@ class App(HistoryMixin, EditorMixin):
                 ("Brukerveiledning", self.guide),
                 ("Faggrunnlag", lambda: webbrowser.open((BASE / "Faggrunnlag.html").as_uri())),
                 ("Importmerknader", self.import_notes),
-                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2026.12.4 · PC-utgave\nProsjektformat 2", parent=self.root)),
+                ("Om Voltverk…", lambda: messagebox.showinfo("Om Voltverk", "Voltverk 2026.12.5 · Tidlig utgave\nProsjektformat 2", parent=self.root)),
             ],
         )
         view = menubar.nametowidget(menubar.entrycget("Vis", "menu"))
@@ -1041,9 +1041,13 @@ class App(HistoryMixin, EditorMixin):
         self.note(f"Importerte {len(study['circuits'])} kurser. Se Hjelp → Importmerknader for detaljer.")
 
     def append_network(self, other, source_name):
+        from febdok_network import import_guids, import_records, remap_imports, update_import_links
+
         if not other["nodes"]:
             self.note("Prosjektet inneholder ingen symboler.")
             return
+        if import_guids(other["nodes"]) & import_guids(self.project["nodes"]):
+            raise ValueError("Dette Febdok-anlegget er allerede importert i prosjektet.")
         notes = other.get("settings", {}).get("import_notes", [])
         if other.get("settings", {}).get("disabled_checks") != self.project.get("settings", {}).get(
             "disabled_checks"
@@ -1052,9 +1056,12 @@ class App(HistoryMixin, EditorMixin):
         left = max((n["x"] for n in self.project["nodes"]), default=0) + 270
         dx = left - min(n["x"] for n in other["nodes"]) if self.project["nodes"] else 0
         ids = {n["id"]: identity(n["kind"]) for n in other["nodes"]}
-        nodes = [{**n, "id": ids[n["id"]], "x": n["x"] + dx} for n in other["nodes"]]
+        imports = remap_imports(other, ids)
+        if imports:
+            import_records(self.project)  # Validate before recording the insertion.
+        nodes = [{**copy.deepcopy(n), "id": ids[n["id"]], "x": n["x"] + dx} for n in other["nodes"]]
         edges = [
-            {**e, "id": identity("e"), "source": ids[e["source"]], "target": ids[e["target"]]}
+            {**copy.deepcopy(e), "id": identity("e"), "source": ids[e["source"]], "target": ids[e["target"]]}
             for e in other["edges"]
         ]
         from engineering import state_of, SWITCHES
@@ -1065,9 +1072,6 @@ class App(HistoryMixin, EditorMixin):
         for edge in edges:
             shift_route(edge, dx, 0)
         for obj in nodes + edges:
-            obj["data"] = copy.deepcopy(obj["data"])
-            if "inactive_load_data" in obj:
-                obj["inactive_load_data"] = copy.deepcopy(obj["inactive_load_data"])
             remap_node_references(obj, ids, keep_external=True)
         for n in nodes:
             if n["kind"] in SWITCHES:
@@ -1090,6 +1094,8 @@ class App(HistoryMixin, EditorMixin):
             )
         self.project["nodes"].extend(nodes)
         self.project["edges"].extend(edges)
+        if imports:
+            update_import_links(self.project, imports)
         library = self.project["settings"].setdefault("cable_table", [])
         for row in other.get("settings", {}).get("cable_table", []):
             if row not in library:

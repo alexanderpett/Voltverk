@@ -391,15 +391,8 @@ class CoordinationWindow(tk.Toplevel):
         self._load_context()
 
     def _load_context(self):
-        from protection_study import study_context
-
-        model = self._scenario_project()
         self._cache_evaluation()
-        self.context = study_context(model, self.selection, self.checks)
-        self.cable_context = self.context
         selected = self.context.get("device")
-        if selected and self.context.get("active"):
-            self.zone_contexts[selected["id"]] = self.context
         self.devices = list(self.context.get("chain") or ([selected] if selected else []))
         self.heading.configure(
             text="Strøm–tid · " + (node_name(selected) if selected else "Valgt krets")
@@ -467,6 +460,7 @@ class CoordinationWindow(tk.Toplevel):
     def _cache_evaluation(self):
         from engineering import evaluate
         from protection_picker import invalidate_replaced_time_bindings
+        from protection_study import study_context
 
         model = self._scenario_project()
         changed = {n["id"] for n in model["nodes"] if n["data"] != self.installed[n["id"]]["data"]}
@@ -486,6 +480,12 @@ class CoordinationWindow(tk.Toplevel):
                 self.endpoint_values.setdefault(row["id"], []).append(row)
         self.edges = {e["id"]: e for e in model["edges"]}
         self.zone_contexts = {}
+        # Refresh the terminal evidence on every draft edit as well as scenario changes.
+        self.context = study_context(self._scenario_project(), self.selection, self.checks)
+        self.cable_context = self.context
+        selected = self.context.get("device")
+        if selected and self.context.get("active"):
+            self.zone_contexts[selected["id"]] = self.context
 
     def _cable_zone(self):
         from protection_study import study_context

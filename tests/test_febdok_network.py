@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from febdok_network import already_imported, build_project
+from editor_actions import graph_fragment, paste_fragment
 from project import example_project, load_project, save_project
 
 
@@ -33,6 +34,44 @@ def study():
 
 
 class FebdokDrawing(unittest.TestCase):
+    def test_stale_saved_id_is_recovered_and_invalid_clip_is_atomic(self):
+        source = build_project(study())
+        original = source["settings"]["febdok_imports"]["START"]
+        original["root_id"] = "old-id"
+        fragment = graph_fragment(source, [("node", n["id"]) for n in source["nodes"]])
+        entry = fragment["febdok_imports"]["START"]
+        self.assertEqual(entry["root_id"], "FD-START")
+        self.assertEqual(original["root_id"], "old-id")
+        entry["circuits"] = []
+        target = example_project()
+        with self.assertRaises(ValueError):
+            paste_fragment(target, fragment)
+        self.assertEqual(target, example_project())
+
+    def test_clipboard_limits_archives_to_whole_selected_imports(self):
+        source = build_project(study(), existing=example_project(), attach_to="T1")
+        other = study()
+        other["root"]["guid"] = "OTHER"
+        other["circuits"][0]["owner_guid"] = "OTHER"
+        other["criteria"] = {"private": "unselected"}
+        source = build_project(other, existing=source)
+        before = deepcopy(source)
+        selected = [("node", n["id"]) for n in source["nodes"] if n.get("febdok_root_guid") == "START"]
+        self.assertNotIn("febdok_imports", graph_fragment(source, selected[:1]))
+        fragment = graph_fragment(source, selected)
+        self.assertEqual(set(fragment["febdok_imports"]), {"START"})
+        self.assertNotIn("unselected", str(fragment))
+        self.assertIsNone(fragment["febdok_imports"]["START"]["connected_to"])
+        target = example_project()  # Same local T1 ID as the omitted board.
+        paste_fragment(target, fragment)
+        entry = target["settings"]["febdok_imports"]["START"]
+        root = next(n["id"] for n in target["nodes"] if n.get("febdok_guid") == "START")
+        self.assertEqual(entry, dict(before["settings"]["febdok_imports"]["START"],
+                                     root_id=root, connected_to=None))
+        entry["circuits"]["MAIN"]["fields"]["Un"] = "690"
+        self.assertNotIn("Un", fragment["febdok_imports"]["START"]["circuits"]["MAIN"]["fields"])
+        self.assertEqual(source, before)
+
     def test_full_ordered_connectivity_and_real_cable_identity(self):
         src = study()
         src["criteria"] = {"VoltageDropWarningLevelTotal": "6", "VoltageDropWarningLevelDistributor": "4"}

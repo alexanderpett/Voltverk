@@ -12,6 +12,7 @@ from uuid import uuid4
 from native_layout import ui_font
 from project import new_project, validate_project
 from equipment_types import NAMES, remap_node_references
+from febdok_network import import_records, remap_imports, update_import_links
 
 CLIP_FORMAT = "voltverk/utvalg-1"
 # Both installation terminology and familiar equipment names are searchable.
@@ -71,7 +72,7 @@ def graph_fragment(project, selection):
     for e in project["edges"]:
         if ("edge", e["id"]) in picked:
             node_ids.update((e["source"], e["target"]))
-    return {
+    fragment = {
         "format": CLIP_FORMAT,
         "scenarios": {
             name: {uid: state for uid, state in states.items() if uid in node_ids}
@@ -88,6 +89,10 @@ def graph_fragment(project, selection):
             deepcopy(e) for e in project["edges"] if e["source"] in node_ids and e["target"] in node_ids
         ],
     }
+    imports = remap_imports(project, {uid: uid for uid in node_ids}, clipboard=True)
+    if imports:
+        fragment["febdok_imports"] = imports
+    return fragment
 
 
 def paste_fragment(project, fragment, offset=(50, 50)):
@@ -115,6 +120,10 @@ def paste_fragment(project, fragment, offset=(50, 50)):
         uid not in ids or not isinstance(values, dict) for uid, values in branches.items()
     ):
         raise ValueError("Ugyldig grunnlag for gren.")
+    p["settings"]["febdok_imports"] = fragment.get("febdok_imports", {})
+    imports = remap_imports(p, ids, clipboard=True)
+    if imports:
+        import_records(project)
     for obj in p["nodes"] + p["edges"]:
         remap_node_references(obj, ids, keep_external=False)
     if branches:
@@ -132,6 +141,7 @@ def paste_fragment(project, fragment, offset=(50, 50)):
         )
     project["nodes"].extend(p["nodes"])
     project["edges"].extend(p["edges"])
+    update_import_links(project, imports)
     return [("edge", e["id"]) for e in p["edges"]] + [("node", n["id"]) for n in p["nodes"]]
 
 
@@ -533,7 +543,11 @@ class EditorMixin:
     def editor_copy(self, *, cutting=False):
         if not self.inspector.flush() or not self.selected_items:
             return
-        fragment = graph_fragment(self.project, self.selected_items)
+        try:
+            fragment = graph_fragment(self.project, self.selected_items)
+        except ValueError as error:
+            self.note(str(error))
+            return
         if cutting and not self._confirm_partial_cut(fragment):
             return
         text = json.dumps(fragment, ensure_ascii=False, allow_nan=False)
@@ -550,6 +564,8 @@ class EditorMixin:
         # Stage through a temporary model so a rejected clipboard never changes undo history.
         model = new_project()
         items = paste_fragment(model, fragment, (0, 0))
+        if model["settings"].get("febdok_imports"):
+            import_records(self.project)
         if anchor is None:
             dx, dy = adjacent_paste_offset(self.project["nodes"], model["nodes"])
         else:
@@ -569,6 +585,7 @@ class EditorMixin:
             cfg.setdefault("scenarios", {}).setdefault(name, {}).update(states)
         if model["settings"].get("branches"):
             cfg.setdefault("branches", {}).update(model["settings"]["branches"])
+        update_import_links(self.project, model["settings"].get("febdok_imports"))
         self.selected_items = items
         self.selection = self._primary_at_refresh = items[-1]
         self.update_all()
@@ -589,7 +606,10 @@ class EditorMixin:
 
     def editor_duplicate(self):
         if self.selected_items and self.inspector.flush():
-            self._insert_fragment(graph_fragment(self.project, self.selected_items))
+            try:
+                self._insert_fragment(graph_fragment(self.project, self.selected_items))
+            except ValueError as error:
+                self.note(str(error))
 
     def editor_move_group(self, positions):
         if not self.inspector.flush() or not positions:
@@ -629,6 +649,7 @@ class EditorMixin:
             return False
         self.project["nodes"] = [n for n in self.project["nodes"] if n["id"] not in nodes]
         self.project["edges"] = [e for e in self.project["edges"] if e["id"] not in edges]
+        update_import_links(self.project)
         for obj in self.project["nodes"] + self.project["edges"]:
             if obj["data"].get("starter_contactor_id") in nodes:
                 obj["data"].pop("starter_contactor_id")

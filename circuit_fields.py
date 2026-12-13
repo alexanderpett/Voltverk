@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import tkinter as tk
 from dataclasses import dataclass, replace
 from math import isfinite
@@ -153,9 +152,6 @@ def cable_field_initial(key, data):
         return route[key]
     if key == "cable_extra_factor":
         return 1
-    if key == "cable_e_circuits" and route.get("installation") == "E":
-        match = re.fullmatch(r"(\d+) (?:krets|kretser)", str(route.get("cable_grouping", "")))
-        return int(match[1]) if match else None
     return None
 
 

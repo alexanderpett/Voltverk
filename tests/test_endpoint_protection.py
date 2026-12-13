@@ -94,6 +94,33 @@ class ACSeriesEndpointTests(unittest.TestCase):
         self.assertEqual(missing["time_status"], "pending")
         self.assertNotEqual(missing["time_kind"], "total_clearing")
 
+    def test_electronic_clearing_requires_terminal_max_even_when_pickup_is_known(self):
+        from protection_characteristics import setting_defaults
+
+        p = self._acti9_circuit()
+        source, device = p["nodes"][:2]
+        p["edges"][1]["data"]["length"] = 1
+        source["data"].update(ac_r_max=.04, ac_x_max=.01, ac_r_min=.011, ac_x_min=.005)
+        data = deepcopy(next(d for d in PROFILES.values() if d.get("order_code") == "C63N32D630"))
+        data.update(setting_defaults(data))
+        data.update(ir_a=630, isd_a=3150)
+        device["data"] = data
+        valid = endpoints(p)["3P"]
+        self.assertEqual((valid["stage"], valid["status"], valid["upper_s"]), ("S", "pass", .08))
+        source["data"].update(ac_r_min=.002, ac_x_min=.001)
+        self.assertEqual(endpoints(p)["3P"]["status"], "pending")
+        for skip in (True, False):
+            with self.subTest(skip=skip):
+                data["skip_ac_fault"] = skip
+                if not skip:
+                    del source["data"]["ac_r_min"]
+                row = endpoints(p)["3P"]
+                self.assertIsNone(row["evidence_context"]["prospective_max_a"])
+                self.assertEqual((row["pickup_status"], row["pickup_a"]), ("pass", valid["pickup_a"]))
+                self.assertEqual((row["status"], row["time_status"], row["upper_s"]), ("pending", "pending", None))
+                self.assertNotEqual(row["time_kind"], "total_clearing")
+                self.assertIn("Ik,maks ved vernet", row["detail"])
+
     def test_hot_far_end_controls_response_as_length_changes(self):
         p=circuit()
         initial=deepcopy(p)

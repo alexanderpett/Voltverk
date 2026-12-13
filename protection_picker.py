@@ -4,7 +4,7 @@ from copy import deepcopy
 import re
 from dataclasses import dataclass
 
-from engine import protection_current
+from engine import protection_current, ref
 from equipment_types import object_data_sets
 from engineering import _active, _basis, _prepared, evaluate
 from endpoint_protection import terminal_operating_voltages
@@ -194,6 +194,24 @@ def characteristic_data(data, context):
             data.get("protection_model") or any("60898" in str(data.get(k) or "")
                                                 for k in ("icn_standard", "product_standard"))):
             reason = "Denne utløsekarakteristikken krever dokumentert 50/60 Hz AC."
+    if result.get("bound_ref"):
+        # Legacy product records without an installation study are only
+        # graphical references. Never downgrade a failed binding to one.
+        device_id = ref(data, "bound_device_id")
+        scoped = any(data.get(key) not in ("", None) for key in
+                     ("bound_system", "bound_fault_kind", "bound_setting_a", "bound_voltage", "bound_hz"))
+        if device_id and device_id != context.get("device_id"):
+            result.pop("bound_ref")
+        elif "certified_bound" in context or scoped:
+            # A proposed catalogue replacement cannot inherit the installed
+            # device's validated evidence simply by quoting the same seconds.
+            certified = context.get("certified_bound")
+            if (not certified or any(data.get(k) != v for k, v in certified.items())
+                    or positive(data.get("bound_setting_a")) != protection_current(data)
+                    or positive(data.get("bound_hz")) != hz):
+                result.pop("bound_ref")
+        else:
+            result["_bound_reference_only"] = True
     if reason:
         for k in ("protection_model", "curve_points", "curve_graphics", "instantaneous_a", "trip_ref", "bound_ref"):
             result.pop(k, None)
@@ -219,7 +237,6 @@ class Screening:
         self.motors = self.context["motor_ids"]
         self.time_results = self._time_rows(self.rows)
         self.endpoint_rows = self._endpoint_rows(self.rows)
-        self._use_confirmed_pair()
         self.pair_voltage = self.context.get("voltage_v") if self.context.get("system") == "AC1" else None
         if self.active and self.context.get("system") == "AC3":
             nodes, edges, _ = _active(project)
@@ -228,27 +245,6 @@ class Screening:
             self.pair_voltage = pairs.get(installed["id"])
         self.cache = {}
         self.installed_curve = None
-
-    def _use_confirmed_pair(self):
-        """A low-pole branch on a 3-phase board can have a different terminal voltage."""
-        points = self.endpoint_rows
-        if positive(self.installed["data"].get("poles")) not in (1, 2) or not points:
-            return
-        kinds = {r.get("fault_type") for r in points}
-        if not (kinds in ({"LN"}, {"LL"}) and all(r.get("connection_confirmed") for r in points)):
-            return
-        kind = next(iter(kinds))
-        terminals = {(r.get("evidence_context") or {}).get("voltage_v") for r in points}
-        if len(terminals) != 1 or None in terminals:
-            return
-        same_pair_max = [p["max_a"] for p in self.context.get("fault_points", ())
-                         if p["scope"] == "node" and p["id"] == self.installed["id"] and
-                         p["kind"] == kind and p["max_a"] is not None]
-        actual = dict(system="AC1", voltage_v=next(iter(terminals)), fault_type=kind,
-                      ik_max_a=max(same_pair_max, default=None), ik_max_kind=kind,
-                      ik_max_for_breaking=bool(same_pair_max))
-        self.context.update(actual)
-        self.context["terminal_by_device"][self.installed["id"]].update(actual)
 
     def criteria_summary(self):
         if self.installed["kind"] == "rcd":

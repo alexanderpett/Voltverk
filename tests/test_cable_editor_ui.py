@@ -280,8 +280,13 @@ class CableEditorWorkflow(unittest.TestCase):
         editor = CircuitEditor(self.root, model, ("edge", "W1"))
         self.root.update()
         self.assertIn("E", editor.fields.widgets["installation"].get())
-        self.assertEqual(int(editor.fields.widgets["cable_e_circuits"].get()), 8)
-        self.assertTrue(editor.fields.widgets["cable_e_circuits"].winfo_ismapped())
+        count = editor.fields.widgets["cable_e_circuits"]
+        self.assertTrue(count.winfo_ismapped())
+        self.assertEqual(count.get(), "")
+        self.assertTrue(count.missing_input)
+        self.assertTrue(count.prompt_widget.winfo_ismapped())
+        self.assertIn("8 kretser", count.field_advice().prompt)
+        self.assertIn("én bro eller stige", count.field_advice().help)
         self.assertEqual(float(editor.fields.widgets["ambient_temp"].get().replace(",", ".")), 35)
         self.assertEqual(float(editor.fields.widgets["length"].get().replace(",", ".")), 150)
         self.assertIsNone(self.output(editor, "iz_a"))
@@ -293,6 +298,45 @@ class CableEditorWorkflow(unittest.TestCase):
         editor.ok_button.invoke()
         self.assertIsNone(editor.answer)
         self.assertEqual(model, original)
+
+    def test_legacy_e_grouping_requires_explicit_count_even_when_number_matches(self):
+        path = Path(__file__).resolve().parents[1] / "examples" / "Febdok-referanse-230V-IT.voltverk"
+        key = ("edge", "W1")
+        for basis_only in (False, True):
+            with self.subTest(basis_only=basis_only):
+                model = load_project(path)
+                data = next(e["data"] for e in model["edges"] if e["id"] == "W1")
+                del data["cable_e_circuits"]
+                if basis_only:
+                    del data["cable_product"], data["cable_grouping"]
+                    for field in ("cable_e_support", "cable_e_spacing", "cable_e_trays", "cable_extra_factor"):
+                        data["cable_basis"][field] = data.pop(field)
+                original = deepcopy(model)
+                editor = CircuitEditor(self.root, model, key)
+                self.root.update()
+                count = editor.fields.widgets["cable_e_circuits"]
+                self.assertEqual(count.get(), "")
+                self.assertTrue(count.missing_input)
+                self.assertIn("8 kretser", count.field_advice().prompt)
+                self.assertEqual(editor.fields.values(), {})
+                self.assertIsNone(self.output(editor, "iz_a"))
+                self.assertIn("antall kurser per bro", editor.cable.rating_note.cget("text"))
+
+                self.replace(editor, "cable_e_circuits", "8")
+                self.assertFalse(count.missing_input)
+                self.assertEqual(editor.fields.values(), {"cable_e_circuits": 8})
+                expected = 36 * .96 * .78 * .7
+                self.wait_for(lambda: self.output(editor, "iz_a") == round(expected, 2))
+                editor.ok_button.invoke()
+                saved = next(e["data"] for e in editor.answer["edges"] if e["id"] == "W1")
+                self.assertEqual(saved["cable_e_circuits"], 8)
+                self.assertAlmostEqual(saved["iz"], expected)
+                self.assertEqual(model, original)
+                reopened = CircuitEditor(self.root, editor.answer, key)
+                self.assertEqual(reopened.fields.widgets["cable_e_circuits"].get(), "8")
+                self.assertAlmostEqual(self.output(reopened, "iz_a"), expected, delta=.01)
+                reopened.ok_button.invoke()
+                self.assertIsNone(reopened.answer)
 
     def test_inherited_method_e_regrouping_invalidates_manual_ratings(self):
         model = simple_project()

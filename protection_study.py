@@ -91,7 +91,41 @@ def conductor_limits(cables):
     return result
 
 
-def _terminal_context(node, basis, index):
+def _zone_cables(device, children, nodes, basis):
+    """Visit only the active cables belonging to this device on its own level."""
+    pending = [device["id"]]
+    while pending:
+        for edge in children[pending.pop()]:
+            if _different_levels(edge, basis):
+                continue
+            if edge["data"].get("kind") != "wire":
+                yield edge
+            child = nodes[edge["target"]]
+            if child["kind"] not in PROTECTION and child["kind"] not in CONVERTERS:
+                pending.append(child["id"])
+
+
+def _confirmed_pair(node, cables, index):
+    """Require one confirmed working pair across the whole low-pole zone."""
+    if number(node["data"], "poles") not in (1, 2) or not cables:
+        return None
+    pairs = set()
+    for cable in cables:
+        points = index.get(("edge", cable["id"], "endpoint_protection"))
+        if not points:
+            return None
+        for point in points:
+            ctx = point.get("evidence_context") or {}
+            kind = point.get("fault_type")
+            voltage = number(ctx, "voltage_v")
+            if (point.get("device_id") != node["id"] or not point.get("connection_confirmed")
+                    or kind not in ("LN", "LL") or ctx.get("system") != "AC1" or not voltage):
+                return None
+            pairs.add((kind, voltage))
+    return next(iter(pairs)) if len(pairs) == 1 else None
+
+
+def _terminal_context(node, basis, index, cables):
     cfg = basis["node", node["id"]]
     system = cfg.get("system")
     terminal = _point_values(index, "node", node)
@@ -100,7 +134,8 @@ def _terminal_context(node, basis, index):
     kinds = {p["kind"] for p in maxima}
     # A lone earth-fault study cannot stand in for a device's prospective
     # short-circuit breaking duty. Keep its result available for readout.
-    return {
+    context = {
+        "device_id": node["id"],
         "system": system,
         "voltage_v": number(cfg, "voltage"),
         "frequency_hz": None if system == "DC" else number(cfg, "frequency"),
@@ -111,6 +146,29 @@ def _terminal_context(node, basis, index):
                                or system == "AC1" and bool(kinds & {"LL", "LN"}),
         "fault_points": terminal,
     }
+    if pair := _confirmed_pair(node, cables, index):
+        kind, voltage = pair
+        peak = next((p for p in maxima if p["kind"] == kind), {})
+        context.update(system="AC1", voltage_v=voltage, fault_type=kind,
+                       ik_max_a=peak.get("max_a"), ik_max_kind=kind,
+                       fault_voltage_v=peak.get("fault_voltage_v"), ik_max_for_breaking=bool(peak))
+
+    # Only the engine can establish the binding to this device, operating
+    # case and fault range. A missing time criterion can leave an accepted
+    # envelope pending, so identify the evidence by its structured fields.
+    certified = [e for e in cables if e["data"].get("time_method") == "certified_range"]
+    if certified:
+        seconds = number(node["data"], "bound_t_s")
+        valid = seconds and all(
+            any(r.get("protection_id") == node["id"] and number(r, "actual") == seconds
+                and number(r, "fault_min_a") and number(r, "fault_max_a")
+                for r in index.get(("edge", e["id"], "time"), ()))
+            for e in certified
+        )
+        context["certified_bound"] = (
+            {k: v for k, v in node["data"].items() if k.startswith("bound_")} if valid else None
+        )
+    return context
 
 
 def _design_limits(context, node, cables, index):
@@ -231,29 +289,31 @@ def study_context(project, selection, rows=None):
         ctx["chain"] = []
         ctx["notes"].append("Vernet har ingen beregnet aktiv matevei.")
         return ctx
-    ctx["terminal_by_device"] = {n["id"]: _terminal_context(n, basis, index) for n in ctx["chain"]}
+    for n in ctx["chain"]:
+        zone = list(_zone_cables(n, children, nodes, basis))
+        ctx["terminal_by_device"][n["id"]] = _terminal_context(n, basis, index, zone)
+        if n["id"] == ident:
+            cables = zone
     if here and here["kind"] in ("source", "board") and here["id"] not in upstream:
         from dc_supply import source_voltage
         for terminal in ctx["terminal_by_device"].values():
             if terminal["system"] == "DC":
                 terminal["source_voltage_v"] = source_voltage(here["data"], terminal["voltage_v"])
     ctx.update(ctx["terminal_by_device"][ident])
-    downstream, cables = [], []
-    pending = [(ident, True)]
+    downstream = []
+    pending = [ident]
     while pending:
-        parent, protected = pending.pop()
+        parent = pending.pop()
         for e in children[parent]:
             child = nodes[e["target"]]
             if _different_levels(e, basis):
                 ctx["notes"].append(f"Ulike spenningsnivåer, strømarter eller frekvenser ved {_name(e)}.")
                 continue
-            if protected and e["data"].get("kind", "cable") != "wire":
-                cables.append(e)
             if child["kind"] in CONVERTERS:
                 ctx["notes"].append(f"{_name(child)}: strømmer på utgangen har eget strømgrunnlag.")
                 continue
             downstream.append(child)
-            pending.append((child["id"], protected and child["kind"] not in PROTECTION))
+            pending.append(child["id"])
     ctx["protected_cables"] = [e["id"] for e in cables]
     ctx["conductor_limits"] = conductor_limits(cables)
     _operating_points(ctx, device, downstream, index)

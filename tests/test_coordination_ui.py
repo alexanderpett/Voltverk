@@ -100,6 +100,76 @@ class CoordinationLive(unittest.TestCase):
         self.assertIn("mellomliggende vern", w.pair_text.get("1.0", "end"))
         w.cancel()
 
+    def test_confirmed_pair_uses_local_voltage_only_at_its_own_breaker(self):
+        from math import sqrt
+        from protection_picker import Screening
+        from test_endpoint_protection import circuit, edge, node, PROFILES
+
+        p = circuit("AC3")
+        q = p["nodes"][1]
+        q["data"]["phase"] = p["edges"][1]["data"]["phase"] = "L1-N"
+        p["nodes"].append(node("Main", "breaker", **copy.deepcopy(PROFILES["ABB-S203-C40"])))
+        p["edges"][0]["source"] = "Main"
+        p["edges"].append(edge("entry", "G", "Main"))
+        w = CoordinationWindow(self.root, p, ("edge", "wire-end"), self.profiles)
+        terminal = w.context["terminal_by_device"]
+        self.assertEqual(terminal["Q"], Screening(p, q).context["terminal_by_device"]["Q"])
+        self.assertEqual((terminal["Q"]["system"], terminal["Q"]["fault_type"]), ("AC1", "LN"))
+        self.assertAlmostEqual(w.plot_sources[0]["voltage_v"], 400 / sqrt(3))
+        self.assertEqual(len(w.series[0][1].mcb_tests), 5)
+        self.assertTrue(w.series[0][1].bands)
+        self.assertEqual((terminal["Main"]["system"], w.plot_sources[1]["voltage_v"]), ("AC3", 400))
+        self.assertTrue(w.series[1][1].bands)
+        # A conflicting assignment cannot borrow that confirmed pair.
+        w.draft["edges"][1]["data"]["phase"] = "L2-N"
+        w._load_context()
+        self.assertEqual(w.context["system"], "AC3")
+        self.assertFalse(w.series[0][1].mcb_tests)
+        self.assertFalse(w.series[0][1].bands)
+        w.cancel()
+
+    def test_certified_time_tracks_engine_scope_and_preserves_product_curve(self):
+        from test_protection_picker import fixture
+
+        p, q, cable, _, _ = fixture()
+        cable.update(time_method="certified_range", time_fault_kind="3P", time_source_ref="Strømstudie")
+        q["data"].update(
+            bound_device_id="q", bound_fault_kind="3P", bound_system="AC3", bound_setting_a=40,
+            bound_voltage=400, bound_hz=50, bound_i_min=1000, bound_i_max=5500, bound_t_s=.07,
+            bound_ref="Prøverapport", bound_conditions="50 Hz",
+        )
+        w = CoordinationWindow(self.root, p, ("node", "q"), self.profiles)
+
+        def readout():
+            w.cut.set("2000")
+            w._probe_update()
+            w._draw()
+            return w.probe_result.get()
+
+        self.assertIn("0,07", readout())
+        source = w.draft["nodes"][0]["data"]
+        data = w.draft["nodes"][1]["data"]
+        edge = w.draft["edges"][1]["data"]
+        for obj, key, value in (
+            (source, "frequency", 60), (data, "bound_setting_a", 32), (data, "bound_voltage", 230),
+            (data, "bound_device_id", "x"), (data, "bound_system", "AC1"), (data, "bound_i_max", 5000),
+            (edge, "time_fault_kind", "LL"), (edge, "time_case", "Reserve"), (edge, "time_source_ref", ""),
+        ):
+            with self.subTest(key=key):
+                old = obj[key]
+                obj[key] = value
+                w._load_context()
+                self.assertEqual(next(r["status"] for r in w.checks if r["key"] == "time" and r["id"] == "a"),
+                                 "pending")
+                self.assertFalse(w.series[0][1].limits)
+                self.assertNotIn("0,07", readout())
+                self.assertTrue(w.series[0][1].bands)
+                obj[key] = old
+        w._load_context()
+        self.assertIn("0,07", readout())
+        self.assertEqual(p["nodes"][0]["data"]["frequency"], 50)
+        w.cancel()
+
     def test_old_bound_hidden_on_dial_change_and_restored_on_revert(self):
         data = next(n["data"] for n in self.project["nodes"] if n["id"] == "Q3")
         data.update(
@@ -112,6 +182,7 @@ class CoordinationLive(unittest.TestCase):
         )
         w = self.window()
         self.assertTrue(w.series[0][1].limits)
+        self.assertIn("ikke verifisert", w.series[0][1].limits[0].name)
         w.change_setting("tr_s", 8)
         self.assertFalse(w.series[0][1].limits)
         w.change_setting("tr_s", 4)

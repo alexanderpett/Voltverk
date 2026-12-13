@@ -82,10 +82,92 @@ def _standard(fields):
 
 def already_imported(project, study):
     """A copied or renamed symbol still belongs to its original import."""
-    root = study["root"]["guid"]
-    return any(n.get("febdok_root_guid") == root or
-               (n.get("febdok_guid") == root and n.get("febdok_type") == "StartDistributionBoard")
-               for n in project["nodes"])
+    return study["root"]["guid"] in import_guids(project["nodes"])
+
+
+def import_guids(nodes):
+    roots = set()
+    for node in nodes:
+        guid = node.get("febdok_root_guid")
+        if not guid and node.get("febdok_type") == "StartDistributionBoard":
+            guid = node.get("febdok_guid")
+        if isinstance(guid, str) and guid:
+            roots.add(guid)
+    return roots
+
+
+def _start_boards(nodes):
+    starts = defaultdict(list)
+    for node in nodes:
+        guid = node.get("febdok_guid")
+        if node.get("febdok_type") == "StartDistributionBoard" and isinstance(guid, str):
+            starts[guid].append(node["id"])
+    return starts
+
+
+def import_records(project):
+    records = project.get("settings", {}).get("febdok_imports", {})
+    if not isinstance(records, dict):
+        raise ValueError("Ugyldig register over Febdok-importer.")
+    return records
+
+
+def remap_imports(project, ids, *, clipboard=False):
+    """Keep source GUIDs intact. Only the two drawing references are local IDs."""
+    records = import_records(project)
+    if not records:
+        return {}
+    included = import_guids(n for n in project["nodes"] if n["id"] in ids)
+    if clipboard:
+        # A single copied board must not disclose the rest of its installation.
+        included -= import_guids(n for n in project["nodes"] if n["id"] not in ids)
+    starts = _start_boards(project["nodes"])
+    result = {}
+    for guid, entry in records.items():
+        if guid not in included:
+            continue
+        if not isinstance(entry, dict) or any(
+            not isinstance(entry.get(field, {}), dict) for field in ("circuits", "criteria", "network")
+        ) or any(entry.get(field) is not None and not isinstance(entry[field], str)
+                 for field in ("root_id", "connected_to")):
+            raise ValueError("Ugyldige kildedata for Febdok-import.")
+        roots = starts[guid]
+        # Projects saved by older versions may point to a pre-cut ID.
+        root = entry.get("root_id")
+        if root not in roots:
+            root = roots[0] if roots else None
+        if clipboard and root is None:
+            continue
+        result[guid] = dict(deepcopy(entry), root_id=ids.get(root),
+                            connected_to=ids.get(entry.get("connected_to")))
+    return result
+
+
+def update_import_links(project, additions=None):
+    """Keep a live original on duplication, and rebind a cut or deleted board."""
+    cfg = project["settings"]
+    if not additions and not cfg.get("febdok_imports"):
+        return
+    records = cfg.setdefault("febdok_imports", {})
+    if not isinstance(records, dict):
+        return
+    starts = _start_boards(project["nodes"])
+    for guid, entry in (additions or {}).items():
+        previous = records.get(guid)
+        if not isinstance(previous, dict) or previous.get("root_id") not in starts[guid]:
+            records[guid] = entry
+    boards = {n["id"] for n in project["nodes"] if n["kind"] == "board"}
+    # Only an original attachment wire identifies an upstream board. A supply
+    # symbol or an unrelated wire to a copied start is not an attachment.
+    attachments = {e["target"]: e["source"] for e in project["edges"]
+                   if e["source"] in boards and e.get("febdok_root_guid") and e.get("febdok_circuit_guid") == ""}
+    for guid, entry in records.items():
+        if not isinstance(entry, dict):
+            continue
+        roots = starts[guid]
+        if entry.get("root_id") not in roots:
+            entry["root_id"] = roots[0] if roots else None
+        entry["connected_to"] = attachments.get(entry["root_id"])
 
 
 def check_attachment(existing, study, board_id):
