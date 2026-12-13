@@ -1,0 +1,66 @@
+name: Sign Windows release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published final release tag (vYYYY.MM.patch)
+        required: true
+        type: string
+      build:
+        description: Successful Windows release workflow run ID for the same commit
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: sign-release-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main' && github.repository == 'alexanderpett/Voltverk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Match the original build to the tag and published assets
+        id: checked
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ inputs.build }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: python3 packaging/sign_release.py
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.5
+      - name: Sign and verify both ZIP and launcher, never replace published files
+        working-directory: verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          ZIP: ${{ steps.checked.outputs.name }}
+        shell: bash
+        run: |
+          set -eu -o pipefail
+          identity="https://github.com/$GH_REPO/.github/workflows/sign-release.yml@refs/heads/main"
+          for file in "$ZIP" Voltverk.exe; do
+            bundle="$file.sigstore.json"
+            if gh release view "$TAG" --json assets -q '.assets[].name' | grep -Fxq "$bundle"; then
+              gh release download "$TAG" -p "$bundle"
+            else
+              cosign sign-blob --yes --bundle "$bundle" "$file"
+            fi
+            cosign verify-blob --bundle "$bundle" --certificate-identity "$identity" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com "$file"
+          done
+          for bundle in *.sigstore.json; do
+            if ! gh release view "$TAG" --json assets -q '.assets[].name' | grep -Fxq "$bundle"; then
+              gh release upload "$TAG" "$bundle"
+            fi
+          done
